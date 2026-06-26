@@ -1,0 +1,21 @@
+# Supabase ローカル開発設定（抜粋）
+project_id = "closetta"
+
+[functions.ai-outfit]
+verify_jwt = true
+
+[functions.ai-diagnosis]
+verify_jwt = true
+
+[functions.ai-shopping-check]
+verify_jwt = true
+
+[functions.weather-fetch]
+verify_jwt = true
+
+[functions.share-card-text]
+verify_jwt = true
+
+# log-event は未ログイン計測も許可するため JWT 検証を外す
+[functions.log-event]
+verify_jwt = false

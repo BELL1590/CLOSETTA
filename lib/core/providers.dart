@@ -36,6 +36,13 @@ final wardrobeItemsProvider =
   return ref.read(wardrobeRepositoryProvider).fetchItems(mainCategory: category);
 });
 
+/// カテゴリフィルタに依存しない全アイテム
+/// （ホーム統計・着用記録・AI結果表示・診断で使用）
+final allWardrobeItemsProvider =
+    FutureProvider<List<WardrobeItem>>((ref) async {
+  return ref.read(wardrobeRepositoryProvider).fetchItems();
+});
+
 // --- アイテム数 ---
 final itemCountProvider = FutureProvider<int>((ref) async {
   return ref.read(wardrobeRepositoryProvider).countItems();

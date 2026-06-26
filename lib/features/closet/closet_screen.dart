@@ -67,6 +67,7 @@ class ClosetScreen extends ConsumerWidget {
           if (context.mounted) {
             await context.push(AppRoutes.itemForm);
             ref.invalidate(wardrobeItemsProvider);
+            ref.invalidate(allWardrobeItemsProvider);
           }
         },
         icon: const Icon(Icons.add, color: Colors.white),

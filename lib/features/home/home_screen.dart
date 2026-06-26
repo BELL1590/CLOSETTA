@@ -36,7 +36,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final weatherAsync = ref.watch(homeWeatherProvider);
-    final itemsAsync = ref.watch(wardrobeItemsProvider);
+    final itemsAsync = ref.watch(allWardrobeItemsProvider);
     final creditAsync = ref.watch(creditBalanceProvider);
     final userAsync = ref.watch(currentUserProvider);
 
@@ -68,7 +68,7 @@ class HomeScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(homeWeatherProvider);
-          ref.invalidate(wardrobeItemsProvider);
+          ref.invalidate(allWardrobeItemsProvider);
           ref.invalidate(creditBalanceProvider);
         },
         child: ListView(

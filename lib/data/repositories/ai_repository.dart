@@ -19,23 +19,34 @@ class AiRepository {
     Map<String, dynamic> body,
     T Function(Map<String, dynamic>) parse,
   ) async {
-    final res = await _db.functions.invoke(fn, body: body);
-    final data = res.data;
-    final map =
-        data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+    try {
+      final res = await _db.functions.invoke(fn, body: body);
+      final map = _asMap(res.data);
 
-    // Edge Function は上限時に 402 + limit_reached を返す
-    if (res.status == 402 || map['limit_reached'] == true) {
-      throw LimitReachedException(
-        (map['error'] ?? '利用上限に達しました').toString(),
-        isPremium: map['is_premium'] == true,
-      );
+      // 念のため 2xx でも limit_reached を確認
+      if (map['limit_reached'] == true) {
+        throw LimitReachedException(
+          (map['error'] ?? '利用上限に達しました').toString(),
+          isPremium: map['is_premium'] == true,
+        );
+      }
+      return parse(map);
+    } on FunctionException catch (e) {
+      // supabase_flutter v2 は 4xx/5xx で FunctionException を投げる。
+      // Edge Function は上限時に 402 + limit_reached を返す。
+      final map = _asMap(e.details);
+      if (e.status == 402 || map['limit_reached'] == true) {
+        throw LimitReachedException(
+          (map['error'] ?? '利用上限に達しました').toString(),
+          isPremium: map['is_premium'] == true,
+        );
+      }
+      throw Exception((map['error'] ?? 'リクエストに失敗しました（${e.status}）').toString());
     }
-    if (res.status >= 400) {
-      throw Exception((map['error'] ?? 'リクエストに失敗しました').toString());
-    }
-    return parse(map);
   }
+
+  Map<String, dynamic> _asMap(dynamic data) =>
+      data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
 
   Future<AiOutfitResult> generateOutfit({
     required String scene,

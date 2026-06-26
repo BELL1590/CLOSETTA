@@ -114,6 +114,7 @@ class ItemDetailScreen extends ConsumerWidget {
                         await context.push(AppRoutes.itemForm, extra: item);
                         ref.invalidate(itemDetailProvider(itemId));
                         ref.invalidate(wardrobeItemsProvider);
+                        ref.invalidate(allWardrobeItemsProvider);
                       },
                       icon: const Icon(Icons.edit_outlined),
                       label: const Text('編集'),

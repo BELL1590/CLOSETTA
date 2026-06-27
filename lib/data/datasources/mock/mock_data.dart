@@ -1,0 +1,227 @@
+import '../../models/ai_suggestion.dart';
+import '../../models/credit_balance.dart';
+import '../../models/purchase_memo.dart';
+import '../../models/user_profile.dart';
+import '../../models/wardrobe_item.dart';
+import '../../models/weather_forecast.dart';
+
+/// モックモード用のデータ（Supabase 未接続でも UI が成立するように）
+///
+/// アプリ実行中の追加・更新を反映できるよう、簡易インメモリストアにしている。
+class MockData {
+  MockData._();
+  static final MockData instance = MockData._();
+
+  // --- ユーザー ---
+  UserProfile user = const UserProfile(
+    id: 'mock-user',
+    email: 'demo@closetta.app',
+    displayName: 'ゲスト',
+    plan: 'free',
+    onboardingCompleted: true,
+    defaultLocationId: 'mock-loc',
+    stylePreferences: ['きれいめ', 'シンプル'],
+    frequentScenes: ['通勤', '休日'],
+  );
+
+  CreditBalance credit = const CreditBalance(rewardCredits: 0);
+
+  // --- 天気（埼玉県 草加市）---
+  WeatherForecast weather = const WeatherForecast(
+    areaLabel: '草加市',
+    weatherLabel: 'くもり時々雨',
+    temperature: 24,
+    tempMax: 27,
+    tempMin: 20,
+    precipitationProbability: 60,
+    humidity: 78,
+    windSpeed: 5,
+  );
+
+  // --- クローゼット（10点）---
+  final List<WardrobeItem> _items = [
+    _item('m1', '白ブラウス', 'トップス', 'シャツ', '白', price: 5900, wear: 8, commute: true),
+    _item('m2', '黒パンツ', 'ボトムス', 'パンツ', '黒', price: 7900, wear: 12, commute: true),
+    _item('m3', 'ベージュカーディガン', 'アウター', 'カーディガン', 'ベージュ', price: 6500, wear: 5, warm: true),
+    _item('m4', 'ネイビージャケット', 'アウター', 'ジャケット', 'ネイビー', price: 14800, wear: 3, commute: true),
+    _item('m5', '白スニーカー', '靴', 'スニーカー', '白', price: 8900, wear: 20),
+    _item('m6', 'レインシューズ', '靴', 'レインシューズ', '黒', price: 6900, wear: 2, waterproof: true),
+    _item('m7', '黒トートバッグ', 'バッグ', 'トート', '黒', price: 9800, wear: 30, commute: true),
+    _item('m8', '折りたたみ傘', '雨具', '折りたたみ傘', 'グレー', price: 2500, wear: 6, waterproof: true),
+    _item('m9', 'マフラー', '防寒具', 'マフラー', 'キャメル', price: 3900, wear: 0, warm: true),
+    _item('m10', '日傘', '小物', '日傘', 'オフホワイト', price: 4200, wear: 4, uv: true),
+  ];
+
+  List<WardrobeItem> get items => List.unmodifiable(_items);
+
+  void addItem(WardrobeItem item) {
+    final id = 'm${DateTime.now().millisecondsSinceEpoch}';
+    _items.insert(
+      0,
+      WardrobeItem(
+        id: id,
+        userId: user.id,
+        imageUrl: item.imageUrl,
+        itemName: item.itemName,
+        mainCategory: item.mainCategory,
+        subCategory: item.subCategory,
+        color: item.color,
+        pattern: item.pattern,
+        material: item.material,
+        season: item.season,
+        scene: item.scene,
+        brand: item.brand,
+        purchasePrice: item.purchasePrice,
+        purchaseDate: item.purchaseDate,
+        conditionStatus: item.conditionStatus,
+        memo: item.memo,
+        isWaterproof: item.isWaterproof,
+        isWarm: item.isWarm,
+        isBreathable: item.isBreathable,
+        uvProtection: item.uvProtection,
+        travelFriendly: item.travelFriendly,
+        commuteFriendly: item.commuteFriendly,
+      ),
+    );
+  }
+
+  WardrobeItem? itemById(String id) {
+    for (final it in _items) {
+      if (it.id == id) return it;
+    }
+    return null;
+  }
+
+  // --- 購入予定メモ ---
+  final List<PurchaseMemo> _memos = [
+    const PurchaseMemo(
+      id: 'pm1',
+      userId: 'mock-user',
+      itemName: '白スニーカー（追加検討）',
+      category: '靴',
+      color: '白',
+      brand: 'デモブランド',
+      expectedPrice: 8900,
+      wantReason: '通勤用に履き回したい',
+      intendedScene: '通勤',
+      status: 'considering',
+    ),
+  ];
+
+  List<PurchaseMemo> get memos => List.unmodifiable(_memos);
+
+  void addMemo(PurchaseMemo memo) {
+    _memos.insert(
+      0,
+      PurchaseMemo(
+        id: 'pm${DateTime.now().millisecondsSinceEpoch}',
+        userId: user.id,
+        itemName: memo.itemName,
+        category: memo.category,
+        color: memo.color,
+        brand: memo.brand,
+        expectedPrice: memo.expectedPrice,
+        purchasePlaceMemo: memo.purchasePlaceMemo,
+        wantReason: memo.wantReason,
+        intendedScene: memo.intendedScene,
+        hesitationReason: memo.hesitationReason,
+        status: memo.status,
+        memo: memo.memo,
+      ),
+    );
+  }
+
+  void updateMemoStatus(String id, String status) {
+    final idx = _memos.indexWhere((m) => m.id == id);
+    if (idx < 0) return;
+    final m = _memos[idx];
+    _memos[idx] = PurchaseMemo(
+      id: m.id,
+      userId: m.userId,
+      imageUrl: m.imageUrl,
+      itemName: m.itemName,
+      category: m.category,
+      color: m.color,
+      brand: m.brand,
+      expectedPrice: m.expectedPrice,
+      purchasePlaceMemo: m.purchasePlaceMemo,
+      wantReason: m.wantReason,
+      intendedScene: m.intendedScene,
+      hesitationReason: m.hesitationReason,
+      status: status,
+      memo: m.memo,
+    );
+  }
+
+  // --- AIコーデ（雨の日のきれいめ通勤コーデ）---
+  AiOutfitResult get aiOutfit => const AiOutfitResult(
+        outfitTitle: '雨の日のきれいめ通勤コーデ',
+        weatherSummary: '今日は雨予報で、降水確率が60%あります。',
+        items: [
+          AiOutfitItem(itemId: 'm1', role: 'トップス', reason: '白で清潔感があり、通勤向けに使いやすいため'),
+          AiOutfitItem(itemId: 'm2', role: 'ボトムス', reason: '黒できれいめにまとまり、汚れも目立ちにくいため'),
+          AiOutfitItem(itemId: 'm4', role: 'アウター', reason: 'ネイビーで通勤らしく、きちんと感が出るため'),
+          AiOutfitItem(itemId: 'm6', role: '靴', reason: '雨でも濡れにくいレインシューズを優先しました'),
+          AiOutfitItem(itemId: 'm8', role: '雨具', reason: '折りたたみ傘で急な雨にも対応できます'),
+          AiOutfitItem(itemId: 'm7', role: 'バッグ', reason: '黒トートで荷物が多い通勤日も安心です'),
+        ],
+        weatherPoint: '雨予報なので、濡れにくい靴と折りたたみ傘を優先しました。',
+        styleComment: '白と黒・ネイビーを軸にしたきれいめな組み合わせです。',
+        caution: '白い靴や裾の長いボトムスは汚れやすいので避けると安心です。',
+        score: 84,
+      );
+
+  DiagnosisResult get diagnosis {
+    final total = _items.length;
+    final neverWorn = _items.where((i) => i.wearCount == 0).length;
+    return DiagnosisResult(
+      totalItems: total,
+      topColors: const [
+        (color: '白', count: 3),
+        (color: '黒', count: 3),
+        (color: 'ベージュ', count: 1),
+      ],
+      topCategories: const [
+        (category: '靴', count: 2),
+        (category: 'アウター', count: 2),
+        (category: 'トップス', count: 1),
+      ],
+      neverWornCount: neverWorn,
+      aiComment: '白・黒を中心にバランスよく揃っています。'
+          '${neverWorn > 0 ? '未着用が$neverWorn点あるので、次のコーデに取り入れてみましょう。' : 'よく活用できています。'}',
+    );
+  }
+
+  static WardrobeItem _item(
+    String id,
+    String name,
+    String main,
+    String sub,
+    String color, {
+    int? price,
+    int wear = 0,
+    bool waterproof = false,
+    bool warm = false,
+    bool uv = false,
+    bool commute = false,
+  }) {
+    return WardrobeItem(
+      id: id,
+      userId: 'mock-user',
+      itemName: name,
+      mainCategory: main,
+      subCategory: sub,
+      color: color,
+      purchasePrice: price,
+      wearCount: wear,
+      lastWornDate: wear > 0
+          ? DateTime.now().subtract(Duration(days: (id.hashCode % 14) + 1))
+          : null,
+      isWaterproof: waterproof,
+      isWarm: warm,
+      uvProtection: uv,
+      commuteFriendly: commute,
+      season: const ['オールシーズン'],
+    );
+  }
+}

@@ -1,23 +1,42 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 /// 環境変数管理
 ///
-/// 値は `--dart-define` で注入する（APIキーをソースに埋め込まない）。
-///   flutter run \
-///     --dart-define=SUPABASE_URL=https://xxx.supabase.co \
-///     --dart-define=SUPABASE_ANON_KEY=eyxxx
-///
-/// AI の API キーはここに置かない。必ず Edge Functions 側に置く。
+/// 優先度: .env（flutter_dotenv）→ --dart-define。
+/// 値が空ならモックモードで起動する（オフラインUI確認用）。
+/// AI/Service Role キーはここに置かない（Edge Functions 側で管理）。
 class Env {
-  static const String supabaseUrl =
-      String.fromEnvironment('SUPABASE_URL', defaultValue: '');
+  static String _dotenv(String key) {
+    if (dotenv.isInitialized) {
+      final v = dotenv.maybeGet(key);
+      if (v != null && v.trim().isNotEmpty) return v.trim();
+    }
+    return '';
+  }
 
-  static const String supabaseAnonKey =
-      String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
+  static String get supabaseUrl {
+    final v = _dotenv('SUPABASE_URL');
+    return v.isNotEmpty
+        ? v
+        : const String.fromEnvironment('SUPABASE_URL', defaultValue: '');
+  }
 
-  /// 明示的にモックを強制したい場合に指定
+  static String get supabaseAnonKey {
+    final v = _dotenv('SUPABASE_ANON_KEY');
+    return v.isNotEmpty
+        ? v
+        : const String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
+  }
+
+  static String get appEnv {
+    final v = _dotenv('APP_ENV');
+    return v.isNotEmpty ? v : 'development';
+  }
+
+  /// 明示的にモックを強制する（--dart-define=USE_MOCK_BACKEND=true）
   static const bool _forceMock =
       bool.fromEnvironment('USE_MOCK_BACKEND', defaultValue: false);
 
-  /// Supabase が設定済みか
   static bool get isSupabaseConfigured =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 

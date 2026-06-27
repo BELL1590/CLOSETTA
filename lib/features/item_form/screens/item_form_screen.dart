@@ -1,0 +1,283 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../../config/env.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/category_constants.dart';
+import '../../../core/providers.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/price_utils.dart';
+import '../../../data/models/wardrobe_item.dart';
+import '../../../domain/services/analytics_service.dart';
+import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_card.dart';
+import '../../../shared/widgets/app_chip.dart';
+import '../../../shared/widgets/app_text_field.dart';
+import '../widgets/category_selector.dart';
+import '../widgets/price_input_field.dart';
+import '../widgets/weather_tag_selector.dart';
+
+/// ItemFormScreen：服・小物の登録 / 編集
+class ItemFormScreen extends ConsumerStatefulWidget {
+  final WardrobeItem? item; // null=新規
+  const ItemFormScreen({super.key, this.item});
+
+  @override
+  ConsumerState<ItemFormScreen> createState() => _ItemFormScreenState();
+}
+
+class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
+  final _name = TextEditingController();
+  final _subCategory = TextEditingController();
+  final _color = TextEditingController();
+  final _pattern = TextEditingController();
+  final _material = TextEditingController();
+  final _brand = TextEditingController();
+  final _price = TextEditingController();
+  final _store = TextEditingController();
+  final _memo = TextEditingController();
+
+  String _mainCategory = CategoryConstants.mainCategories.first;
+  final Set<String> _seasons = {};
+  final Set<String> _scenes = {};
+  String _condition = '新品';
+  final _tags = WeatherTagState();
+
+  File? _pickedImage;
+  bool _saving = false;
+  bool get _isEdit => widget.item != null;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(analyticsServiceProvider).log(AppEvents.itemAddStarted);
+    final it = widget.item;
+    if (it != null) {
+      _name.text = it.itemName ?? '';
+      _subCategory.text = it.subCategory ?? '';
+      _color.text = it.color ?? '';
+      _pattern.text = it.pattern ?? '';
+      _material.text = it.material ?? '';
+      _brand.text = it.brand ?? '';
+      _price.text = it.purchasePrice?.toString() ?? '';
+      _store.text = it.purchaseStoreMemo ?? '';
+      _memo.text = it.memo ?? '';
+      _mainCategory = it.mainCategory;
+      _seasons.addAll(it.season);
+      _scenes.addAll(it.scene);
+      _condition = it.conditionStatus ?? '新品';
+      _tags
+        ..waterproof = it.isWaterproof
+        ..warm = it.isWarm
+        ..breathable = it.isBreathable
+        ..uv = it.uvProtection
+        ..travel = it.travelFriendly
+        ..commute = it.commuteFriendly;
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _name, _subCategory, _color, _pattern, _material,
+      _brand, _price, _store, _memo,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1280,
+      imageQuality: 85,
+    );
+    if (picked != null) setState(() => _pickedImage = File(picked.path));
+  }
+
+  String? _t(TextEditingController c) =>
+      c.text.trim().isEmpty ? null : c.text.trim();
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final repo = ref.read(wardrobeRepositoryProvider);
+    final analytics = ref.read(analyticsServiceProvider);
+    try {
+      final item = WardrobeItem(
+        id: widget.item?.id ?? '',
+        userId: '',
+        itemName: _t(_name),
+        mainCategory: _mainCategory,
+        subCategory: _t(_subCategory),
+        color: _t(_color),
+        pattern: _t(_pattern),
+        material: _t(_material),
+        season: _seasons.toList(),
+        scene: _scenes.toList(),
+        brand: _t(_brand),
+        purchasePrice: PriceUtils.parse(_price.text),
+        purchaseStoreMemo: _t(_store),
+        conditionStatus: _condition,
+        memo: _t(_memo),
+        isWaterproof: _tags.waterproof,
+        isWarm: _tags.warm,
+        isBreathable: _tags.breathable,
+        uvProtection: _tags.uv,
+        travelFriendly: _tags.travel,
+        commuteFriendly: _tags.commute,
+      );
+
+      String itemId;
+      if (_isEdit) {
+        itemId = widget.item!.id;
+        await repo.updateItem(itemId, item);
+      } else {
+        itemId = await repo.createItem(item);
+      }
+
+      if (_pickedImage != null && !Env.useMock) {
+        final url = await repo.uploadImage(itemId, _pickedImage!);
+        await repo.updateImageUrl(itemId, url);
+      }
+
+      if (!_isEdit) {
+        final count = await repo.countItems();
+        analytics.log(AppEvents.itemAdded,
+            properties: {'main_category': _mainCategory});
+        if (CategoryConstants.accessoryCategories.contains(_mainCategory)) {
+          analytics.log(AppEvents.accessoryAdded);
+        }
+        if (count == 1) analytics.log(AppEvents.itemAdded1);
+        if (count == 3) analytics.log(AppEvents.itemAdded3);
+        if (count == 10) analytics.log(AppEvents.itemAdded10);
+      }
+
+      invalidateWardrobe(ref);
+      if (mounted) context.pop();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('保存に失敗しました: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(_isEdit ? 'アイテムを編集' : 'アイテムを追加')),
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.fromLTRB(
+            16, 8, 16, MediaQuery.of(context).padding.bottom + 12),
+        child: AppButton(
+          label: _isEdit ? '更新する' : '登録する',
+          loading: _saving,
+          onPressed: _save,
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          GestureDetector(
+            onTap: _pickImage,
+            child: AppCard(
+              child: AspectRatio(
+                aspectRatio: 1.6,
+                child: _pickedImage != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(_pickedImage!, fit: BoxFit.cover),
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.add_a_photo_outlined,
+                              size: 40, color: AppColors.accent),
+                          const SizedBox(height: 8),
+                          Text(
+                              widget.item?.imageUrl != null ? '写真を変更' : '写真を追加',
+                              style: const TextStyle(color: AppColors.textSub)),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // AIタグ付けボタン（v1は配置のみ。実処理は後続フェーズ）
+          OutlinedButton.icon(
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('AIタグ付けは次のフェーズで対応予定です')),
+            ),
+            icon: const Icon(Icons.auto_fix_high),
+            label: const Text('写真からAIタグ付け（準備中）'),
+          ),
+          const SizedBox(height: 16),
+
+          AppTextField(label: 'アイテム名', controller: _name, hint: '例: 白シャツ'),
+          const SizedBox(height: 12),
+          CategorySelector(
+              value: _mainCategory,
+              onChanged: (v) => setState(() => _mainCategory = v)),
+          const SizedBox(height: 12),
+          AppTextField(label: 'サブカテゴリ', controller: _subCategory, hint: '例: シャツ'),
+          const SizedBox(height: 12),
+          AppTextField(label: '色', controller: _color, hint: '例: 白'),
+          const SizedBox(height: 12),
+          AppTextField(label: '柄', controller: _pattern),
+          const SizedBox(height: 12),
+          AppTextField(label: '素材', controller: _material),
+          const SizedBox(height: 16),
+
+          const SectionTitle('季節'),
+          MultiSelectChips(
+            options: AppConstants.seasons,
+            selected: _seasons,
+            onToggle: (o) => setState(() =>
+                _seasons.contains(o) ? _seasons.remove(o) : _seasons.add(o)),
+          ),
+          const SizedBox(height: 16),
+          const SectionTitle('シーン'),
+          MultiSelectChips(
+            options: AppConstants.scenes,
+            selected: _scenes,
+            onToggle: (o) => setState(() =>
+                _scenes.contains(o) ? _scenes.remove(o) : _scenes.add(o)),
+          ),
+          const SizedBox(height: 16),
+
+          AppTextField(label: 'ブランド', controller: _brand),
+          const SizedBox(height: 12),
+          PriceInputField(controller: _price),
+          const SizedBox(height: 12),
+          AppTextField(label: '購入店舗メモ', controller: _store),
+          const SizedBox(height: 16),
+
+          const SectionTitle('新品 / 中古'),
+          SingleSelectChips(
+            options: AppConstants.conditions,
+            selected: _condition,
+            onSelect: (v) => setState(() => _condition = v ?? '新品'),
+          ),
+          const SizedBox(height: 16),
+
+          const SectionTitle('天候適性タグ'),
+          AppCard(
+            child: WeatherTagSelector(
+                state: _tags, onChanged: () => setState(() {})),
+          ),
+          const SizedBox(height: 12),
+          AppTextField(label: 'メモ', controller: _memo, maxLines: 3),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../data/models/outfit.dart';
+import '../../data/models/wardrobe_item.dart';
+import '../../features/auth/screens/auth_screen.dart';
+import '../../features/auth/screens/splash_screen.dart';
+import '../../features/onboarding/screens/onboarding_screen.dart';
+import '../../features/home/screens/home_screen.dart';
+import '../../features/closet/screens/closet_screen.dart';
+import '../../features/closet/screens/item_detail_screen.dart';
+import '../../features/item_form/screens/item_form_screen.dart';
+import '../../features/outfits/screens/outfits_screen.dart';
+import '../../features/outfits/screens/outfit_detail_screen.dart';
+import '../../features/ai_outfit/screens/ai_outfit_screen.dart';
+import '../../features/wear_log/screens/wear_log_screen.dart';
+import '../../features/diagnosis/screens/diagnosis_screen.dart';
+import '../../features/purchase_memo/screens/purchase_memo_screen.dart';
+import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
+import '../../features/share_card/screens/share_card_screen.dart';
+import '../../features/billing/screens/paywall_screen.dart';
+import '../../features/settings/screens/settings_screen.dart';
+import '../../shared/widgets/app_bottom_navigation.dart';
+import 'route_names.dart';
+
+final GlobalKey<NavigatorState> _rootKey = GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> _shellKey = GlobalKey<NavigatorState>();
+
+final GoRouter appRouter = GoRouter(
+  navigatorKey: _rootKey,
+  initialLocation: RouteNames.splash,
+  routes: [
+    GoRoute(
+      path: RouteNames.splash,
+      builder: (_, __) => const SplashScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.auth,
+      builder: (_, __) => const AuthScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.onboarding,
+      builder: (_, __) => const OnboardingScreen(),
+    ),
+
+    // ボトムナビ付きシェル
+    ShellRoute(
+      navigatorKey: _shellKey,
+      builder: (_, __, child) => AppBottomNavigation(child: child),
+      routes: [
+        GoRoute(
+          path: RouteNames.home,
+          builder: (_, __) => const HomeScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.closet,
+          builder: (_, __) => const ClosetScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.outfits,
+          builder: (_, __) => const OutfitScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.diagnosis,
+          builder: (_, __) => const DiagnosisScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.settings,
+          builder: (_, __) => const SettingsScreen(),
+        ),
+      ],
+    ),
+
+    // フルスクリーン系（ルートナビゲータ）
+    GoRoute(
+      path: RouteNames.itemForm,
+      parentNavigatorKey: _rootKey,
+      builder: (_, state) =>
+          ItemFormScreen(item: state.extra as WardrobeItem?),
+    ),
+    GoRoute(
+      path: RouteNames.itemDetail,
+      parentNavigatorKey: _rootKey,
+      builder: (_, state) => ItemDetailScreen(itemId: state.extra as String),
+    ),
+    GoRoute(
+      path: RouteNames.outfitDetail,
+      parentNavigatorKey: _rootKey,
+      builder: (_, state) => OutfitDetailScreen(outfit: state.extra as Outfit),
+    ),
+    GoRoute(
+      path: RouteNames.aiOutfit,
+      parentNavigatorKey: _rootKey,
+      builder: (_, __) => const AiOutfitScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.wearLog,
+      parentNavigatorKey: _rootKey,
+      builder: (_, __) => const WearLogScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.purchaseMemo,
+      parentNavigatorKey: _rootKey,
+      builder: (_, __) => const PurchaseMemoScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.purchaseMemoForm,
+      parentNavigatorKey: _rootKey,
+      builder: (_, __) => const PurchaseMemoFormScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.shareCard,
+      parentNavigatorKey: _rootKey,
+      builder: (_, state) {
+        final extra = (state.extra as Map?) ?? {};
+        return ShareCardScreen(
+          cardType: (extra['card_type'] ?? 'outfit').toString(),
+          sourceId: extra['source_id'] as String?,
+        );
+      },
+    ),
+    GoRoute(
+      path: RouteNames.paywall,
+      parentNavigatorKey: _rootKey,
+      builder: (_, state) => PaywallScreen(reason: state.extra as String?),
+    ),
+  ],
+);

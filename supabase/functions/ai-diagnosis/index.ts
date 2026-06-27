@@ -1,135 +1,93 @@
 // =============================================================
-// Edge Function: ai-diagnosis
-// 仕様書 10.2 に対応：簡易・詳細クローゼット診断を生成する
-// 統計はサーバー側で集計し、コメントのみAIで生成する
+// Edge Function: ai-diagnosis（クローゼット診断）
+// 対応タイプ: simple_closet / color_balance / cost_per_wear
+// 統計はサーバー集計。AIコメントは mock-first。
 // =============================================================
-import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
-import { getAuthUser, serviceClient, userClient } from "../_shared/supabase.ts";
-import { checkMonthlyUsage, FEATURE } from "../_shared/limits.ts";
-import { getAiProvider } from "../_shared/ai_router.ts";
-
-interface RequestBody {
-  diagnosis_type?: string; // simple_closet | detail_closet
-}
+import { handleCorsPreflight } from "../_shared/cors.ts";
+import { errorResponse, limitReached, success, unauthorized } from "../_shared/response.ts";
+import { getAuthUser } from "../_shared/auth.ts";
+import { adminClient, userClient } from "../_shared/supabaseAdmin.ts";
+import { asString, parseJsonBody } from "../_shared/validation.ts";
+import {
+  checkMonthlyUsage,
+  FEATURE,
+  logAiSuggestion,
+  logFeatureUsage,
+} from "../_shared/usageLogger.ts";
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const pre = handleCorsPreflight(req);
+  if (pre) return pre;
   if (req.method !== "POST") return errorResponse("POSTのみ対応しています", 405);
 
   const started = Date.now();
   const user = await getAuthUser(req);
-  if (!user) return errorResponse("認証が必要です", 401);
+  if (!user) return unauthorized();
 
-  const supabase = userClient(req);
-  const svc = serviceClient();
+  const db = userClient(req);
+  const admin = adminClient();
+  const body = await parseJsonBody(req);
+  const diagnosisType = asString(body.diagnosis_type, "simple_closet");
 
-  let body: RequestBody = {};
-  try {
-    body = await req.json();
-  } catch { /* noop */ }
-  const diagnosisType = body.diagnosis_type ?? "simple_closet";
-
-  // 月次制限チェック
-  const decision = await checkMonthlyUsage(supabase, user.id, FEATURE.aiDiagnosis);
+  const decision = await checkMonthlyUsage(db, user.id, FEATURE.aiDiagnosis);
   if (!decision.allowed) {
-    return jsonResponse(
-      { error: decision.reason, code: "LIMIT_REACHED", limit_reached: true, is_premium: decision.isPremium },
-      402,
-    );
+    return limitReached(decision.reason ?? "利用上限に達しました", decision.isPremium);
   }
 
-  // アイテム取得
-  const { data: itemsData } = await supabase
+  const { data: itemsData } = await db
     .from("wardrobe_items")
     .select("id, main_category, color, purchase_price")
-    .eq("is_archived", false)
-    .eq("ownership_status", "owned");
+    .eq("is_archived", false).eq("ownership_status", "owned");
   const items = itemsData ?? [];
 
-  // 着用統計
-  const { data: stats } = await supabase
-    .from("item_wear_stats")
-    .select("wardrobe_item_id, wear_count");
+  const { data: stats } = await db
+    .from("item_wear_stats").select("wardrobe_item_id, wear_count");
   const wearMap = new Map<string, number>(
-    (stats ?? []).map((s: any) => [s.wardrobe_item_id, s.wear_count]),
+    (stats ?? []).map((s: { wardrobe_item_id: string; wear_count: number }) => [s.wardrobe_item_id, s.wear_count]),
   );
 
-  // 集計
-  const total = items.length;
   const colorCount: Record<string, number> = {};
-  const categoryCount: Record<string, number> = {};
-  const neverWorn: string[] = [];
-  const badCostItems: { id: string; costPerWear: number }[] = [];
+  const catCount: Record<string, number> = {};
+  const underused: string[] = [];
+  const badCost: { id: string; costPerWear: number }[] = [];
 
   for (const it of items) {
     if (it.color) colorCount[it.color] = (colorCount[it.color] ?? 0) + 1;
-    categoryCount[it.main_category] = (categoryCount[it.main_category] ?? 0) + 1;
+    catCount[it.main_category] = (catCount[it.main_category] ?? 0) + 1;
     const wc = wearMap.get(it.id) ?? 0;
-    if (wc === 0) neverWorn.push(it.id);
-    if (it.purchase_price && wc > 0) {
-      const cpw = it.purchase_price / wc;
-      if (cpw >= 3000) badCostItems.push({ id: it.id, costPerWear: Math.round(cpw) });
+    if (wc === 0) underused.push(it.id);
+    if (it.purchase_price && wc > 0 && it.purchase_price / wc >= 3000) {
+      badCost.push({ id: it.id, costPerWear: Math.round(it.purchase_price / wc) });
     }
   }
 
-  const topColors = Object.entries(colorCount).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const topCategories = Object.entries(categoryCount).sort((a, b) => b[1] - a[1]).slice(0, 3);
-
-  // AIコメント
-  const provider = getAiProvider();
-  let aiComment = "";
-  let aiProvider = provider.name;
-  let aiModel = provider.defaultModel;
-  try {
-    const prompt = `あなたはCLOSETTAのクローゼット診断アシスタントです。やさしく前向きに、体型や容姿に触れず、短くアドバイスしてください。
-登録点数:${total}
-多い色:${topColors.map((c) => c[0]).join(",")}
-多いカテゴリ:${topCategories.map((c) => c[0]).join(",")}
-未着用点数:${neverWorn.length}
-出力JSON: { "comment": "string(120字以内)" }`;
-    const r = await provider.chatJson([
-      { role: "system", content: "出力は必ずJSONで。" },
-      { role: "user", content: prompt },
-    ]);
-    aiProvider = r.provider;
-    aiModel = r.model;
-    try {
-      aiComment = JSON.parse(r.text).comment ?? "";
-    } catch { aiComment = ""; }
-  } catch { /* AI不通時は空 */ }
-
-  if (!aiComment) {
-    aiComment = `現在${total}点を登録中です。${neverWorn.length > 0 ? `未着用が${neverWorn.length}点あります。着回しを増やすチャンスです。` : "よく活用できています。"}`;
-  }
+  const topColors = Object.entries(colorCount).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([color, count]) => ({ color, count }));
+  const topCategories = Object.entries(catCount).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([category, count]) => ({ category, count }));
 
   const output = {
     diagnosis_type: diagnosisType,
-    total_items: total,
-    top_colors: topColors.map(([color, count]) => ({ color, count })),
-    top_categories: topCategories.map(([category, count]) => ({ category, count })),
-    never_worn_count: neverWorn.length,
-    never_worn_item_ids: neverWorn.slice(0, 20),
-    bad_cost_items: badCostItems.sort((a, b) => b.costPerWear - a.costPerWear).slice(0, 5),
-    ai_comment: aiComment,
+    summary: `登録アイテムは${items.length}点です。${topColors.length ? topColors.map((c) => c.color).join("・") + "が多い傾向です。" : ""}`,
+    item_count: items.length,
+    top_categories: topCategories,
+    top_colors: topColors,
+    underused_items: underused.slice(0, 20),
+    cost_comment: badCost.length
+      ? "購入価格に対してまだ着用回数が少ないアイテムがあります。"
+      : "全体的にバランスよく着用できています。",
+    bad_cost_items: badCost.sort((a, b) => b.costPerWear - a.costPerWear).slice(0, 5),
+    advice: "雨の日向きの靴や小物を登録すると、天気連動コーデの精度が上がります。",
   };
 
-  // 保存
-  await svc.from("ai_suggestions").insert({
-    user_id: user.id,
-    suggestion_type: "diagnosis",
-    input_json: { diagnosis_type: diagnosisType },
-    output_json: output,
-    model_provider: aiProvider,
-    model_name: aiModel,
+  await logAiSuggestion(admin, {
+    userId: user.id, suggestionType: "diagnosis",
+    input: { diagnosis_type: diagnosisType }, output, provider: "mock", model: "mock-1",
   });
-  await svc.from("feature_usage_logs").insert({
-    user_id: user.id,
-    feature_name: FEATURE.aiDiagnosis,
-    api_provider: aiProvider,
-    api_model: aiModel,
-    success: true,
-    latency_ms: Date.now() - started,
+  await logFeatureUsage(admin, {
+    userId: user.id, featureName: FEATURE.aiDiagnosis,
+    apiProvider: "mock", apiModel: "mock-1", success: true, latencyMs: Date.now() - started,
   });
 
-  return jsonResponse(output);
+  return success(output);
 });

@@ -1,4 +1,4 @@
-// 共通CORSヘッダ
+// 共通CORSヘッダと OPTIONS 対応
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -6,13 +6,10 @@ export const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-export function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
-export function errorResponse(message: string, status = 400, code?: string): Response {
-  return jsonResponse({ error: message, code: code ?? null }, status);
+/** OPTIONS プリフライトなら Response を返す。それ以外は null。 */
+export function handleCorsPreflight(req: Request): Response | null {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  return null;
 }

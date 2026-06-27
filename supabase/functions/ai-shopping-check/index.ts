@@ -1,131 +1,83 @@
 // =============================================================
-// Edge Function: ai-shopping-check
-// 仕様書 10.3 に対応：購入予定アイテムと手持ち服の相性を確認する
+// Edge Function: ai-shopping-check（買い物前チェック）
+// 色・カテゴリ・ブランド・価格を手持ちと比較。v1は簡易モック判定。
 // =============================================================
-import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
-import { getAuthUser, serviceClient, userClient } from "../_shared/supabase.ts";
-import { checkMonthlyUsage, FEATURE } from "../_shared/limits.ts";
-import { getAiProvider } from "../_shared/ai_router.ts";
-
-interface RequestBody {
-  purchase_memo_id?: string;
-}
+import { handleCorsPreflight } from "../_shared/cors.ts";
+import { errorResponse, limitReached, success, unauthorized, validationError } from "../_shared/response.ts";
+import { getAuthUser } from "../_shared/auth.ts";
+import { adminClient, userClient } from "../_shared/supabaseAdmin.ts";
+import { isUuid, parseJsonBody } from "../_shared/validation.ts";
+import { checkMonthlyUsage, FEATURE, logFeatureUsage } from "../_shared/usageLogger.ts";
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const pre = handleCorsPreflight(req);
+  if (pre) return pre;
   if (req.method !== "POST") return errorResponse("POSTのみ対応しています", 405);
 
   const started = Date.now();
   const user = await getAuthUser(req);
-  if (!user) return errorResponse("認証が必要です", 401);
+  if (!user) return unauthorized();
 
-  const supabase = userClient(req);
-  const svc = serviceClient();
+  const db = userClient(req);
+  const admin = adminClient();
+  const body = await parseJsonBody(req);
+  if (!isUuid(body.purchase_memo_id)) {
+    return validationError("purchase_memo_id は必須（UUID）です");
+  }
+  const memoId = body.purchase_memo_id as string;
 
-  let body: RequestBody = {};
-  try {
-    body = await req.json();
-  } catch { /* noop */ }
-  if (!body.purchase_memo_id) return errorResponse("purchase_memo_id が必要です", 400);
-
-  const decision = await checkMonthlyUsage(supabase, user.id, FEATURE.shoppingCheck);
+  const decision = await checkMonthlyUsage(db, user.id, FEATURE.shoppingCheck);
   if (!decision.allowed) {
-    return jsonResponse(
-      { error: decision.reason, code: "LIMIT_REACHED", limit_reached: true, is_premium: decision.isPremium },
-      402,
-    );
+    return limitReached(decision.reason ?? "利用上限に達しました", decision.isPremium);
   }
 
-  // 購入予定メモ取得（RLS）
-  const { data: memo, error: memoErr } = await supabase
-    .from("purchase_memos")
-    .select("*")
-    .eq("id", body.purchase_memo_id)
-    .maybeSingle();
+  const { data: memo, error: memoErr } = await db
+    .from("purchase_memos").select("*").eq("id", memoId).maybeSingle();
   if (memoErr || !memo) return errorResponse("購入予定メモが見つかりません", 404);
 
-  // 手持ちアイテム
-  const { data: itemsData } = await supabase
+  const { data: itemsData } = await db
     .from("wardrobe_items")
-    .select("id, item_name, main_category, sub_category, color")
-    .eq("is_archived", false)
-    .eq("ownership_status", "owned");
+    .select("id, item_name, main_category, color")
+    .eq("is_archived", false).eq("ownership_status", "owned");
   const items = itemsData ?? [];
 
-  // 似た服（同カテゴリ＋同系色）をサーバー側で粗く抽出
-  const similar = items.filter(
-    (it: any) =>
-      (memo.category && it.main_category === memo.category) ||
-      (memo.color && it.color === memo.color),
+  const similar = items.filter((it) =>
+    (memo.category && it.main_category === memo.category) ||
+    (memo.color && it.color === memo.color)
   );
-  const sameColorSameCat = items.filter(
-    (it: any) => memo.category && it.main_category === memo.category && memo.color && it.color === memo.color,
+  const sameColorCat = items.filter((it) =>
+    memo.category && it.main_category === memo.category &&
+    memo.color && it.color === memo.color
   );
 
-  const similarityScore = Math.min(100, similar.length * 15 + sameColorSameCat.length * 25);
-
-  // AIコメント
-  const provider = getAiProvider();
-  let aiProvider = provider.name;
-  let aiModel = provider.defaultModel;
-  let aiComment = "";
-  let recommendation = similarityScore >= 60 ? "hold" : "ok";
-
-  try {
-    const itemList = items
-      .slice(0, 40)
-      .map((it: any) => `${it.main_category}/${it.item_name ?? ""}/色:${it.color ?? ""}`)
-      .join("; ");
-    const prompt = `あなたはCLOSETTAの買い物前チェックアシスタントです。買い物を過度に促さず、似た服があれば保留を、足りなければ前向きに後押しします。体型や容姿には触れません。
-【購入検討中】カテゴリ:${memo.category ?? ""} 色:${memo.color ?? ""} 名前:${memo.item_name ?? ""} 理由:${memo.want_reason ?? ""}
-【手持ち】${itemList}
-出力JSON: { "recommendation_level": "ok|hold|skip", "comment": "string(150字以内)" }`;
-    const r = await provider.chatJson([
-      { role: "system", content: "出力は必ずJSONで。" },
-      { role: "user", content: prompt },
-    ]);
-    aiProvider = r.provider;
-    aiModel = r.model;
-    const parsed = JSON.parse(r.text);
-    aiComment = parsed.comment ?? "";
-    if (["ok", "hold", "skip"].includes(parsed.recommendation_level)) {
-      recommendation = parsed.recommendation_level;
-    }
-  } catch { /* fallback */ }
-
-  if (!aiComment) {
-    aiComment = sameColorSameCat.length > 0
-      ? `同じ${memo.category ?? "カテゴリ"}で似た色の服が${sameColorSameCat.length}点あります。一度手持ちと比べてみると良いかもしれません。`
-      : "手持ちに似たものは少なめです。使うシーンが明確なら検討の価値があります。";
-  }
+  const similarityScore = Math.min(100, similar.length * 15 + sameColorCat.length * 25);
+  const recommendation = similarityScore >= 60 ? "hold" : "ok";
+  const aiComment = sameColorCat.length > 0
+    ? `似た色の${memo.category ?? "アイテム"}がすでにあります。購入前に手持ち服で代用できるか確認してもよさそうです。`
+    : "手持ちに似たものは少なめです。使うシーンが明確なら検討の価値があります。";
 
   const output = {
-    similarity_score: similarityScore,
-    compatibility_score: Math.max(0, 100 - similarityScore),
     recommendation_level: recommendation,
-    similar_item_ids: similar.slice(0, 10).map((i: any) => i.id),
+    similar_items: similar.slice(0, 10).map((i) => i.id),
+    compatibility_score: Math.max(0, 100 - similarityScore),
+    similarity_score: similarityScore,
     ai_comment: aiComment,
   };
 
-  // 結果保存
-  await svc.from("purchase_check_results").insert({
+  await admin.from("purchase_check_results").insert({
     user_id: user.id,
-    purchase_memo_id: memo.id,
+    purchase_memo_id: memoId,
     result_type: "shopping_check",
     similarity_score: output.similarity_score,
     compatibility_score: output.compatibility_score,
     recommendation_level: output.recommendation_level,
-    similar_item_ids: output.similar_item_ids,
+    similar_item_ids: output.similar_items,
     ai_comment: output.ai_comment,
   });
-  await svc.from("feature_usage_logs").insert({
-    user_id: user.id,
-    feature_name: FEATURE.shoppingCheck,
-    api_provider: aiProvider,
-    api_model: aiModel,
-    success: true,
-    latency_ms: Date.now() - started,
+  await logFeatureUsage(admin, {
+    userId: user.id, featureName: FEATURE.shoppingCheck,
+    apiProvider: "mock", apiModel: "mock-1", success: true, latencyMs: Date.now() - started,
   });
 
-  return jsonResponse(output);
+  return success(output);
 });

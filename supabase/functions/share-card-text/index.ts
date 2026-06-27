@@ -1,97 +1,58 @@
 // =============================================================
-// Edge Function: share-card-text
-// 仕様書 10.5 に対応：SNS共有カード用の投稿文とハッシュタグを生成する
+// Edge Function: share-card-text（SNS投稿文・ハッシュタグ生成）
+// v1初期は mock 出力。フリマ出品文・販売文・商品リンクは生成しない。
 // =============================================================
-import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
-import { getAuthUser, serviceClient, userClient } from "../_shared/supabase.ts";
-import { checkMonthlyUsage, FEATURE } from "../_shared/limits.ts";
-import { getAiProvider } from "../_shared/ai_router.ts";
-
-interface RequestBody {
-  card_type?: string; // outfit | weather_outfit | diagnosis | overspend | cost
-  source_id?: string;
-}
+import { handleCorsPreflight } from "../_shared/cors.ts";
+import { errorResponse, limitReached, success, unauthorized } from "../_shared/response.ts";
+import { getAuthUser } from "../_shared/auth.ts";
+import { adminClient, userClient } from "../_shared/supabaseAdmin.ts";
+import { asString, parseJsonBody } from "../_shared/validation.ts";
+import { checkMonthlyUsage, FEATURE, logFeatureUsage } from "../_shared/usageLogger.ts";
+import { hasForbiddenText } from "../_shared/aiOutputValidator.ts";
 
 const BASE_HASHTAGS = ["#CLOSETTA", "#クローゼッタ", "#今日のコーデ"];
 
+const MOCK_TEXT: Record<string, string> = {
+  weather_outfit: "今日は雨予報なので、濡れにくい靴と折りたたみ傘を合わせた通勤コーデにしました。",
+  outfit: "今日のコーデを記録しました。お気に入りの組み合わせです。",
+  diagnosis: "クローゼットを見直してみました。眠っている服も活用していきたいです。",
+  overspend: "今月は買い足しを少し見送り。手持ちで着回しを楽しみます。",
+  cost: "よく着る服のコスパを計算してみました。長く使えると嬉しい。",
+};
+
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const pre = handleCorsPreflight(req);
+  if (pre) return pre;
   if (req.method !== "POST") return errorResponse("POSTのみ対応しています", 405);
 
   const started = Date.now();
   const user = await getAuthUser(req);
-  if (!user) return errorResponse("認証が必要です", 401);
+  if (!user) return unauthorized();
 
-  const supabase = userClient(req);
-  const svc = serviceClient();
+  const db = userClient(req);
+  const admin = adminClient();
+  const body = await parseJsonBody(req);
+  const cardType = asString(body.card_type, "outfit");
 
-  let body: RequestBody = {};
-  try {
-    body = await req.json();
-  } catch { /* noop */ }
-  const cardType = body.card_type ?? "outfit";
-
-  // 月次制限（共有カード作成）
-  const decision = await checkMonthlyUsage(supabase, user.id, FEATURE.shareCard);
+  const decision = await checkMonthlyUsage(db, user.id, FEATURE.shareCard);
   if (!decision.allowed) {
-    return jsonResponse(
-      { error: decision.reason, code: "LIMIT_REACHED", limit_reached: true, is_premium: decision.isPremium },
-      402,
-    );
+    return limitReached(decision.reason ?? "利用上限に達しました", decision.isPremium);
   }
 
-  // ソース情報（コーデ）取得
-  let context = "";
-  if (body.source_id && (cardType === "outfit" || cardType === "weather_outfit")) {
-    const { data: outfit } = await supabase
-      .from("outfits")
-      .select("name, scene, ai_comment")
-      .eq("id", body.source_id)
-      .maybeSingle();
-    if (outfit) {
-      context = `コーデ名:${outfit.name ?? ""} シーン:${outfit.scene ?? ""} コメント:${outfit.ai_comment ?? ""}`;
-    }
-  }
+  let text = MOCK_TEXT[cardType] ?? MOCK_TEXT.outfit;
+  // 念のため禁止表現/URL混入チェック（安全側）
+  if (hasForbiddenText(text)) text = MOCK_TEXT.outfit;
 
-  const provider = getAiProvider();
-  let text = "";
-  let hashtags: string[] = [...BASE_HASHTAGS];
-  let aiProvider = provider.name;
-  let aiModel = provider.defaultModel;
+  const hashtags = Array.from(new Set([
+    ...BASE_HASHTAGS,
+    cardType === "weather_outfit" ? "#雨の日コーデ" : "#着回し",
+    "#クローゼット管理",
+  ]));
 
-  try {
-    const prompt = `あなたはCLOSETTAのSNS投稿文アシスタントです。販売や購入を促さず、やさしい口調で短い投稿文を作ります。体型や容姿には触れません。
-カードタイプ:${cardType}
-${context}
-出力JSON: { "text": "string(100字以内)", "hashtags": ["#...","#..."] }`;
-    const r = await provider.chatJson([
-      { role: "system", content: "出力は必ずJSONで。" },
-      { role: "user", content: prompt },
-    ]);
-    aiProvider = r.provider;
-    aiModel = r.model;
-    const parsed = JSON.parse(r.text);
-    if (typeof parsed.text === "string") text = parsed.text;
-    if (Array.isArray(parsed.hashtags)) {
-      hashtags = Array.from(
-        new Set([...BASE_HASHTAGS, ...parsed.hashtags.filter((h: unknown) => typeof h === "string")]),
-      ).slice(0, 8);
-    }
-  } catch { /* fallback */ }
-
-  if (!text) {
-    text = "今日のコーデを記録しました。お気に入りの組み合わせです。";
-    hashtags = [...BASE_HASHTAGS, "#着回し", "#おうちクローゼット"];
-  }
-
-  await svc.from("feature_usage_logs").insert({
-    user_id: user.id,
-    feature_name: FEATURE.shareCard,
-    api_provider: aiProvider,
-    api_model: aiModel,
-    success: true,
-    latency_ms: Date.now() - started,
+  await logFeatureUsage(admin, {
+    userId: user.id, featureName: FEATURE.shareCard,
+    apiProvider: "mock", apiModel: "mock-1", success: true, latencyMs: Date.now() - started,
   });
 
-  return jsonResponse({ text, hashtags });
+  return success({ text, hashtags });
 });

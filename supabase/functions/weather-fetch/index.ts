@@ -1,16 +1,16 @@
 // =============================================================
-// Edge Function: weather-fetch
-// 仕様書 10.4 に対応：地域に基づき天気を取得・キャッシュする
-// データソース: Open-Meteo（APIキー不要）
+// Edge Function: weather-fetch（天気取得・キャッシュ）
+// 3時間以内のキャッシュがあれば再利用。なければ取得して保存。
+// v1初期は WEATHER_PROVIDER=mock を既定とし、後で Open-Meteo へ差し替え。
 // =============================================================
-import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
-import { getAuthUser, serviceClient, userClient } from "../_shared/supabase.ts";
+import { handleCorsPreflight } from "../_shared/cors.ts";
+import { errorResponse, success, unauthorized, validationError } from "../_shared/response.ts";
+import { getAuthUser } from "../_shared/auth.ts";
+import { adminClient, userClient } from "../_shared/supabaseAdmin.ts";
+import { isUuid, parseJsonBody } from "../_shared/validation.ts";
 
-interface RequestBody {
-  location_id?: string;
-}
+const CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3時間
 
-// WMO weather code → 日本語ラベル（簡易）
 function weatherLabel(code: number): string {
   if (code === 0) return "快晴";
   if (code <= 2) return "晴れ時々くもり";
@@ -24,102 +24,93 @@ function weatherLabel(code: number): string {
   return "雷雨";
 }
 
-const CACHE_TTL_MS = 60 * 60 * 1000; // 1時間
+const MOCK_WEATHER = {
+  weather_label: "くもり時々雨",
+  temperature: 24,
+  temp_max: 27,
+  temp_min: 20,
+  precipitation_probability: 60,
+  humidity: 78,
+  wind_speed: 5,
+  uv_index: 4,
+};
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const pre = handleCorsPreflight(req);
+  if (pre) return pre;
   if (req.method !== "POST") return errorResponse("POSTのみ対応しています", 405);
 
   const user = await getAuthUser(req);
-  if (!user) return errorResponse("認証が必要です", 401);
+  if (!user) return unauthorized();
 
-  const supabase = userClient(req);
-  const svc = serviceClient();
+  const db = userClient(req);
+  const admin = adminClient();
+  const body = await parseJsonBody(req);
+  if (!isUuid(body.location_id)) return validationError("location_id は必須（UUID）です");
+  const locationId = body.location_id as string;
 
-  let body: RequestBody = {};
-  try {
-    body = await req.json();
-  } catch { /* noop */ }
-  if (!body.location_id) return errorResponse("location_id が必要です", 400);
-
-  // 所有確認（RLS経由）
-  const { data: loc, error: locErr } = await supabase
+  const { data: loc, error: locErr } = await db
     .from("user_locations")
     .select("id, latitude, longitude, area_label, city, timezone")
-    .eq("id", body.location_id)
-    .maybeSingle();
+    .eq("id", locationId).maybeSingle();
   if (locErr || !loc) return errorResponse("地域が見つかりません", 404);
-  if (loc.latitude == null || loc.longitude == null) {
-    return errorResponse("地域に緯度経度が設定されていません", 400);
-  }
 
   const today = new Date().toISOString().slice(0, 10);
 
-  // 1. キャッシュ確認
-  const { data: cached } = await supabase
-    .from("weather_forecasts")
-    .select("*")
-    .eq("location_id", loc.id)
-    .eq("forecast_date", today)
-    .order("fetched_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (cached && cached.fetched_at) {
+  // キャッシュ確認
+  const { data: cached } = await db
+    .from("weather_forecasts").select("*")
+    .eq("location_id", loc.id).eq("forecast_date", today)
+    .order("fetched_at", { ascending: false }).limit(1).maybeSingle();
+  if (cached?.fetched_at) {
     const age = Date.now() - new Date(cached.fetched_at).getTime();
     if (age < CACHE_TTL_MS) {
-      return jsonResponse({ ...cached, area_label: loc.area_label ?? loc.city, cached: true });
+      return success({ ...cached, area_label: loc.area_label ?? loc.city, cached: true });
     }
   }
 
-  // 2. Open-Meteo 呼び出し
-  const tz = loc.timezone ?? "Asia/Tokyo";
-  const url =
-    `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}` +
-    `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m` +
-    `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max` +
-    `&timezone=${encodeURIComponent(tz)}&forecast_days=1`;
+  // 取得
+  const provider = (Deno.env.get("WEATHER_PROVIDER") ?? "mock").toLowerCase();
+  let record: Record<string, unknown>;
 
-  let api: Record<string, any>;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return errorResponse(`天気API失敗: ${res.status}`, 502);
-    api = await res.json();
-  } catch (e) {
-    return errorResponse(`天気API例外: ${e instanceof Error ? e.message : e}`, 502);
+  if (provider === "open-meteo" && loc.latitude != null && loc.longitude != null) {
+    try {
+      const base = Deno.env.get("OPEN_METEO_BASE_URL") ?? "https://api.open-meteo.com/v1/forecast";
+      const tz = loc.timezone ?? "Asia/Tokyo";
+      const url = `${base}?latitude=${loc.latitude}&longitude=${loc.longitude}` +
+        `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m` +
+        `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max` +
+        `&timezone=${encodeURIComponent(tz)}&forecast_days=1`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`open-meteo ${res.status}`);
+      const api = await res.json();
+      const cur = api.current ?? {};
+      const daily = api.daily ?? {};
+      const code = cur.weather_code ?? daily.weather_code?.[0] ?? 0;
+      record = {
+        location_id: loc.id, forecast_date: today, forecast_hour: null,
+        weather_code: String(code), weather_label: weatherLabel(Number(code)),
+        temperature: cur.temperature_2m ?? null,
+        apparent_temperature: cur.apparent_temperature ?? null,
+        temp_max: daily.temperature_2m_max?.[0] ?? null,
+        temp_min: daily.temperature_2m_min?.[0] ?? null,
+        precipitation_probability: daily.precipitation_probability_max?.[0] ?? null,
+        humidity: cur.relative_humidity_2m ?? null,
+        wind_speed: cur.wind_speed_10m ?? null,
+        uv_index: daily.uv_index_max?.[0] ?? null,
+        source: "open-meteo",
+      };
+    } catch (_) {
+      record = { location_id: loc.id, forecast_date: today, ...MOCK_WEATHER, source: "mock-fallback" };
+    }
+  } else {
+    record = { location_id: loc.id, forecast_date: today, ...MOCK_WEATHER, source: "mock" };
   }
 
-  const cur = api.current ?? {};
-  const daily = api.daily ?? {};
-  const code = cur.weather_code ?? daily.weather_code?.[0] ?? 0;
+  const { data: inserted } = await admin
+    .from("weather_forecasts").insert(record).select().maybeSingle();
 
-  const record = {
-    location_id: loc.id,
-    forecast_date: today,
-    forecast_hour: null as number | null,
-    weather_code: String(code),
-    weather_label: weatherLabel(Number(code)),
-    temperature: cur.temperature_2m ?? null,
-    apparent_temperature: cur.apparent_temperature ?? null,
-    temp_max: daily.temperature_2m_max?.[0] ?? null,
-    temp_min: daily.temperature_2m_min?.[0] ?? null,
-    precipitation_probability: daily.precipitation_probability_max?.[0] ?? null,
-    precipitation_amount: null as number | null,
-    humidity: cur.relative_humidity_2m ?? null,
-    wind_speed: cur.wind_speed_10m ?? null,
-    uv_index: daily.uv_index_max?.[0] ?? null,
-    source: "open-meteo",
-  };
-
-  // 3. 保存（service_role）
-  const { data: inserted } = await svc
-    .from("weather_forecasts")
-    .insert(record)
-    .select()
-    .maybeSingle();
-
-  // 4. 返却
-  return jsonResponse({
+  return success({
     ...(inserted ?? record),
     area_label: loc.area_label ?? loc.city,
     cached: false,

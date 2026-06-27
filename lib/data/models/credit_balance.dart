@@ -31,4 +31,14 @@ class CreditBalance {
       campaignCredits: toI(map['campaign_credits']),
     );
   }
+
+  factory CreditBalance.fromJson(Map<String, dynamic> json) =>
+      CreditBalance.fromMap(json);
+
+  Map<String, dynamic> toJson() => {
+        'subscription_credits': subscriptionCredits,
+        'purchased_credits': purchasedCredits,
+        'reward_credits': rewardCredits,
+        'campaign_credits': campaignCredits,
+      };
 }

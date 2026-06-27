@@ -47,6 +47,21 @@ class WeatherForecast {
     );
   }
 
+  factory WeatherForecast.fromJson(Map<String, dynamic> json) =>
+      WeatherForecast.fromMap(json);
+
+  Map<String, dynamic> toJson() => {
+        'area_label': areaLabel,
+        'weather_label': weatherLabel,
+        'temperature': temperature,
+        'temp_max': tempMax,
+        'temp_min': tempMin,
+        'precipitation_probability': precipitationProbability,
+        'humidity': humidity,
+        'wind_speed': windSpeed,
+        'uv_index': uvIndex,
+      };
+
   /// AI服装メモの簡易版（天気APIが無いときのフォールバック表示）
   String get clothingHint {
     if (isRain) {

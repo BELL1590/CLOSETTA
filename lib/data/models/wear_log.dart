@@ -35,4 +35,13 @@ class WearLog {
           .toList(),
     );
   }
+
+  factory WearLog.fromJson(Map<String, dynamic> json) => WearLog.fromMap(json);
+
+  /// insert 用（id・user_id は含めない）。
+  Map<String, dynamic> toJson() => {
+        'outfit_id': outfitId,
+        'worn_date': wornDate.toIso8601String().split('T').first,
+        'memo': memo,
+      };
 }

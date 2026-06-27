@@ -41,4 +41,20 @@ class UserLocation {
       isDefault: (map['is_default'] as bool?) ?? false,
     );
   }
+
+  factory UserLocation.fromJson(Map<String, dynamic> json) =>
+      UserLocation.fromMap(json);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'user_id': userId,
+        'country': country,
+        'prefecture': prefecture,
+        'city': city,
+        'area_label': areaLabel,
+        'latitude': latitude,
+        'longitude': longitude,
+        'timezone': timezone,
+        'is_default': isDefault,
+      };
 }

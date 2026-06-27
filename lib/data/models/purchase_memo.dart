@@ -49,9 +49,21 @@ class PurchaseMemo {
         memo: map['memo'] as String?,
       );
 
+  factory PurchaseMemo.fromJson(Map<String, dynamic> json) =>
+      PurchaseMemo.fromMap(json);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'user_id': userId,
+        ...toInsertMap(),
+      };
+
+  /// insert/update 用。item_name は DB の NOT NULL 制約に合わせてコアレス。
   Map<String, dynamic> toInsertMap() => {
         'image_url': imageUrl,
-        'item_name': itemName,
+        'item_name': (itemName == null || itemName!.trim().isEmpty)
+            ? '名称未設定'
+            : itemName,
         'category': category,
         'color': color,
         'brand': brand,

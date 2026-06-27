@@ -66,4 +66,21 @@ class UserProfile {
       weatherEnabled: (map['weather_enabled'] as bool?) ?? true,
     );
   }
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) =>
+      UserProfile.fromMap(json);
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'email': email,
+        'display_name': displayName,
+        'avatar_url': avatarUrl,
+        'style_preferences': stylePreferences,
+        'usage_purposes': usagePurposes,
+        'frequent_scenes': frequentScenes,
+        'plan': plan,
+        'onboarding_completed': onboardingCompleted,
+        'default_location_id': defaultLocationId,
+        'weather_enabled': weatherEnabled,
+      };
 }

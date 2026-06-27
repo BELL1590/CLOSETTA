@@ -17,6 +17,14 @@ class OutfitItem {
         wardrobeItemId: map['wardrobe_item_id'] as String,
         role: map['role'] as String?,
       );
+
+  factory OutfitItem.fromJson(Map<String, dynamic> json) =>
+      OutfitItem.fromMap(json);
+
+  Map<String, dynamic> toJson() => {
+        'wardrobe_item_id': wardrobeItemId,
+        'role': role,
+      };
 }
 
 /// public.outfits に対応するコーデモデル
@@ -68,4 +76,17 @@ class Outfit {
           .toList(),
     );
   }
+
+  factory Outfit.fromJson(Map<String, dynamic> json) => Outfit.fromMap(json);
+
+  /// insert 用（id・user_id・items は含めない。name は NOT NULL）。
+  Map<String, dynamic> toJson() => {
+        'name': (name == null || name!.trim().isEmpty) ? 'コーデ' : name,
+        'scene': scene,
+        'season': season,
+        'ai_generated': aiGenerated,
+        'favorite': favorite,
+        'ai_comment': aiComment,
+        'score': score,
+      };
 }

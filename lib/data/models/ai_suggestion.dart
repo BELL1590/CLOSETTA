@@ -120,3 +120,49 @@ class ShoppingCheckResult {
     );
   }
 }
+
+/// public.ai_suggestions 1行に対応するモデル
+class AiSuggestion {
+  final String id;
+  final String userId;
+  final String suggestionType;
+  final Map<String, dynamic>? inputJson;
+  final Map<String, dynamic>? outputJson;
+  final String? modelProvider;
+  final String? modelName;
+  final num? estimatedCost;
+
+  const AiSuggestion({
+    required this.id,
+    required this.userId,
+    required this.suggestionType,
+    this.inputJson,
+    this.outputJson,
+    this.modelProvider,
+    this.modelName,
+    this.estimatedCost,
+  });
+
+  static Map<String, dynamic>? _obj(dynamic v) =>
+      v is Map ? Map<String, dynamic>.from(v) : null;
+
+  factory AiSuggestion.fromJson(Map<String, dynamic> json) => AiSuggestion(
+        id: json['id'] as String,
+        userId: (json['user_id'] as String?) ?? '',
+        suggestionType: (json['suggestion_type'] ?? '').toString(),
+        inputJson: _obj(json['input_json']),
+        outputJson: _obj(json['output_json']),
+        modelProvider: json['model_provider'] as String?,
+        modelName: json['model_name'] as String?,
+        estimatedCost: json['estimated_cost'] as num?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'suggestion_type': suggestionType,
+        'input_json': inputJson,
+        'output_json': outputJson,
+        'model_provider': modelProvider,
+        'model_name': modelName,
+        'estimated_cost': estimatedCost,
+      };
+}

@@ -115,10 +115,23 @@ class WardrobeItem {
     );
   }
 
-  /// insert/update 用（id・user_id・統計は含めない）
+  factory WardrobeItem.fromJson(Map<String, dynamic> json) =>
+      WardrobeItem.fromMap(json);
+
+  /// 完全な JSON（id・user_id 含む）。
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'user_id': userId,
+        ...toInsertMap(),
+      };
+
+  /// insert/update 用（id・user_id・統計は含めない）。
+  /// item_name は DB の NOT NULL 制約に合わせてコアレスする。
   Map<String, dynamic> toInsertMap() => {
         'image_url': imageUrl,
-        'item_name': itemName,
+        'item_name': (itemName == null || itemName!.trim().isEmpty)
+            ? mainCategory
+            : itemName,
         'main_category': mainCategory,
         'sub_category': subCategory,
         'color': color,

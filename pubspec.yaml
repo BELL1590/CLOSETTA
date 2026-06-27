@@ -23,7 +23,6 @@ dependencies:
 
   # 画像・ファイル
   image_picker: ^1.1.2
-  cached_network_image: ^3.3.1
 
   # 共有
   share_plus: ^9.0.0
@@ -34,7 +33,6 @@ dependencies:
 
   # ユーティリティ
   intl: ^0.19.0
-  collection: ^1.18.0
 
 dev_dependencies:
   flutter_test:

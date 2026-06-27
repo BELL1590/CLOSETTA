@@ -1,0 +1,166 @@
+import 'dart:io';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../config/env.dart';
+import '../datasources/mock/mock_data.dart';
+import '../datasources/supabase/supabase_client_provider.dart';
+import '../models/wardrobe_item.dart';
+
+/// wardrobe_items の CRUD・画像アップロード・着用統計付与
+class WardrobeRepository {
+  SupabaseClient get _db => SupabaseClientProvider.client;
+  String get _uid => SupabaseClientProvider.currentUserId!;
+
+  Future<List<WardrobeItem>> fetchItems({String? mainCategory}) async {
+    if (Env.useMock) {
+      final all = MockData.instance.items;
+      return mainCategory == null
+          ? all
+          : all.where((i) => i.mainCategory == mainCategory).toList();
+    }
+
+    var query = _db
+        .from('wardrobe_items')
+        .select()
+        .eq('user_id', _uid)
+        .eq('is_archived', false);
+    if (mainCategory != null) query = query.eq('main_category', mainCategory);
+    final rows = await query.order('created_at', ascending: false);
+
+    final stats = await _db
+        .from('item_wear_stats')
+        .select('wardrobe_item_id, wear_count, last_worn_date');
+    final statMap = {
+      for (final s in stats as List) s['wardrobe_item_id'] as String: s,
+    };
+
+    return (rows as List).map((r) {
+      final m = Map<String, dynamic>.from(r as Map);
+      final st = statMap[m['id']];
+      if (st != null) {
+        m['wear_count'] = st['wear_count'];
+        m['last_worn_date'] = st['last_worn_date'];
+      }
+      return WardrobeItem.fromMap(m);
+    }).toList();
+  }
+
+  Future<WardrobeItem?> fetchItem(String id) async {
+    if (Env.useMock) return MockData.instance.itemById(id);
+    final row =
+        await _db.from('wardrobe_items').select().eq('id', id).maybeSingle();
+    if (row == null) return null;
+    final stat = await _db
+        .from('item_wear_stats')
+        .select('wear_count, last_worn_date')
+        .eq('wardrobe_item_id', id)
+        .maybeSingle();
+    final m = Map<String, dynamic>.from(row);
+    if (stat != null) {
+      m['wear_count'] = stat['wear_count'];
+      m['last_worn_date'] = stat['last_worn_date'];
+    }
+    return WardrobeItem.fromMap(m);
+  }
+
+  Future<int> countItems() async {
+    if (Env.useMock) return MockData.instance.items.length;
+    final rows = await _db
+        .from('wardrobe_items')
+        .select('id')
+        .eq('user_id', _uid)
+        .eq('is_archived', false);
+    return (rows as List).length;
+  }
+
+  /// 画像を wardrobe-images/{user_id}/{itemId}.jpg にアップロードし署名URLを返す
+  Future<String> uploadImage(String itemId, File file) async {
+    if (Env.useMock) return '';
+    final path = '$_uid/$itemId.jpg';
+    await _db.storage.from('wardrobe-images').upload(
+          path,
+          file,
+          fileOptions:
+              const FileOptions(upsert: true, contentType: 'image/jpeg'),
+        );
+    return _db.storage
+        .from('wardrobe-images')
+        .createSignedUrl(path, 60 * 60 * 24 * 365);
+  }
+
+  Future<String> createItem(WardrobeItem item) async {
+    if (Env.useMock) {
+      MockData.instance.addItem(item);
+      return 'mock-${DateTime.now().millisecondsSinceEpoch}';
+    }
+    final map = item.toInsertMap()..['user_id'] = _uid;
+    final inserted =
+        await _db.from('wardrobe_items').insert(map).select('id').single();
+    return inserted['id'] as String;
+  }
+
+  Future<void> updateItem(String id, WardrobeItem item) async {
+    if (Env.useMock) return;
+    await _db.from('wardrobe_items').update(item.toInsertMap()).eq('id', id);
+  }
+
+  Future<void> updateImageUrl(String id, String imageUrl) async {
+    if (Env.useMock) return;
+    await _db.from('wardrobe_items').update({'image_url': imageUrl}).eq('id', id);
+  }
+
+  Future<void> archiveItem(String id) async {
+    if (Env.useMock) return;
+    await _db.from('wardrobe_items').update({'is_archived': true}).eq('id', id);
+  }
+
+  // ---- 着用記録（wear_logs / wear_log_items）----
+  // 着用回数・最終着用日は item_wear_stats ビューで自動集計される。
+
+  Future<void> addWearLog({
+    required DateTime wornDate,
+    String? outfitId,
+    List<String> itemIds = const [],
+    Map<String, dynamic>? weatherJson,
+    String? memo,
+  }) async {
+    if (Env.useMock) return; // モックでは記録のみ（集計は固定値）
+    final log = await _db
+        .from('wear_logs')
+        .insert({
+          'user_id': _uid,
+          'outfit_id': outfitId,
+          'worn_date': wornDate.toIso8601String().split('T').first,
+          'weather_json': weatherJson,
+          'memo': memo,
+        })
+        .select('id')
+        .single();
+    final logId = log['id'] as String;
+
+    var ids = itemIds;
+    if (ids.isEmpty && outfitId != null) {
+      final oi = await _db
+          .from('outfit_items')
+          .select('wardrobe_item_id')
+          .eq('outfit_id', outfitId);
+      ids = (oi as List).map((e) => e['wardrobe_item_id'] as String).toList();
+    }
+    if (ids.isNotEmpty) {
+      await _db.from('wear_log_items').insert([
+        for (final id in ids) {'wear_log_id': logId, 'wardrobe_item_id': id},
+      ]);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> recentWearLogs({int limit = 5}) async {
+    if (Env.useMock) return const [];
+    final rows = await _db
+        .from('wear_logs')
+        .select('id, worn_date, memo, outfit_id')
+        .eq('user_id', _uid)
+        .order('worn_date', ascending: false)
+        .limit(limit);
+    return (rows as List).map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+}

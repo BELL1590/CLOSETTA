@@ -1,0 +1,46 @@
+import '../../data/repositories/analytics_repository.dart';
+
+/// 計測イベント名（仕様書 13）
+class AppEvents {
+  static const String appOpen = 'app_open';
+  static const String signupStarted = 'signup_started';
+  static const String signupCompleted = 'signup_completed';
+  static const String onboardingStarted = 'onboarding_started';
+  static const String onboardingCompleted = 'onboarding_completed';
+  static const String locationSet = 'location_set';
+  static const String itemAddStarted = 'item_add_started';
+  static const String itemAdded = 'item_added';
+  static const String itemAdded1 = 'item_added_1';
+  static const String itemAdded3 = 'item_added_3';
+  static const String itemAdded10 = 'item_added_10';
+  static const String accessoryAdded = 'accessory_added';
+  static const String weatherCardViewed = 'weather_card_viewed';
+  static const String aiOutfitButtonTapped = 'ai_outfit_button_tapped';
+  static const String aiOutfitGenerated = 'ai_outfit_generated';
+  static const String aiOutfitSaved = 'ai_outfit_saved';
+  static const String aiOutfitShared = 'ai_outfit_shared';
+  static const String aiOutfitLimitReached = 'ai_outfit_limit_reached';
+  static const String wearLogAdded = 'wear_log_added';
+  static const String purchaseMemoAdded = 'purchase_memo_added';
+  static const String shoppingCheckStarted = 'shopping_check_started';
+  static const String shoppingCheckCompleted = 'shopping_check_completed';
+  static const String diagnosisStarted = 'diagnosis_started';
+  static const String diagnosisCompleted = 'diagnosis_completed';
+  static const String shareCardCreated = 'share_card_created';
+  static const String paywallViewed = 'paywall_viewed';
+  static const String rewardAdStarted = 'reward_ad_started';
+  static const String rewardAdCompleted = 'reward_ad_completed';
+  static const String subscriptionStarted = 'subscription_started';
+  static const String subscriptionCancelled = 'subscription_cancelled';
+}
+
+/// イベント計測サービス（fire-and-forget）
+class AnalyticsService {
+  final AnalyticsRepository _repo;
+  AnalyticsService(this._repo);
+
+  void log(String eventName, {Map<String, dynamic> properties = const {}}) {
+    // 失敗してもアプリ動作を止めない
+    _repo.logEvent(eventName, properties);
+  }
+}

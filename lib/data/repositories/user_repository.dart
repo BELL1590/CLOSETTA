@@ -2,9 +2,10 @@ import '../../config/env.dart';
 import '../../core/constants/weather_constants.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
+import '../models/credit_balance.dart';
 import '../models/user_profile.dart';
 
-/// users / user_locations を扱うリポジトリ
+/// users / user_locations / user_credit_balances を扱うリポジトリ
 class UserRepository {
   dynamic get _db => SupabaseClientProvider.client;
   String get _uid => SupabaseClientProvider.currentUserId!;
@@ -14,6 +15,64 @@ class UserRepository {
     final row = await _db.from('users').select().eq('id', _uid).maybeSingle();
     if (row == null) return null;
     return UserProfile.fromMap(Map<String, dynamic>.from(row));
+  }
+
+  /// 別名（Phase3 命名）
+  Future<UserProfile?> getCurrentUserProfile() => fetchCurrentProfile();
+
+  /// public.users 行が無ければ作成（handle_new_user トリガ未適用環境のフォールバック）
+  Future<void> createUserProfileIfNeeded() async {
+    if (Env.useMock) return;
+    final user = SupabaseClientProvider.currentUser;
+    if (user == null) return;
+    final existing =
+        await _db.from('users').select('id').eq('id', user.id).maybeSingle();
+    if (existing != null) return;
+    await _db.from('users').insert({
+      'id': user.id,
+      'email': user.email,
+      'plan': 'free',
+      'onboarding_completed': false,
+    });
+    await createCreditBalanceIfNeeded();
+  }
+
+  /// user_credit_balances 行が無ければ作成
+  Future<void> createCreditBalanceIfNeeded() async {
+    if (Env.useMock) return;
+    final existing = await _db
+        .from('user_credit_balances')
+        .select('user_id')
+        .eq('user_id', _uid)
+        .maybeSingle();
+    if (existing != null) return;
+    await _db.from('user_credit_balances').insert({'user_id': _uid});
+  }
+
+  Future<CreditBalance> getCreditBalance() async {
+    if (Env.useMock) return MockData.instance.credit;
+    final row = await _db
+        .from('user_credit_balances')
+        .select()
+        .eq('user_id', _uid)
+        .maybeSingle();
+    if (row == null) return const CreditBalance();
+    return CreditBalance.fromMap(Map<String, dynamic>.from(row));
+  }
+
+  /// プロフィール部分更新
+  Future<void> updateUserProfile(Map<String, dynamic> patch) async {
+    if (Env.useMock) return;
+    await _db.from('users').update(patch).eq('id', _uid);
+  }
+
+  /// プラン切替（v1スタブ）
+  Future<void> updatePlanMock(String plan) async {
+    if (Env.useMock) {
+      MockData.instance.user = MockData.instance.user.copyWith(plan: plan);
+      return;
+    }
+    await _db.from('users').update({'plan': plan}).eq('id', _uid);
   }
 
   Future<void> saveOnboarding({

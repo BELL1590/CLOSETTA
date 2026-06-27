@@ -26,6 +26,40 @@ class AnalyticsRepository {
     }
   }
 
+  /// feature_usage_logs 保存（機能利用ログ）
+  Future<void> logFeatureUsage({
+    required String featureName,
+    int creditCost = 0,
+    String? creditSource,
+    String? apiProvider,
+    String? apiModel,
+    bool success = true,
+    String? errorMessage,
+    int? latencyMs,
+  }) async {
+    if (Env.useMock) {
+      debugPrint('[feature_usage] $featureName success=$success');
+      return;
+    }
+    try {
+      final uid = SupabaseClientProvider.currentUserId;
+      if (uid == null) return;
+      await SupabaseClientProvider.client.from('feature_usage_logs').insert({
+        'user_id': uid,
+        'feature_name': featureName,
+        'credit_cost': creditCost,
+        'credit_source': creditSource,
+        'api_provider': apiProvider,
+        'api_model': apiModel,
+        'success': success,
+        'error_message': errorMessage,
+        'latency_ms': latencyMs,
+      });
+    } catch (e) {
+      debugPrint('[feature_usage] failed: $e');
+    }
+  }
+
   /// ad_events 直接保存（広告イベント）
   Future<void> logAdEvent({
     required String placement,

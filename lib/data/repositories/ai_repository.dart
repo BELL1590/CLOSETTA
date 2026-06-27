@@ -86,6 +86,30 @@ class AiRepository {
     return ShoppingCheckResult.fromMap(map);
   }
 
+  // Phase3 命名のエイリアス
+  Future<DiagnosisResult> generateDiagnosis({String diagnosisType = 'simple_closet'}) =>
+      runDiagnosis(diagnosisType: diagnosisType);
+  Future<ShoppingCheckResult> runShoppingCheck(String purchaseMemoId) =>
+      shoppingCheck(purchaseMemoId);
+
+  /// SNS共有用の投稿文・ハッシュタグ生成（share-card-text）
+  Future<Map<String, dynamic>> generateShareCardText({
+    required String cardType,
+    String? sourceId,
+  }) async {
+    if (Env.useMock) {
+      await _fakeDelay();
+      return {
+        'text': '今日は雨予報なので、濡れにくい靴と折りたたみ傘を合わせた通勤コーデにしました。',
+        'hashtags': ['#CLOSETTA', '#クローゼッタ', '#今日のコーデ', '#雨の日コーデ'],
+      };
+    }
+    return _invoke('share-card-text', {
+      'card_type': cardType,
+      'source_id': sourceId,
+    });
+  }
+
   Future<void> _fakeDelay() =>
       Future<void>.delayed(const Duration(milliseconds: 700));
 

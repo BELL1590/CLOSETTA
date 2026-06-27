@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../config/env.dart';
+import '../../core/constants/category_constants.dart';
+import '../../core/utils/image_utils.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
 import '../models/wardrobe_item.dart';
@@ -73,13 +75,15 @@ class WardrobeRepository {
     return (rows as List).length;
   }
 
-  /// 画像を wardrobe-images/{user_id}/{itemId}.jpg にアップロードし署名URLを返す
+  /// 画像を wardrobe-images/{user_id}/{itemId}.jpg にアップロードし署名URLを返す。
+  /// アップロード前に圧縮・EXIF除去（v1はパススルー）を適用する。
   Future<String> uploadImage(String itemId, File file) async {
     if (Env.useMock) return '';
-    final path = '$_uid/$itemId.jpg';
+    final prepared = await ImageUtils.prepareForUpload(file);
+    final path = ImageUtils.wardrobeImagePath(_uid, itemId);
     await _db.storage.from('wardrobe-images').upload(
           path,
-          file,
+          prepared,
           fileOptions:
               const FileOptions(upsert: true, contentType: 'image/jpeg'),
         );
@@ -112,6 +116,30 @@ class WardrobeRepository {
   Future<void> archiveItem(String id) async {
     if (Env.useMock) return;
     await _db.from('wardrobe_items').update({'is_archived': true}).eq('id', id);
+  }
+
+  Future<void> deleteItem(String id) async {
+    if (Env.useMock) return;
+    await _db.from('wardrobe_items').delete().eq('id', id);
+  }
+
+  /// 小物系カテゴリ（靴/バッグ/小物/雨具/防寒具）の点数
+  Future<int> countAccessories() async {
+    final items = await fetchItems();
+    return items
+        .where((i) => CategoryConstants.accessoryCategories.contains(i.mainCategory))
+        .length;
+  }
+
+  /// 着ていない服（未着用 or 最終着用30日以上前）
+  Future<List<WardrobeItem>> getUnderusedItems({int days = 30}) async {
+    final items = await fetchItems();
+    final threshold = DateTime.now().subtract(Duration(days: days));
+    return items.where((i) {
+      if (i.wearCount == 0) return true;
+      final last = i.lastWornDate;
+      return last != null && last.isBefore(threshold);
+    }).toList();
   }
 
   // ---- 着用記録（wear_logs / wear_log_items）----

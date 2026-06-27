@@ -42,10 +42,15 @@ class ClosetScreen extends ConsumerWidget {
         error: (e, __) => Center(child: Text('読み込みに失敗しました\n$e')),
         data: (items) {
           if (items.isEmpty) {
-            return const AppEmptyState(
+            return AppEmptyState(
               icon: Icons.checkroom,
-              title: 'まだアイテムがありません',
-              message: '右下の追加ボタンから服や小物を登録しましょう',
+              title: 'まだ服が登録されていません',
+              message: 'まずはよく着る服を3点登録してみましょう。',
+              action: ElevatedButton.icon(
+                onPressed: () => _onAdd(context, ref),
+                icon: const Icon(Icons.add),
+                label: const Text('服を登録する'),
+              ),
             );
           }
           return GridView.builder(

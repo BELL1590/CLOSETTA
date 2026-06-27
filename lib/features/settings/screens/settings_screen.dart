@@ -10,11 +10,24 @@ import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
 
 /// SettingsScreen
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _notificationsOn = false; // 通知はUIのみ（FCMは後フェーズ）
+
+  void _placeholder(String label) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$label は準備中です')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final userAsync = ref.watch(currentProfileProvider);
 
     return Scaffold(
@@ -58,13 +71,13 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
 
+          // 課金スタブ
           AppCard(
             child: Column(
               children: [
                 _tile(Icons.workspace_premium_outlined, 'Premiumプラン',
                     onTap: () => context.push(RouteNames.paywall)),
                 const Divider(height: 1),
-                // 課金スタブ：v1はUIからPremium切替可能
                 userAsync.maybeWhen(
                   data: (u) => SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -76,8 +89,8 @@ class SettingsScreen extends ConsumerWidget {
                     value: u?.isPremium ?? false,
                     onChanged: (v) async {
                       await ref
-                          .read(billingRepositoryProvider)
-                          .setPlan(v ? 'premium' : 'free');
+                          .read(userRepositoryProvider)
+                          .updatePlanMock(v ? 'premium' : 'free');
                       ref.invalidate(currentProfileProvider);
                     },
                   ),
@@ -88,13 +101,57 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
 
+          // 環境設定
           AppCard(
             child: Column(
               children: [
-                _tile(Icons.location_on_outlined, '地域設定'),
+                _tile(Icons.location_on_outlined, '地域設定',
+                    onTap: () => _placeholder('地域設定の変更')),
                 const Divider(height: 1),
-                _tile(Icons.privacy_tip_outlined, 'プライバシー',
-                    subtitle: '正確な住所は保存しません'),
+                userAsync.maybeWhen(
+                  data: (u) => SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: AppColors.primary,
+                    secondary: const Icon(Icons.cloud_outlined,
+                        color: AppColors.primaryDark),
+                    title: const Text('天気連動'),
+                    subtitle: const Text('天気に合わせたコーデ提案'),
+                    value: u?.weatherEnabled ?? true,
+                    onChanged: (v) async {
+                      await ref
+                          .read(userRepositoryProvider)
+                          .updateUserProfile({'weather_enabled': v});
+                      ref.invalidate(currentProfileProvider);
+                    },
+                  ),
+                  orElse: () => const SizedBox.shrink(),
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeColor: AppColors.primary,
+                  secondary: const Icon(Icons.notifications_outlined,
+                      color: AppColors.primaryDark),
+                  title: const Text('通知'),
+                  subtitle: const Text('天気・着用リマインド（準備中）'),
+                  value: _notificationsOn,
+                  onChanged: (v) => setState(() => _notificationsOn = v),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // 情報
+          AppCard(
+            child: Column(
+              children: [
+                _tile(Icons.description_outlined, '利用規約',
+                    onTap: () => _placeholder('利用規約')),
+                const Divider(height: 1),
+                _tile(Icons.privacy_tip_outlined, 'プライバシーポリシー',
+                    subtitle: '正確な住所は保存しません',
+                    onTap: () => _placeholder('プライバシーポリシー')),
                 const Divider(height: 1),
                 _tile(Icons.info_outline, 'バージョン', trailing: 'v1.0.0'),
               ],

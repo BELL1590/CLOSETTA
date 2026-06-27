@@ -28,7 +28,18 @@ class ItemDetailScreen extends ConsumerWidget {
     final async = ref.watch(itemDetailProvider(itemId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('アイテム詳細')),
+      appBar: AppBar(
+        title: const Text('アイテム詳細'),
+        actions: [
+          PopupMenuButton<String>(
+            onSelected: (v) => _onMenu(context, ref, v),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'archive', child: Text('アーカイブ')),
+              PopupMenuItem(value: 'delete', child: Text('削除')),
+            ],
+          ),
+        ],
+      ),
       body: async.when(
         loading: () => const AppLoading(),
         error: (e, __) => Center(child: Text('読み込みに失敗しました\n$e')),
@@ -132,6 +143,46 @@ class ItemDetailScreen extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  Future<void> _onMenu(BuildContext context, WidgetRef ref, String action) async {
+    final repo = ref.read(wardrobeRepositoryProvider);
+    if (action == 'archive') {
+      await repo.archiveItem(itemId);
+      invalidateWardrobe(ref);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('アーカイブしました')));
+        context.pop();
+      }
+      return;
+    }
+    if (action == 'delete') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('削除しますか？'),
+          content: const Text('このアイテムを削除します。着用記録も一緒に削除されます。'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('キャンセル')),
+            TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('削除', style: TextStyle(color: AppColors.warning))),
+          ],
+        ),
+      );
+      if (ok == true) {
+        await repo.deleteItem(itemId);
+        invalidateWardrobe(ref);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('削除しました')));
+          context.pop();
+        }
+      }
+    }
   }
 
   Widget _stat(String label, String value) => Expanded(

@@ -80,6 +80,17 @@ class _ShareCardScreenState extends ConsumerState<ShareCardScreen> {
       await file.writeAsBytes(bytes);
       ref.read(analyticsServiceProvider).log(AppEvents.shareCardCreated,
           properties: {'card_type': _cardType});
+      // share_cards に保存（画像生成は Phase3 ではモック）
+      try {
+        await ref.read(shareCardRepositoryProvider).createShareCard(
+              cardType: _cardType,
+              sourceId: widget.sourceId,
+              generatedText: _text,
+              hashtags: _hashtags,
+            );
+      } catch (_) {
+        // 保存失敗は共有自体を妨げない
+      }
       await Share.shareXFiles([XFile(file.path)],
           text: '$_text\n${_hashtags.join(' ')}');
     } catch (e) {

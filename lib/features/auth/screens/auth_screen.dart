@@ -47,6 +47,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final auth = ref.read(authRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
     try {
+      final userRepo = ref.read(userRepositoryProvider);
       if (_isLogin) {
         await auth.signInWithEmail(email, password);
       } else {
@@ -54,8 +55,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         await auth.signUpWithEmail(email, password);
         analytics.log(AppEvents.signupCompleted);
       }
+      // users 行が無ければ作成（トリガ未適用環境のフォールバック）
+      await userRepo.createUserProfileIfNeeded();
       if (!mounted) return;
-      final user = await ref.read(userRepositoryProvider).fetchCurrentProfile();
+      final user = await userRepo.fetchCurrentProfile();
       if (!mounted) return;
       context.go((user?.onboardingCompleted ?? false)
           ? RouteNames.home

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/ai_suggestion.dart';
+import '../../../domain/services/ai_output_validator.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
@@ -41,11 +43,18 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     final analytics = ref.read(analyticsServiceProvider);
     analytics.log(AppEvents.aiOutfitButtonTapped, properties: {'scene': _scene});
     try {
-      final result = await ref.read(aiOutfitServiceProvider).generate(
+      final raw = await ref.read(aiOutfitServiceProvider).generate(
             scene: _scene,
             mood: _mood,
             weatherEnabled: _weatherEnabled,
           );
+      // 出力検証：登録外item_id除外・禁止表現/URL/EC・score範囲（§21.4）
+      final owned = await ref.read(allItemsProvider.future);
+      final result = AiOutputValidator.filterOwnedItems(raw, owned);
+      final validation = AiOutputValidator.validateOutfit(result, owned);
+      if (!validation.isValid) {
+        debugPrint('[ai-outfit] 検証警告: ${validation.errors.join(", ")}');
+      }
       analytics.log(AppEvents.aiOutfitGenerated,
           properties: {'scene': _scene, 'score': result.score});
       setState(() => _result = result);

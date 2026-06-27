@@ -56,6 +56,24 @@ analytics_events(user_id,event_name)、weather_forecasts(location_id,forecast_da
 - `weather_forecasts` は user_locations 経由参照、書き込みは service_role
 - `analytics_events` / `ad_events` は `user_id is null` の匿名 insert を許容
 
+## Flutter Repository 対応表（Phase 3）
+
+| Repository | 主なテーブル / Function |
+|---|---|
+| AuthRepository | Supabase Auth |
+| UserRepository | users / user_locations / user_credit_balances |
+| WardrobeRepository | wardrobe_items / item_wear_stats / wear_logs / wear_log_items / Storage(wardrobe-images) |
+| OutfitRepository | outfits / outfit_items |
+| WeatherRepository | weather-fetch（→ weather_forecasts） |
+| AiRepository | ai-outfit / ai-diagnosis / ai-shopping-check / share-card-text |
+| PurchaseMemoRepository | purchase_memos |
+| ShareCardRepository | share-card-text / share_cards |
+| BillingRepository | users(plan) / user_credit_balances / credit_transactions |
+| AnalyticsRepository | log-event（→ analytics_events）/ feature_usage_logs / ad_events |
+
+すべて RLS 前提（本人データのみ）。`weather_forecasts` への書き込みは
+Edge Function（service_role）側のみ。
+
 ## 1回あたり着用コスト
 
 ```text

@@ -58,8 +58,9 @@ flutter pub get
 
 ### 2. モックモードで起動（バックエンド不要）
 
-`SUPABASE_URL` を渡さなければモックモードで起動し、サンプルの
+`.env` の `SUPABASE_URL` が空ならモックモードで起動し、サンプルの
 クローゼット・天気・AIコーデが表示されます。UI確認に便利です。
+（`flutter_dotenv` が `.env` を読み込みます。空でもそのまま起動できます）
 
 ```bash
 flutter run
@@ -68,28 +69,35 @@ flutter run
 ### 3. Supabase 接続で起動
 
 ```bash
-# DBスキーマ適用
+# .env に接続情報を設定（anon key はクライアント公開前提）
+#   SUPABASE_URL=https://xxxx.supabase.co
+#   SUPABASE_ANON_KEY=eyxxxx
+
+# DBスキーマ適用（0001〜0004）
 supabase db push
 
 # Edge Functions デプロイ
 supabase functions deploy ai-outfit ai-diagnosis ai-shopping-check \
   weather-fetch share-card-text log-event
 
-# Edge Functions のシークレット（天気は Open-Meteo でキー不要）
-supabase secrets set AI_PROVIDER=openai OPENAI_API_KEY=sk-...
+# Edge Functions のシークレット（AI_PROVIDER=mock のまま動作可）
+supabase secrets set AI_PROVIDER=mock
 
-# アプリ起動（環境変数を dart-define で注入）
-flutter run \
-  --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=eyxxxx
+# アプリ起動（.env を読み込む）
+flutter run
 ```
 
 ## 環境変数
 
-| 変数 | 用途 | 注入方法 |
-|------|------|----------|
-| `SUPABASE_URL` | Supabase プロジェクト URL | `--dart-define` |
-| `SUPABASE_ANON_KEY` | Supabase anon キー | `--dart-define` |
+Flutter は `.env`（`flutter_dotenv`）から読み込みます。`--dart-define` も
+フォールバックとして利用できます。**Service Role / AI キーは Flutter に置かない。**
+
+| 変数 | 用途 | 場所 |
+|------|------|------|
+| `SUPABASE_URL` | Supabase プロジェクト URL | Flutter `.env` |
+| `SUPABASE_ANON_KEY` | Supabase anon キー（公開前提） | Flutter `.env` |
+| `APP_ENV` | 環境名 | Flutter `.env` |
+| `SUPABASE_SERVICE_ROLE_KEY` / `OPENAI_API_KEY` 等 | サーバー専用 | `supabase secrets set` |
 | `AI_PROVIDER` / `OPENAI_API_KEY` / `GEMINI_API_KEY` | Edge Functions 側 | `supabase secrets set` |
 
 `.env.example` を参照。**AIキーはアプリ側に置かないこと。**

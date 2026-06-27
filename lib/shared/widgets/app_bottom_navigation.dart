@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/router/route_names.dart';
@@ -85,8 +86,13 @@ class ItemThumbnail extends StatelessWidget {
         color: const Color(0xFFF8F2EE),
         width: double.infinity,
         child: (imageUrl != null && imageUrl!.isNotEmpty)
-            ? Image.network(imageUrl!, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _placeholder())
+            ? CachedNetworkImage(
+                imageUrl: imageUrl!,
+                fit: BoxFit.cover,
+                placeholder: (_, __) =>
+                    const Center(child: CircularProgressIndicator()),
+                errorWidget: (_, __, ___) => _placeholder(),
+              )
             : _placeholder(),
       ),
     );

@@ -1,273 +1,97 @@
 -- =============================================================
--- CLOSETTA v1 RLS ポリシー
--- 仕様書 8. RLS方針 に対応
--- 全ユーザー系テーブルで RLS を有効化し、本人のみアクセス可能とする
+-- CLOSETTA Phase 2 : 0002 RLS ポリシー
+-- 全ユーザー系テーブルで RLS を有効化し、本人のみアクセス可能にする。
+-- 中間テーブルは親テーブルの所有者で判定する。
 -- =============================================================
 
--- -------------------------------------------------------------
--- users（本人の行のみ）
--- -------------------------------------------------------------
+-- ------------------------------------------------------------
+-- users（id = auth.uid()）
+-- ------------------------------------------------------------
 alter table public.users enable row level security;
+drop policy if exists "users_select" on public.users;
+drop policy if exists "users_insert" on public.users;
+drop policy if exists "users_update" on public.users;
+create policy "users_select" on public.users for select using (auth.uid() = id);
+create policy "users_insert" on public.users for insert with check (auth.uid() = id);
+create policy "users_update" on public.users for update using (auth.uid() = id);
 
-create policy "Users can select own profile"
-  on public.users for select using (auth.uid() = id);
-create policy "Users can insert own profile"
-  on public.users for insert with check (auth.uid() = id);
-create policy "Users can update own profile"
-  on public.users for update using (auth.uid() = id);
-
--- -------------------------------------------------------------
--- user_locations
--- -------------------------------------------------------------
-alter table public.user_locations enable row level security;
-
-create policy "Users can select own locations"
-  on public.user_locations for select using (auth.uid() = user_id);
-create policy "Users can insert own locations"
-  on public.user_locations for insert with check (auth.uid() = user_id);
-create policy "Users can update own locations"
-  on public.user_locations for update using (auth.uid() = user_id);
-create policy "Users can delete own locations"
-  on public.user_locations for delete using (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- wardrobe_items
--- -------------------------------------------------------------
-alter table public.wardrobe_items enable row level security;
-
-create policy "Users can select own wardrobe items"
-  on public.wardrobe_items for select using (auth.uid() = user_id);
-create policy "Users can insert own wardrobe items"
-  on public.wardrobe_items for insert with check (auth.uid() = user_id);
-create policy "Users can update own wardrobe items"
-  on public.wardrobe_items for update using (auth.uid() = user_id);
-create policy "Users can delete own wardrobe items"
-  on public.wardrobe_items for delete using (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- outfits
--- -------------------------------------------------------------
-alter table public.outfits enable row level security;
-
-create policy "Users can select own outfits"
-  on public.outfits for select using (auth.uid() = user_id);
-create policy "Users can insert own outfits"
-  on public.outfits for insert with check (auth.uid() = user_id);
-create policy "Users can update own outfits"
-  on public.outfits for update using (auth.uid() = user_id);
-create policy "Users can delete own outfits"
-  on public.outfits for delete using (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- outfit_items（親 outfit の所有者で判定）
--- -------------------------------------------------------------
-alter table public.outfit_items enable row level security;
-
-create policy "Users can select own outfit items"
-  on public.outfit_items for select
-  using (exists (
-    select 1 from public.outfits o
-    where o.id = outfit_items.outfit_id and o.user_id = auth.uid()
-  ));
-create policy "Users can insert own outfit items"
-  on public.outfit_items for insert
-  with check (exists (
-    select 1 from public.outfits o
-    where o.id = outfit_items.outfit_id and o.user_id = auth.uid()
-  ));
-create policy "Users can delete own outfit items"
-  on public.outfit_items for delete
-  using (exists (
-    select 1 from public.outfits o
-    where o.id = outfit_items.outfit_id and o.user_id = auth.uid()
-  ));
-
--- -------------------------------------------------------------
--- wear_logs
--- -------------------------------------------------------------
-alter table public.wear_logs enable row level security;
-
-create policy "Users can select own wear logs"
-  on public.wear_logs for select using (auth.uid() = user_id);
-create policy "Users can insert own wear logs"
-  on public.wear_logs for insert with check (auth.uid() = user_id);
-create policy "Users can update own wear logs"
-  on public.wear_logs for update using (auth.uid() = user_id);
-create policy "Users can delete own wear logs"
-  on public.wear_logs for delete using (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- wear_log_items（親 wear_log の所有者で判定）
--- -------------------------------------------------------------
-alter table public.wear_log_items enable row level security;
-
-create policy "Users can select own wear log items"
-  on public.wear_log_items for select
-  using (exists (
-    select 1 from public.wear_logs w
-    where w.id = wear_log_items.wear_log_id and w.user_id = auth.uid()
-  ));
-create policy "Users can insert own wear log items"
-  on public.wear_log_items for insert
-  with check (exists (
-    select 1 from public.wear_logs w
-    where w.id = wear_log_items.wear_log_id and w.user_id = auth.uid()
-  ));
-create policy "Users can delete own wear log items"
-  on public.wear_log_items for delete
-  using (exists (
-    select 1 from public.wear_logs w
-    where w.id = wear_log_items.wear_log_id and w.user_id = auth.uid()
-  ));
-
--- -------------------------------------------------------------
--- weather_forecasts（自分の location に紐づくものを参照可。書き込みは service_role を想定）
--- -------------------------------------------------------------
-alter table public.weather_forecasts enable row level security;
-
-create policy "Users can select own location forecasts"
-  on public.weather_forecasts for select
-  using (exists (
-    select 1 from public.user_locations l
-    where l.id = weather_forecasts.location_id and l.user_id = auth.uid()
-  ));
-
--- -------------------------------------------------------------
--- purchase_memos
--- -------------------------------------------------------------
-alter table public.purchase_memos enable row level security;
-
-create policy "Users can select own purchase memos"
-  on public.purchase_memos for select using (auth.uid() = user_id);
-create policy "Users can insert own purchase memos"
-  on public.purchase_memos for insert with check (auth.uid() = user_id);
-create policy "Users can update own purchase memos"
-  on public.purchase_memos for update using (auth.uid() = user_id);
-create policy "Users can delete own purchase memos"
-  on public.purchase_memos for delete using (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- purchase_check_results
--- -------------------------------------------------------------
-alter table public.purchase_check_results enable row level security;
-
-create policy "Users can select own purchase check results"
-  on public.purchase_check_results for select using (auth.uid() = user_id);
-create policy "Users can insert own purchase check results"
-  on public.purchase_check_results for insert with check (auth.uid() = user_id);
-create policy "Users can delete own purchase check results"
-  on public.purchase_check_results for delete using (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- ai_suggestions
--- -------------------------------------------------------------
-alter table public.ai_suggestions enable row level security;
-
-create policy "Users can select own ai suggestions"
-  on public.ai_suggestions for select using (auth.uid() = user_id);
-create policy "Users can insert own ai suggestions"
-  on public.ai_suggestions for insert with check (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- share_cards
--- -------------------------------------------------------------
-alter table public.share_cards enable row level security;
-
-create policy "Users can select own share cards"
-  on public.share_cards for select using (auth.uid() = user_id);
-create policy "Users can insert own share cards"
-  on public.share_cards for insert with check (auth.uid() = user_id);
-create policy "Users can delete own share cards"
-  on public.share_cards for delete using (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- subscriptions
--- -------------------------------------------------------------
-alter table public.subscriptions enable row level security;
-
-create policy "Users can select own subscriptions"
-  on public.subscriptions for select using (auth.uid() = user_id);
-create policy "Users can insert own subscriptions"
-  on public.subscriptions for insert with check (auth.uid() = user_id);
-create policy "Users can update own subscriptions"
-  on public.subscriptions for update using (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- user_credit_balances
--- -------------------------------------------------------------
-alter table public.user_credit_balances enable row level security;
-
-create policy "Users can select own credit balance"
-  on public.user_credit_balances for select using (auth.uid() = user_id);
-create policy "Users can insert own credit balance"
-  on public.user_credit_balances for insert with check (auth.uid() = user_id);
-create policy "Users can update own credit balance"
-  on public.user_credit_balances for update using (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- credit_transactions
--- -------------------------------------------------------------
-alter table public.credit_transactions enable row level security;
-
-create policy "Users can select own credit transactions"
-  on public.credit_transactions for select using (auth.uid() = user_id);
-create policy "Users can insert own credit transactions"
-  on public.credit_transactions for insert with check (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- feature_usage_logs
--- -------------------------------------------------------------
-alter table public.feature_usage_logs enable row level security;
-
-create policy "Users can select own feature usage logs"
-  on public.feature_usage_logs for select using (auth.uid() = user_id);
-create policy "Users can insert own feature usage logs"
-  on public.feature_usage_logs for insert with check (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- analytics_events（本人分の参照・追加のみ。匿名は anonymous_id 利用）
--- -------------------------------------------------------------
-alter table public.analytics_events enable row level security;
-
-create policy "Users can insert own analytics events"
-  on public.analytics_events for insert
-  with check (auth.uid() = user_id or user_id is null);
-create policy "Users can select own analytics events"
-  on public.analytics_events for select using (auth.uid() = user_id);
-
--- -------------------------------------------------------------
--- ad_events
--- -------------------------------------------------------------
-alter table public.ad_events enable row level security;
-
-create policy "Users can insert own ad events"
-  on public.ad_events for insert
-  with check (auth.uid() = user_id or user_id is null);
-create policy "Users can select own ad events"
-  on public.ad_events for select using (auth.uid() = user_id);
-
--- =============================================================
--- 新規 auth ユーザー作成時に public.users / 残高 を自動生成
--- =============================================================
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
+-- ------------------------------------------------------------
+-- user_id を持つ標準テーブル：本人のみ全操作
+-- ------------------------------------------------------------
+do $$
+declare t text;
 begin
-  insert into public.users (id, email)
-  values (new.id, new.email)
-  on conflict (id) do nothing;
+  foreach t in array array[
+    'user_locations','wardrobe_items','outfits','wear_logs',
+    'purchase_memos','purchase_check_results','ai_suggestions',
+    'share_cards','subscriptions','user_credit_balances',
+    'credit_transactions','feature_usage_logs'
+  ]
+  loop
+    execute format('alter table public.%I enable row level security;', t);
+    execute format('drop policy if exists "%s_select" on public.%I;', t, t);
+    execute format('drop policy if exists "%s_insert" on public.%I;', t, t);
+    execute format('drop policy if exists "%s_update" on public.%I;', t, t);
+    execute format('drop policy if exists "%s_delete" on public.%I;', t, t);
+    execute format('create policy "%s_select" on public.%I for select using (auth.uid() = user_id);', t, t);
+    execute format('create policy "%s_insert" on public.%I for insert with check (auth.uid() = user_id);', t, t);
+    execute format('create policy "%s_update" on public.%I for update using (auth.uid() = user_id);', t, t);
+    execute format('create policy "%s_delete" on public.%I for delete using (auth.uid() = user_id);', t, t);
+  end loop;
+end $$;
 
-  insert into public.user_credit_balances (user_id)
-  values (new.id)
-  on conflict (user_id) do nothing;
+-- ------------------------------------------------------------
+-- outfit_items（親 outfits の所有者で判定）
+-- ------------------------------------------------------------
+alter table public.outfit_items enable row level security;
+drop policy if exists "outfit_items_select" on public.outfit_items;
+drop policy if exists "outfit_items_insert" on public.outfit_items;
+drop policy if exists "outfit_items_delete" on public.outfit_items;
+create policy "outfit_items_select" on public.outfit_items for select
+  using (exists (select 1 from public.outfits o where o.id = outfit_items.outfit_id and o.user_id = auth.uid()));
+create policy "outfit_items_insert" on public.outfit_items for insert
+  with check (exists (select 1 from public.outfits o where o.id = outfit_items.outfit_id and o.user_id = auth.uid()));
+create policy "outfit_items_delete" on public.outfit_items for delete
+  using (exists (select 1 from public.outfits o where o.id = outfit_items.outfit_id and o.user_id = auth.uid()));
 
-  return new;
-end;
-$$;
+-- ------------------------------------------------------------
+-- wear_log_items（親 wear_logs の所有者で判定）
+-- ------------------------------------------------------------
+alter table public.wear_log_items enable row level security;
+drop policy if exists "wear_log_items_select" on public.wear_log_items;
+drop policy if exists "wear_log_items_insert" on public.wear_log_items;
+drop policy if exists "wear_log_items_delete" on public.wear_log_items;
+create policy "wear_log_items_select" on public.wear_log_items for select
+  using (exists (select 1 from public.wear_logs w where w.id = wear_log_items.wear_log_id and w.user_id = auth.uid()));
+create policy "wear_log_items_insert" on public.wear_log_items for insert
+  with check (exists (select 1 from public.wear_logs w where w.id = wear_log_items.wear_log_id and w.user_id = auth.uid()));
+create policy "wear_log_items_delete" on public.wear_log_items for delete
+  using (exists (select 1 from public.wear_logs w where w.id = wear_log_items.wear_log_id and w.user_id = auth.uid()));
 
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function public.handle_new_user();
+-- ------------------------------------------------------------
+-- weather_forecasts（自分の location に紐づくものを参照可。
+-- 書き込みは service_role（RLSをバイパス）想定）
+-- ------------------------------------------------------------
+alter table public.weather_forecasts enable row level security;
+drop policy if exists "weather_forecasts_select" on public.weather_forecasts;
+create policy "weather_forecasts_select" on public.weather_forecasts for select
+  using (exists (select 1 from public.user_locations l where l.id = weather_forecasts.location_id and l.user_id = auth.uid()));
+
+-- ------------------------------------------------------------
+-- analytics_events / ad_events（匿名計測を許可：user_id is null 可）
+-- ------------------------------------------------------------
+alter table public.analytics_events enable row level security;
+drop policy if exists "analytics_events_insert" on public.analytics_events;
+drop policy if exists "analytics_events_select" on public.analytics_events;
+create policy "analytics_events_insert" on public.analytics_events for insert
+  with check (auth.uid() = user_id or user_id is null);
+create policy "analytics_events_select" on public.analytics_events for select
+  using (auth.uid() = user_id);
+
+alter table public.ad_events enable row level security;
+drop policy if exists "ad_events_insert" on public.ad_events;
+drop policy if exists "ad_events_select" on public.ad_events;
+create policy "ad_events_insert" on public.ad_events for insert
+  with check (auth.uid() = user_id or user_id is null);
+create policy "ad_events_select" on public.ad_events for select
+  using (auth.uid() = user_id);

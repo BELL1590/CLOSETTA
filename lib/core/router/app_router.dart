@@ -15,6 +15,7 @@ import '../../features/outfits/screens/outfit_detail_screen.dart';
 import '../../features/ai_outfit/screens/ai_outfit_screen.dart';
 import '../../features/wear_log/screens/wear_log_screen.dart';
 import '../../features/diagnosis/screens/diagnosis_screen.dart';
+import '../../features/diagnosis/screens/diagnosis_result_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
 import '../../features/share_card/screens/share_card_screen.dart';
@@ -92,6 +93,12 @@ final GoRouter appRouter = GoRouter(
       path: RouteNames.aiOutfit,
       parentNavigatorKey: _rootKey,
       builder: (_, __) => const AiOutfitScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.diagnosisResult,
+      parentNavigatorKey: _rootKey,
+      builder: (_, state) =>
+          DiagnosisResultScreen(initialTab: (state.extra as int?) ?? 0),
     ),
     GoRoute(
       path: RouteNames.wearLog,

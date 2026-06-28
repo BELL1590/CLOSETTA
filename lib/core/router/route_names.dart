@@ -10,6 +10,7 @@ class RouteNames {
   static const String closet = '/closet';
   static const String outfits = '/outfits';
   static const String diagnosis = '/diagnosis';
+  static const String diagnosisResult = '/diagnosis-result';
   static const String settings = '/settings';
 
   // 詳細・サブ画面

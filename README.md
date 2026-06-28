@@ -123,13 +123,41 @@ Flutter は `.env`（`flutter_dotenv`）から読み込みます。`--dart-defin
 - AI / Service Role / 天気APIキーは **Flutter に置かない**（Edge Functions の secrets）
 - AI は必ず Edge Functions 経由。RLS 前提で本人データのみ操作
 
+## Phase 5：ローカル/実機での起動確認
+
+詳細は `docs/LOCAL_SETUP.md` / `docs/QA_CHECKLIST.md` / `docs/RELEASE_PREP.md`。
+
+```bash
+flutter pub get
+flutter analyze
+flutter test            # test/services の Unit Test
+flutter run             # .env 空ならモック、設定済みなら Supabase 接続
+```
+
+Supabase 側：
+
+```bash
+supabase db push        # 0001-0004 適用
+supabase functions deploy ai-outfit ai-diagnosis ai-shopping-check \
+  weather-fetch share-card-text log-event
+supabase secrets set AI_PROVIDER=mock WEATHER_PROVIDER=mock
+```
+
+### 本番公開前に必要な作業（要約）
+
+- 利用規約・プライバシーポリシー本文（位置情報は市区町村レベルのみ・顔写真診断なし）
+- RevenueCat / AdMob / AI / 天気 API の本番接続（キーは Edge Functions secrets）
+- 画像の圧縮・EXIF位置情報削除の本実装（`image_utils` の TODO）
+- ストア素材（スクリーンショット・説明文）、クローズドテスト
+
 ## 開発ロードマップ
 
 - **Phase 1**: ディレクトリ土台 / モックUI / 画面遷移 / migration・Edge Functions雛形
 - **Phase 2**: DB・RLS・Storage・Edge Functions 詳細実装
 - **Phase 3**: Flutter UI と Supabase 接続（dotenv / Auth / 保存 / Function呼び出し）
-- **Phase 4（今回）**: v1 MVP 体験統合 / 診断・共有・課金モック / Unit Test
-- **Phase 5**: 実機確認 / Provider 本番切替 / 課金・広告・画像生成の作り込み
+- **Phase 4**: v1 MVP 体験統合 / 診断・共有・課金モック / Unit Test
+- **Phase 5（今回）**: 起動確認準備 / pubspec整理 / テスト追加 / QA・セットアップ・リリース準備docs
+- **Phase 6**: Provider 本番切替 / 課金・広告・画像生成・規約 / ストア申請準備
 
 ## v1で実装しないもの
 

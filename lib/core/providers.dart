@@ -19,7 +19,11 @@ import '../data/repositories/weather_repository.dart';
 import '../domain/services/ai_outfit_service.dart';
 import '../domain/services/analytics_service.dart';
 import '../domain/services/billing_limit_service.dart';
+import '../domain/services/closet_diagnosis_service.dart';
+import '../domain/services/cost_analysis_service.dart';
 import '../domain/services/credit_service.dart';
+import '../domain/services/reward_unlock_service.dart';
+import '../domain/services/share_card_render_service.dart';
 import '../domain/services/weather_service.dart';
 
 // ---------------- リポジトリ ----------------
@@ -44,6 +48,14 @@ final aiOutfitServiceProvider =
 final creditServiceProvider =
     Provider((ref) => CreditService(ref.read(billingRepositoryProvider)));
 final billingLimitServiceProvider = Provider((_) => BillingLimitService());
+final costAnalysisServiceProvider = Provider((_) => CostAnalysisService());
+final closetDiagnosisServiceProvider = Provider((_) => ClosetDiagnosisService());
+final shareCardRenderServiceProvider = Provider((_) => ShareCardRenderService());
+final rewardUnlockServiceProvider = Provider((ref) => RewardUnlockService(
+      ref.read(analyticsServiceProvider),
+      ref.read(analyticsRepositoryProvider),
+      ref.read(creditServiceProvider),
+    ));
 
 // ---------------- 状態・データ ----------------
 final currentProfileProvider = FutureProvider<UserProfile?>((ref) async {

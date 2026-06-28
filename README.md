@@ -102,12 +102,34 @@ Flutter は `.env`（`flutter_dotenv`）から読み込みます。`--dart-defin
 
 `.env.example` を参照。**AIキーはアプリ側に置かないこと。**
 
+## Phase 4 でできること
+
+- 新規登録 → オンボーディング → 服・小物登録 → AIコーデ提案 → 保存 →
+  着用記録 → コスパ表示 → 簡易/コスパ/色バランス診断 → 購入予定メモ →
+  買い物前チェック → 購入済み→クローゼット登録 → SNS共有カード →
+  Free制限 → Paywall → Reward広告モックで一時解放
+- AI出力検証（登録外item_id除外・URL/ECワード/禁止表現・score範囲）
+- Unit Test（`flutter test`）：コスパ計算 / AI出力検証 / Free制限
+
+### 既知の未実装（モック）
+
+- 実AI（`AI_PROVIDER=mock`）/ 天気（`WEATHER_PROVIDER=mock`）
+- RevenueCat 課金（plan はスタブ切替）/ AdMob 広告（視聴成功はモック）
+- 共有カード画像生成は screenshot ベース（テンプレは簡易）
+- 画像圧縮・EXIF除去は `image_utils` の TODO
+
+### 本番接続前の注意
+
+- AI / Service Role / 天気APIキーは **Flutter に置かない**（Edge Functions の secrets）
+- AI は必ず Edge Functions 経由。RLS 前提で本人データのみ操作
+
 ## 開発ロードマップ
 
-- **Phase 1（今回）**: ディレクトリ土台 / モックUI / 画面遷移 / migration・Edge Functions雛形
-- **Phase 2**: Supabase 実接続 / 画像アップロード / 認証フロー仕上げ
-- **Phase 3**: AI実接続（OpenAI/Gemini）/ 出力検証 / 天気API連携
-- **Phase 4**: RevenueCat 課金 / AdMob 広告 / 計測強化
+- **Phase 1**: ディレクトリ土台 / モックUI / 画面遷移 / migration・Edge Functions雛形
+- **Phase 2**: DB・RLS・Storage・Edge Functions 詳細実装
+- **Phase 3**: Flutter UI と Supabase 接続（dotenv / Auth / 保存 / Function呼び出し）
+- **Phase 4（今回）**: v1 MVP 体験統合 / 診断・共有・課金モック / Unit Test
+- **Phase 5**: 実機確認 / Provider 本番切替 / 課金・広告・画像生成の作り込み
 
 ## v1で実装しないもの
 

@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
-import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
 
-/// リワード広告ボタン（v1は視聴成功をモック）
+/// リワード広告ボタン（v1は視聴成功をモック・§19）
 ///
-/// 視聴成功で reward_credits を +1 付与し、onRewarded を呼ぶ。
+/// 押下 → reward_ad_started → モックダイアログ → 成功 →
+/// reward_ad_completed + reward_credits付与 + ad_events/feature_usage_logs。
 class RewardAdButton extends ConsumerStatefulWidget {
   final String placement;
   final String label;
@@ -16,7 +16,7 @@ class RewardAdButton extends ConsumerStatefulWidget {
   const RewardAdButton({
     super.key,
     required this.placement,
-    this.label = '広告を見てもう1回利用する',
+    this.label = '広告を見てもう1回使う',
     this.onRewarded,
   });
 
@@ -28,20 +28,37 @@ class _RewardAdButtonState extends ConsumerState<RewardAdButton> {
   bool _loading = false;
 
   Future<void> _watch() async {
-    setState(() => _loading = true);
-    final analytics = ref.read(analyticsServiceProvider);
-    final adsRepo = ref.read(analyticsRepositoryProvider);
-    try {
-      analytics.log(AppEvents.rewardAdStarted,
-          properties: {'placement': widget.placement});
-      // v1: 実機では AdMob のリワード広告表示。ここでは擬似的に視聴完了とみなす。
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-      await adsRepo.logAdEvent(
-          placement: widget.placement, eventType: 'reward_completed');
-      analytics.log(AppEvents.rewardAdCompleted,
-          properties: {'placement': widget.placement});
+    final reward = ref.read(rewardUnlockServiceProvider);
+    reward.onAdStarted(widget.placement);
 
-      await ref.read(creditServiceProvider).grantReward();
+    // モック広告ダイアログ（本番は AdMob のリワード広告に差し替え）
+    final completed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('広告（モック）'),
+        content: const Text('実際の広告の代わりです。\n「視聴完了」で一時解放されます。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('閉じる'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('視聴完了'),
+          ),
+        ],
+      ),
+    );
+
+    if (completed != true) {
+      reward.onAdFailed(widget.placement);
+      return;
+    }
+
+    setState(() => _loading = true);
+    try {
+      await reward.onAdCompleted(widget.placement);
       ref.invalidate(creditBalanceProvider);
       widget.onRewarded?.call();
     } finally {

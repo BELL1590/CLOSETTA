@@ -1,10 +1,7 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:screenshot/screenshot.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/constants/plan_constants.dart';
 import '../../../core/errors/app_error.dart';
@@ -72,12 +69,8 @@ class _ShareCardScreenState extends ConsumerState<ShareCardScreen> {
 
   Future<void> _shareImage() async {
     try {
-      final bytes = await _shot.capture();
-      if (bytes == null) return;
-      final dir = await getTemporaryDirectory();
-      final file = File(
-          '${dir.path}/closetta_card_${DateTime.now().millisecondsSinceEpoch}.png');
-      await file.writeAsBytes(bytes);
+      final render = ref.read(shareCardRenderServiceProvider);
+      final file = await render.renderToFile(_shot);
       ref.read(analyticsServiceProvider).log(AppEvents.shareCardCreated,
           properties: {'card_type': _cardType});
       // share_cards に保存（画像生成は Phase3 ではモック）
@@ -91,8 +84,11 @@ class _ShareCardScreenState extends ConsumerState<ShareCardScreen> {
       } catch (_) {
         // 保存失敗は共有自体を妨げない
       }
-      await Share.shareXFiles([XFile(file.path)],
-          text: '$_text\n${_hashtags.join(' ')}');
+      if (file != null) {
+        await render.shareImage(file: file, text: _text, hashtags: _hashtags);
+      } else {
+        await render.shareText(text: _text, hashtags: _hashtags);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

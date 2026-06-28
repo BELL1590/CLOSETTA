@@ -81,8 +81,19 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       ref.invalidate(outfitsProvider(true));
       setState(() => _savedOutfitId = id);
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('コーデを保存しました')));
+        final itemIds = _result!.items.map((e) => e.itemId).toList();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('コーデを保存しました'),
+            action: SnackBarAction(
+              label: '着用記録',
+              onPressed: () => context.push(RouteNames.wearLog, extra: {
+                'outfit_id': id,
+                'item_ids': itemIds,
+              }),
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {

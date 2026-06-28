@@ -42,7 +42,11 @@ class OutfitDetailScreen extends ConsumerWidget {
               child: AppButton(
                 label: '着用記録へ',
                 icon: Icons.event_available_outlined,
-                onPressed: () => context.push(RouteNames.wearLog),
+                onPressed: () => context.push(RouteNames.wearLog, extra: {
+                  'outfit_id': outfit.id,
+                  'item_ids':
+                      outfit.items.map((e) => e.wardrobeItemId).toList(),
+                }),
               ),
             ),
           ],

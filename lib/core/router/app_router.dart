@@ -96,7 +96,13 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: RouteNames.wearLog,
       parentNavigatorKey: _rootKey,
-      builder: (_, __) => const WearLogScreen(),
+      builder: (_, state) {
+        final extra = (state.extra as Map?) ?? const {};
+        return WearLogScreen(
+          outfitId: extra['outfit_id'] as String?,
+          initialItemIds: (extra['item_ids'] as List?)?.cast<String>() ?? const [],
+        );
+      },
     ),
     GoRoute(
       path: RouteNames.purchaseMemo,

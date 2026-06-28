@@ -10,6 +10,8 @@ import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../widgets/closet_summary_card.dart';
 import '../widgets/credit_balance_card.dart';
+import '../widgets/onboarding_progress_card.dart';
+import '../widgets/quick_action_grid.dart';
 import '../widgets/today_outfit_card.dart';
 import '../widgets/weather_card.dart';
 
@@ -65,6 +67,24 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
+            // 次にやるべき行動カード（§6.2）
+            itemsAsync.maybeWhen(
+              data: (items) => Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: OnboardingProgressCard(
+                  items: items,
+                  onAddItem: () => context.push(RouteNames.itemForm),
+                  onCreateOutfit: () {
+                    ref
+                        .read(analyticsServiceProvider)
+                        .log(AppEvents.aiOutfitButtonTapped);
+                    context.push(RouteNames.aiOutfit);
+                  },
+                ),
+              ),
+              orElse: () => const SizedBox.shrink(),
+            ),
+
             TodayOutfitCard(onTap: () {
               ref.read(analyticsServiceProvider).log(AppEvents.aiOutfitButtonTapped);
               context.push(RouteNames.aiOutfit);
@@ -86,7 +106,7 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: 16),
 
             const SectionTitle('クイックアクション'),
-            _quickActions(context),
+            const QuickActionGrid(),
             const SizedBox(height: 16),
 
             userAsync.maybeWhen(
@@ -115,36 +135,4 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _quickActions(BuildContext context) {
-    final actions = [
-      (Icons.add_a_photo_outlined, '服を追加', RouteNames.itemForm),
-      (Icons.diamond_outlined, '小物を追加', RouteNames.itemForm),
-      (Icons.event_available_outlined, '着用記録', RouteNames.wearLog),
-      (Icons.ios_share, '共有カード', RouteNames.shareCard),
-    ];
-    return GridView.count(
-      crossAxisCount: 4,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 0.85,
-      children: actions
-          .map((a) => AppCard(
-                padding: const EdgeInsets.all(8),
-                onTap: () => context.push(a.$3),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(a.$1, color: AppColors.primaryDark),
-                    const SizedBox(height: 6),
-                    Text(a.$2,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11)),
-                  ],
-                ),
-              ))
-          .toList(),
-    );
-  }
 }

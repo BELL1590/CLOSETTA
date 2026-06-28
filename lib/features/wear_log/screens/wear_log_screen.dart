@@ -12,9 +12,16 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_loading.dart';
 
-/// WearLogScreen：今日着たアイテムを記録（着用回数・コスパが更新される）
+/// WearLogScreen：今日着たアイテムを記録（着用回数・コスパが更新される）。
+/// コーデから遷移した場合は outfitId と使用アイテムを引き継ぐ（§9）。
 class WearLogScreen extends ConsumerStatefulWidget {
-  const WearLogScreen({super.key});
+  final String? outfitId;
+  final List<String> initialItemIds;
+  const WearLogScreen({
+    super.key,
+    this.outfitId,
+    this.initialItemIds = const [],
+  });
 
   @override
   ConsumerState<WearLogScreen> createState() => _WearLogScreenState();
@@ -25,6 +32,12 @@ class _WearLogScreenState extends ConsumerState<WearLogScreen> {
   final Set<String> _selected = {};
   final _memo = TextEditingController();
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected.addAll(widget.initialItemIds);
+  }
 
   @override
   void dispose() {
@@ -43,6 +56,7 @@ class _WearLogScreenState extends ConsumerState<WearLogScreen> {
     try {
       await ref.read(wardrobeRepositoryProvider).addWearLog(
             wornDate: _date,
+            outfitId: widget.outfitId,
             itemIds: _selected.toList(),
             memo: _memo.text.trim().isEmpty ? null : _memo.text.trim(),
           );

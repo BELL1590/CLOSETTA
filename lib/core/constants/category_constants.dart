@@ -15,8 +15,10 @@ class CategoryConstants {
   // クローゼットのフィルタタブ（先頭に「すべて」）
   static const List<String> filterTabs = ['すべて', ...mainCategories];
 
-  // 「小物」として集計するカテゴリ（Home の小物数）
+  // 「小物」として集計するカテゴリ（Home の小物数・仕様 §19.1）
+  // 靴・バッグ・小物・雨具・防寒具を小物系として数える。
   static const List<String> accessoryCategories = [
+    '靴',
     'バッグ',
     '小物',
     '雨具',

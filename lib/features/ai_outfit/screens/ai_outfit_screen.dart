@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -127,7 +126,7 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
             title: const Text('天気を反映する'),
             subtitle: const Text('気温や降水確率に合わせて提案します'),
             value: _weatherEnabled,

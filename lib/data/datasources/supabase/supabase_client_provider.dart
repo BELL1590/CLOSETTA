@@ -8,6 +8,9 @@ class SupabaseClientProvider {
     if (Env.useMock) return;
     await Supabase.initialize(
       url: Env.supabaseUrl,
+      // TODO(phase6): supabase_flutter の publishableKey へ移行する。
+      // 現状は従来の anon(JWT) キーを使うため anonKey を継続利用。
+      // ignore: deprecated_member_use
       anonKey: Env.supabaseAnonKey,
     );
   }

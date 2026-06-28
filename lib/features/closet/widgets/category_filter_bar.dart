@@ -14,7 +14,7 @@ class CategoryFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = CategoryConstants.filterTabs;
+    const tabs = CategoryConstants.filterTabs;
     return SizedBox(
       height: 48,
       child: ListView.separated(

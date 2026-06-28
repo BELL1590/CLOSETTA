@@ -81,7 +81,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 userAsync.maybeWhen(
                   data: (u) => SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    activeColor: AppColors.primary,
+                    activeThumbColor: AppColors.primary,
                     secondary: const Icon(Icons.science_outlined,
                         color: AppColors.primaryDark),
                     title: const Text('Premium（開発用スタブ）'),
@@ -111,7 +111,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 userAsync.maybeWhen(
                   data: (u) => SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    activeColor: AppColors.primary,
+                    activeThumbColor: AppColors.primary,
                     secondary: const Icon(Icons.cloud_outlined,
                         color: AppColors.primaryDark),
                     title: const Text('天気連動'),
@@ -129,7 +129,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const Divider(height: 1),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  activeColor: AppColors.primary,
+                  activeThumbColor: AppColors.primary,
                   secondary: const Icon(Icons.notifications_outlined,
                       color: AppColors.primaryDark),
                   title: const Text('通知'),

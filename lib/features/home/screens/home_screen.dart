@@ -113,8 +113,8 @@ class HomeScreen extends ConsumerWidget {
               data: (u) => (u != null && !u.isPremium)
                   ? AppCard(
                       onTap: () => context.push(RouteNames.paywall),
-                      child: Row(
-                        children: const [
+                      child: const Row(
+                        children: [
                           Icon(Icons.workspace_premium_outlined,
                               color: AppColors.warning),
                           SizedBox(width: 12),

@@ -8,7 +8,6 @@ import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../data/repositories/auth_repository.dart';
 
 /// SplashScreen：ログイン状態とオンボーディング完了で遷移先を分岐
 class SplashScreen extends ConsumerStatefulWidget {

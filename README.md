@@ -123,6 +123,19 @@ Flutter は `.env`（`flutter_dotenv`）から読み込みます。`--dart-defin
 - AI / Service Role / 天気APIキーは **Flutter に置かない**（Edge Functions の secrets）
 - AI は必ず Edge Functions 経由。RLS 前提で本人データのみ操作
 
+## 実行確認済み（Phase 5.5）
+
+Flutter 3.44.4 / Dart 3.12.2（Ubuntu 24.04, ヘッドレス）で検証：
+
+| コマンド | 結果 |
+|---|---|
+| `flutter pub get` | 成功 |
+| `flutter analyze` | **No issues found!**（0件） |
+| `flutter test` | **28/28 passed**（ユニット27 + 起動スモーク1） |
+| `flutter run` | 実機/エミュレータ要（本環境は未実施）。起動はスモークテストで確認 |
+
+詳細は `docs/PHASE5_5_QA_RESULT.md`。既知の未実装は同 docs / 下記参照。
+
 ## Phase 5：ローカル/実機での起動確認
 
 詳細は `docs/LOCAL_SETUP.md` / `docs/QA_CHECKLIST.md` / `docs/RELEASE_PREP.md`。

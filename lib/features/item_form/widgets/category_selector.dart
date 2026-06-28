@@ -14,7 +14,7 @@ class CategorySelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
-      value: value,
+      initialValue: value,
       isExpanded: true,
       decoration: const InputDecoration(labelText: 'メインカテゴリ'),
       items: CategoryConstants.mainCategories

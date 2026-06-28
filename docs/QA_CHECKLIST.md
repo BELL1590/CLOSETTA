@@ -1,6 +1,13 @@
-# CLOSETTA QAチェックリスト（Phase 5）
+# CLOSETTA QAチェックリスト（Phase 5 / 5.5）
 
 ローカル/実機で確認する項目。✅=確認、⛔=NG、—=未確認。
+
+## 自動検証（Phase 5.5 実施済み）
+- ✅ `flutter pub get` 成功
+- ✅ `flutter analyze` 0件
+- ✅ `flutter test` 28/28（起動スモーク含む）
+- — `flutter run` 実機（要 Android/iOS 環境）
+- — Supabase 実接続（Auth/RLS/Storage/Edge Functions、要プロジェクト+CLI）
 
 ## 画面別
 

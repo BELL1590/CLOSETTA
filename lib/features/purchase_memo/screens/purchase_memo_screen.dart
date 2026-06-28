@@ -22,7 +22,7 @@ class PurchaseMemoScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final statuses = PurchaseMemoStatus.labels;
+    const statuses = PurchaseMemoStatus.labels;
     return DefaultTabController(
       length: statuses.length,
       child: Scaffold(
@@ -149,7 +149,7 @@ class _MemoCardState extends ConsumerState<_MemoCard> {
           if (m.brand != null || m.category != null || m.color != null)
             Text(
                 [m.brand, m.category, m.color]
-                    .where((e) => e != null && e!.isNotEmpty)
+                    .where((e) => e != null && e.isNotEmpty)
                     .join(' / '),
                 style: const TextStyle(color: AppColors.textSub, fontSize: 12)),
           if (m.wantReason != null && m.wantReason!.isNotEmpty) ...[

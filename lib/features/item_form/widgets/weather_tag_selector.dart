@@ -36,7 +36,7 @@ class WeatherTagSelector extends StatelessWidget {
       return SwitchListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
-        activeColor: AppColors.primary,
+        activeThumbColor: AppColors.primary,
         title: Text(label),
         value: value,
         onChanged: (v) {

@@ -167,7 +167,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
           const SizedBox(height: 24),
           DropdownButtonFormField<String>(
-            value: _prefecture,
+            initialValue: _prefecture,
             isExpanded: true,
             decoration: const InputDecoration(labelText: '都道府県'),
             items: WeatherConstants.prefectures

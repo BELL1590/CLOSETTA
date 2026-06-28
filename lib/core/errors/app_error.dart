@@ -19,8 +19,8 @@ class LimitReachedError extends AppError {
 
 /// 認証が必要なことを表すエラー
 class AuthRequiredError extends AppError {
-  const AuthRequiredError([String message = '認証が必要です'])
-      : super(message, code: 'AUTH_REQUIRED');
+  const AuthRequiredError([super.message = '認証が必要です'])
+      : super(code: 'AUTH_REQUIRED');
 }
 
 /// 人間向けにエラーメッセージを整える

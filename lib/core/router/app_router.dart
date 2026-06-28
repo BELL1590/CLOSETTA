@@ -76,8 +76,14 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: RouteNames.itemForm,
       parentNavigatorKey: _rootKey,
-      builder: (_, state) =>
-          ItemFormScreen(item: state.extra as WardrobeItem?),
+      builder: (_, state) {
+        final extra = state.extra;
+        if (extra is WardrobeItem) return ItemFormScreen(item: extra);
+        if (extra is Map && extra['prefill'] is WardrobeItem) {
+          return ItemFormScreen(prefill: extra['prefill'] as WardrobeItem);
+        }
+        return const ItemFormScreen();
+      },
     ),
     GoRoute(
       path: RouteNames.itemDetail,

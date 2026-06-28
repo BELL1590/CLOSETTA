@@ -21,9 +21,12 @@ import '../widgets/price_input_field.dart';
 import '../widgets/weather_tag_selector.dart';
 
 /// ItemFormScreen：服・小物の登録 / 編集
+/// - item: 既存アイテムの編集
+/// - prefill: 値を引き継いで新規作成（購入予定メモからの変換など §14）
 class ItemFormScreen extends ConsumerStatefulWidget {
   final WardrobeItem? item; // null=新規
-  const ItemFormScreen({super.key, this.item});
+  final WardrobeItem? prefill; // 新規だが初期値を引き継ぐ
+  const ItemFormScreen({super.key, this.item, this.prefill});
 
   @override
   ConsumerState<ItemFormScreen> createState() => _ItemFormScreenState();
@@ -54,7 +57,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
   void initState() {
     super.initState();
     ref.read(analyticsServiceProvider).log(AppEvents.itemAddStarted);
-    final it = widget.item;
+    final it = widget.item ?? widget.prefill;
     if (it != null) {
       _name.text = it.itemName ?? '';
       _subCategory.text = it.subCategory ?? '';

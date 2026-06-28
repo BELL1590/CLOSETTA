@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/category_constants.dart';
 import '../../../core/constants/plan_constants.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/providers.dart';
@@ -10,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/ai_suggestion.dart';
 import '../../../data/models/purchase_memo.dart';
+import '../../../data/models/wardrobe_item.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_loading.dart';
@@ -157,6 +159,32 @@ class _MemoCardState extends ConsumerState<_MemoCard> {
           ],
           const SizedBox(height: 12),
           if (_result != null) _checkView(_result!),
+          if (m.status == 'purchased') ...[
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => context.push(RouteNames.itemForm, extra: {
+                  'prefill': WardrobeItem(
+                    id: '',
+                    userId: '',
+                    itemName: m.itemName,
+                    mainCategory: (m.category != null &&
+                            CategoryConstants.mainCategories.contains(m.category))
+                        ? m.category!
+                        : CategoryConstants.mainCategories.first,
+                    color: m.color,
+                    brand: m.brand,
+                    purchasePrice: m.expectedPrice,
+                    purchaseStoreMemo: m.purchasePlaceMemo,
+                    memo: m.memo,
+                  ),
+                }),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('クローゼットに追加する'),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           Row(
             children: [
               Expanded(

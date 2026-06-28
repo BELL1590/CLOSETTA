@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/weather_constants.dart';
 import '../../../core/providers.dart';
-import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -76,7 +74,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       await userRepo.completeOnboarding();
       analytics.log(AppEvents.onboardingCompleted);
       ref.invalidate(currentProfileProvider);
-      if (mounted) context.go(RouteNames.home);
+      // 認証状態を再判定 → redirect が Home へ遷移させる
+      await ref.read(authControllerProvider.notifier).refresh();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

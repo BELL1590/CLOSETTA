@@ -40,6 +40,16 @@ class Env {
   static bool get isSupabaseConfigured =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
-  /// モックモードか（Supabase 未設定 or 明示指定）
+  /// データ層のモックモードか（Supabase 未設定 or 明示指定）。
+  /// 認証の自動ログインとは無関係（リポジトリが MockData を返すだけ）。
   static bool get useMock => _forceMock || !isSupabaseConfigured;
+
+  /// モック自動ログイン（dev/test 専用）。
+  /// 通常起動では false。本番では絶対に true にしない。
+  /// 例: flutter run --dart-define=USE_MOCK_AUTH=true（オフラインdev/demo用）
+  static const bool useMockAuth =
+      bool.fromEnvironment('USE_MOCK_AUTH', defaultValue: false);
+
+  /// 開発ビルドか（APP_ENV != production）。開発専用UIの出し分けに使う。
+  static bool get isDev => appEnv != 'production';
 }

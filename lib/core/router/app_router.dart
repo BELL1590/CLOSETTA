@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../domain/services/auth_controller.dart';
+import '../providers.dart';
 import '../../data/models/outfit.dart';
 import '../../data/models/wardrobe_item.dart';
 import '../../features/auth/screens/auth_screen.dart';
@@ -27,10 +30,42 @@ import 'route_names.dart';
 final GlobalKey<NavigatorState> _rootKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _shellKey = GlobalKey<NavigatorState>();
 
-final GoRouter appRouter = GoRouter(
-  navigatorKey: _rootKey,
-  initialLocation: RouteNames.splash,
-  routes: [
+/// 認証必須の保護ルート判定で「公開」とみなすパス
+const _publicPaths = {RouteNames.splash, RouteNames.auth, RouteNames.onboarding};
+
+/// 認証状態に応じて起動導線を制御する Router（Provider 化）。
+final routerProvider = Provider<GoRouter>((ref) {
+  // Riverpod の認証状態変化を Listenable に橋渡しして redirect を再評価
+  final refresh = ValueNotifier<int>(0);
+  ref.listen(authControllerProvider, (_, __) => refresh.value++);
+  ref.onDispose(refresh.dispose);
+
+  return GoRouter(
+    navigatorKey: _rootKey,
+    initialLocation: RouteNames.splash,
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final auth = ref.read(authControllerProvider);
+      final loc = state.matchedLocation;
+
+      // 判定中は Splash を表示（Home を一瞬も見せない）
+      if (auth is AuthLoading) {
+        return loc == RouteNames.splash ? null : RouteNames.splash;
+      }
+      // 未ログインは必ず Auth へ（保護ルートへ入れない）
+      if (auth is Unauthenticated) {
+        return loc == RouteNames.auth ? null : RouteNames.auth;
+      }
+      // ログイン済み
+      final a = auth as Authenticated;
+      if (!a.onboardingCompleted) {
+        return loc == RouteNames.onboarding ? null : RouteNames.onboarding;
+      }
+      // オンボーディング完了済み：公開ルートに居たら Home へ
+      if (_publicPaths.contains(loc)) return RouteNames.home;
+      return null;
+    },
+    routes: [
     GoRoute(
       path: RouteNames.splash,
       builder: (_, __) => const SplashScreen(),
@@ -143,5 +178,6 @@ final GoRouter appRouter = GoRouter(
       parentNavigatorKey: _rootKey,
       builder: (_, state) => PaywallScreen(reason: state.extra as String?),
     ),
-  ],
-);
+    ],
+  );
+});

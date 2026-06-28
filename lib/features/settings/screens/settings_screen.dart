@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -48,7 +49,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(u?.displayName ?? u?.email ?? 'ゲスト',
+                        Text(u?.displayName ?? u?.email ?? 'ユーザー',
                             style:
                                 const TextStyle(fontWeight: FontWeight.w700)),
                         Text(u?.isPremium == true ? 'Premiumプラン' : '無料プラン',
@@ -75,27 +76,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           AppCard(
             child: Column(
               children: [
-                _tile(Icons.workspace_premium_outlined, 'Premiumプラン',
+                _tile(Icons.workspace_premium_outlined, 'Premiumにアップグレード',
                     onTap: () => context.push(RouteNames.paywall)),
-                const Divider(height: 1),
-                userAsync.maybeWhen(
-                  data: (u) => SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    activeThumbColor: AppColors.primary,
-                    secondary: const Icon(Icons.science_outlined,
-                        color: AppColors.primaryDark),
-                    title: const Text('Premium（開発用スタブ）'),
-                    subtitle: const Text('課金連携前の動作確認用'),
-                    value: u?.isPremium ?? false,
-                    onChanged: (v) async {
-                      await ref
-                          .read(userRepositoryProvider)
-                          .updatePlanMock(v ? 'premium' : 'free');
-                      ref.invalidate(currentProfileProvider);
-                    },
+                // Premium 切替スタブは debug ビルドのみ表示（本番では非表示）
+                if (kDebugMode)
+                  userAsync.maybeWhen(
+                    data: (u) => Column(
+                      children: [
+                        const Divider(height: 1),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          activeThumbColor: AppColors.primary,
+                          secondary: const Icon(Icons.science_outlined,
+                              color: AppColors.primaryDark),
+                          title: const Text('Premium（開発用スタブ）'),
+                          subtitle: const Text('課金連携前の動作確認用'),
+                          value: u?.isPremium ?? false,
+                          onChanged: (v) async {
+                            await ref
+                                .read(userRepositoryProvider)
+                                .updatePlanMock(v ? 'premium' : 'free');
+                            ref.invalidate(currentProfileProvider);
+                          },
+                        ),
+                      ],
+                    ),
+                    orElse: () => const SizedBox.shrink(),
                   ),
-                  orElse: () => const SizedBox.shrink(),
-                ),
               ],
             ),
           ),
@@ -162,7 +169,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           OutlinedButton.icon(
             onPressed: () async {
               await ref.read(authRepositoryProvider).signOut();
-              if (context.mounted) context.go(RouteNames.auth);
+              // 認証状態を再判定 → redirect が AuthScreen へ戻す
+              await ref.read(authControllerProvider.notifier).refresh();
             },
             icon: const Icon(Icons.logout),
             label: const Text('ログアウト'),

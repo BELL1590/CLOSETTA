@@ -18,6 +18,7 @@ import '../data/repositories/wardrobe_repository.dart';
 import '../data/repositories/weather_repository.dart';
 import '../domain/services/ai_outfit_service.dart';
 import '../domain/services/analytics_service.dart';
+import '../domain/services/auth_controller.dart';
 import '../domain/services/billing_limit_service.dart';
 import '../domain/services/closet_diagnosis_service.dart';
 import '../domain/services/cost_analysis_service.dart';
@@ -48,6 +49,8 @@ final aiOutfitServiceProvider =
 final creditServiceProvider =
     Provider((ref) => CreditService(ref.read(billingRepositoryProvider)));
 final billingLimitServiceProvider = Provider((_) => BillingLimitService());
+final authControllerProvider =
+    NotifierProvider<AuthController, AppAuthState>(AuthController.new);
 final costAnalysisServiceProvider = Provider((_) => CostAnalysisService());
 final closetDiagnosisServiceProvider = Provider((_) => ClosetDiagnosisService());
 final shareCardRenderServiceProvider = Provider((_) => ShareCardRenderService());

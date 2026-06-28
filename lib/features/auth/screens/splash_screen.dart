@@ -1,54 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../config/env.dart';
 import '../../../core/constants/app_constants.dart';
-import '../../../core/providers.dart';
-import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 
-/// SplashScreen：ログイン状態とオンボーディング完了で遷移先を分岐
-class SplashScreen extends ConsumerStatefulWidget {
+/// SplashScreen：認証状態の判定中に表示するローディング画面。
+///
+/// 遷移は Router の redirect（authControllerProvider）が担うため、
+/// この画面自体は判定を待つだけ（Home を一瞬も表示しない）。
+class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
-
-  @override
-  ConsumerState<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends ConsumerState<SplashScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _decide());
-  }
-
-  Future<void> _decide() async {
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (!mounted) return;
-
-    // モックモードはオンボーディング済みのデモユーザーでホームへ
-    if (Env.useMock) {
-      context.go(RouteNames.home);
-      return;
-    }
-
-    final auth = ref.read(authRepositoryProvider);
-    if (!auth.isLoggedIn) {
-      context.go(RouteNames.auth);
-      return;
-    }
-    try {
-      final user = await ref.read(userRepositoryProvider).fetchCurrentProfile();
-      if (!mounted) return;
-      context.go((user?.onboardingCompleted ?? false)
-          ? RouteNames.home
-          : RouteNames.onboarding);
-    } catch (_) {
-      if (mounted) context.go(RouteNames.auth);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {

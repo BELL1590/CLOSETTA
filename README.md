@@ -123,6 +123,27 @@ Flutter は `.env`（`flutter_dotenv`）から読み込みます。`--dart-defin
 - AI / Service Role / 天気APIキーは **Flutter に置かない**（Edge Functions の secrets）
 - AI は必ず Edge Functions 経由。RLS 前提で本人データのみ操作
 
+## 起動フロー（Phase 5.6：Auth必須）
+
+v1は通常起動で**ログイン必須**です。
+
+```text
+判定中            → Splash（ローディング）
+未ログイン        → AuthScreen
+ログイン済み+未オンボ → OnboardingScreen
+ログイン済み+完了  → HomeScreen
+```
+
+- Supabase の currentSession を正とし、未ログインでは保護ルート（Home/Closet/Settings等）へ入れません（Router redirect でガード）。
+- モック自動ログインは **dev/test 専用**。オフラインでUI全体をデモするには：
+
+```bash
+# Supabase 未設定でも mock 認証済みで起動（dev/demo 用。本番では使わない）
+flutter run --dart-define=USE_MOCK_AUTH=true
+```
+
+実機で実際にログインする場合は `.env` に `SUPABASE_URL` / `SUPABASE_ANON_KEY` を設定してください。
+
 ## 実行確認済み（Phase 5.5）
 
 Flutter 3.44.4 / Dart 3.12.2（Ubuntu 24.04, ヘッドレス）で検証：

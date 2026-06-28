@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/app_error.dart';
 import '../../../core/providers.dart';
-import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../domain/services/analytics_service.dart';
@@ -57,14 +55,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       }
       // users 行が無ければ作成（トリガ未適用環境のフォールバック）
       await userRepo.createUserProfileIfNeeded();
-      if (!mounted) return;
-      final user = await userRepo.fetchCurrentProfile();
-      if (!mounted) return;
-      context.go((user?.onboardingCompleted ?? false)
-          ? RouteNames.home
-          : RouteNames.onboarding);
+      // 認証状態を再判定 → Router の redirect が Onboarding/Home へ遷移させる
+      await ref.read(authControllerProvider.notifier).refresh();
     } catch (e) {
-      setState(() => _error = humanizeError(e));
+      if (mounted) setState(() => _error = humanizeError(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -84,6 +78,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 const Text('CLOSETTA',
                     textAlign: TextAlign.center, style: AppTextStyles.logo),
                 const SizedBox(height: 8),
+                const Text('毎朝の「何着よう」を、もっとラクに。',
+                    textAlign: TextAlign.center, style: AppTextStyles.sub),
+                const SizedBox(height: 4),
                 Text(_isLogin ? 'おかえりなさい' : 'はじめましょう',
                     textAlign: TextAlign.center, style: AppTextStyles.sub),
                 const SizedBox(height: 32),

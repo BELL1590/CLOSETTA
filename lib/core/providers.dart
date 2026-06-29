@@ -26,6 +26,7 @@ import '../domain/services/credit_service.dart';
 import '../domain/services/reward_unlock_service.dart';
 import '../domain/services/share_card_render_service.dart';
 import '../domain/services/weather_service.dart';
+import '../shared/services/image_pick_service.dart';
 
 // ---------------- リポジトリ ----------------
 final authRepositoryProvider = Provider((_) => AuthRepository());
@@ -49,6 +50,7 @@ final aiOutfitServiceProvider =
 final creditServiceProvider =
     Provider((ref) => CreditService(ref.read(billingRepositoryProvider)));
 final billingLimitServiceProvider = Provider((_) => BillingLimitService());
+final imagePickServiceProvider = Provider((_) => ImagePickService());
 final authControllerProvider =
     NotifierProvider<AuthController, AppAuthState>(AuthController.new);
 final costAnalysisServiceProvider = Provider((_) => CostAnalysisService());

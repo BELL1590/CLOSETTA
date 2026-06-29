@@ -130,6 +130,24 @@ migration を作成しただけでは Cloud に反映されません。`public.u
 画像保存（private bucket `wardrobe-images` + signed URL）は `0006` で整います。
 詳細・既存ユーザー補完SQLは `docs/SUPABASE_APPLY.md`。
 
+## 画像入力（写真選択＋カメラ撮影）の権限
+
+アイテム登録/編集の画像追加は「写真から選ぶ」「カメラで撮る」に対応（`image_picker`）。
+ネイティブプロジェクト（`android/` `ios/`）は `flutter create .` で生成後、
+カメラ撮影を使うため以下を追加してください（本リポジトリには native フォルダ未生成）。
+
+- Android: `android/app/src/main/AndroidManifest.xml`
+  ```xml
+  <uses-permission android:name="android.permission.CAMERA" />
+  ```
+- iOS: `ios/Runner/Info.plist`
+  ```xml
+  <key>NSCameraUsageDescription</key><string>服・小物の撮影に使用します</string>
+  <key>NSPhotoLibraryUsageDescription</key><string>服・小物の写真選択に使用します</string>
+  ```
+
+権限拒否・カメラ起動失敗時はクラッシュせず、設定確認を促すメッセージを表示します。
+
 ## 起動フロー（Phase 5.6：Auth必須）
 
 v1は通常起動で**ログイン必須**です。

@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../config/env.dart';
 import '../../../core/constants/app_constants.dart';
@@ -13,6 +13,7 @@ import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/wardrobe_item.dart';
 import '../../../shared/services/image_compression_service.dart';
+import '../../../shared/services/image_pick_service.dart';
 import '../../../shared/services/wardrobe_image_storage_service.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -107,17 +108,90 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
-    final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1280,
-      imageQuality: 85,
+  /// 画像追加/変更：取得元（写真/カメラ）と削除を選ぶシートを出す。
+  Future<void> _showImageSourceSheet() async {
+    final canDelete =
+        _isEdit && _hasExistingImage && !_imageCleared;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text(
+                (_hasExistingImage && !_imageCleared) ? '画像を変更' : '画像を追加',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined,
+                  color: AppColors.primaryDark),
+              title: const Text('写真から選ぶ'),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _pick(ImagePickSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined,
+                  color: AppColors.primaryDark),
+              title: const Text('カメラで撮る'),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _pick(ImagePickSource.camera);
+              },
+            ),
+            if (canDelete)
+              ListTile(
+                leading:
+                    const Icon(Icons.delete_outline, color: AppColors.warning),
+                title: const Text('画像を削除',
+                    style: TextStyle(color: AppColors.warning)),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _confirmRemoveImage();
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.close, color: AppColors.textSub),
+              title: const Text('キャンセル'),
+              onTap: () => Navigator.pop(sheetCtx),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
     );
-    if (picked != null) {
-      setState(() {
-        _pickedImage = File(picked.path);
-        _imageCleared = false; // 画像を選び直したら削除はキャンセル
-      });
+  }
+
+  /// 取得元から画像を取得する。キャンセルは無視、失敗はわかりやすく通知。
+  Future<void> _pick(ImagePickSource source) async {
+    try {
+      final picked = await ref.read(imagePickServiceProvider).pick(source);
+      if (picked != null) {
+        setState(() {
+          _pickedImage = File(picked.path);
+          _imageCleared = false; // 画像を選び直したら削除はキャンセル
+        });
+      }
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      final denied = e.code.contains('access_denied') ||
+          e.code.contains('permission');
+      final msg = denied
+          ? 'カメラの使用が許可されていません。端末の設定からカメラ権限を許可してください。'
+          : (source == ImagePickSource.camera
+              ? 'カメラを起動できませんでした。端末の設定を確認してください。'
+              : '画像を選択できませんでした。');
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(msg)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('画像の取得に失敗しました。')),
+      );
     }
   }
 
@@ -272,7 +346,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           GestureDetector(
-            onTap: _pickImage,
+            onTap: _showImageSourceSheet,
             child: AppCard(
               child: AspectRatio(
                 aspectRatio: 1.6,
@@ -297,20 +371,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
               ),
             ),
           ),
-          // 画像削除（編集時・既存画像あり・新規選択なし・未削除のときのみ）
-          if (_isEdit &&
-              _hasExistingImage &&
-              _pickedImage == null &&
-              !_imageCleared)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: _confirmRemoveImage,
-                icon: const Icon(Icons.delete_outline, size: 18),
-                label: const Text('画像を削除'),
-                style: TextButton.styleFrom(foregroundColor: AppColors.warning),
-              ),
-            ),
+          // 画像削除は画像エリアのシート内（_showImageSourceSheet）から行う
           if (_imageCleared)
             const Padding(
               padding: EdgeInsets.only(top: 4),

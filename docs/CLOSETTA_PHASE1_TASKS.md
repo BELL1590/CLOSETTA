@@ -11,7 +11,7 @@
 - [x] go_router + route_names（5タブ BottomNavigation）
 - [x] データモデル（user_profile, wardrobe_item, outfit, wear_log, weather_forecast,
       purchase_memo, ai_suggestion, share_card, credit_balance, user_location）
-- [x] モックデータ（wardrobe 10点・草加市の天気・雨の日きれいめ通勤コーデ）
+- [x] モックデータ（wardrobe 10点・さいたま市の天気・雨の日きれいめ通勤コーデ）
 - [x] Repository 層（auth/user/wardrobe/outfit/weather/ai/purchase_memo/
       share_card/billing/analytics）— mock フォールバック対応
 - [x] Service 層（ai_outfit/weather/billing_limit/credit/analytics）

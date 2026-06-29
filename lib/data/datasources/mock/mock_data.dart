@@ -26,9 +26,9 @@ class MockData {
 
   CreditBalance credit = const CreditBalance(rewardCredits: 0);
 
-  // --- 天気（埼玉県 草加市）---
+  // --- 天気（埼玉県 さいたま市＝県庁所在地）---
   WeatherForecast weather = const WeatherForecast(
-    areaLabel: '草加市',
+    areaLabel: 'さいたま市',
     weatherLabel: 'くもり時々雨',
     temperature: 24,
     tempMax: 27,

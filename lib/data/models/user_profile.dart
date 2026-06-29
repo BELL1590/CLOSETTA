@@ -11,6 +11,11 @@ class UserProfile {
   final bool onboardingCompleted;
   final String? defaultLocationId;
   final bool weatherEnabled;
+  // 地域（public.users の地域カラム）
+  final String? prefecture;
+  final String? city;
+  final String? regionName;
+  final String? weatherArea;
 
   const UserProfile({
     required this.id,
@@ -24,6 +29,10 @@ class UserProfile {
     this.onboardingCompleted = false,
     this.defaultLocationId,
     this.weatherEnabled = true,
+    this.prefecture,
+    this.city,
+    this.regionName,
+    this.weatherArea,
   });
 
   bool get isPremium => plan == 'premium';
@@ -45,6 +54,10 @@ class UserProfile {
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       defaultLocationId: defaultLocationId ?? this.defaultLocationId,
       weatherEnabled: weatherEnabled,
+      prefecture: prefecture,
+      city: city,
+      regionName: regionName,
+      weatherArea: weatherArea,
     );
   }
 
@@ -64,6 +77,10 @@ class UserProfile {
       onboardingCompleted: (map['onboarding_completed'] as bool?) ?? false,
       defaultLocationId: map['default_location_id'] as String?,
       weatherEnabled: (map['weather_enabled'] as bool?) ?? true,
+      prefecture: map['prefecture'] as String?,
+      city: map['city'] as String?,
+      regionName: map['region_name'] as String?,
+      weatherArea: map['weather_area'] as String?,
     );
   }
 
@@ -82,5 +99,9 @@ class UserProfile {
         'onboarding_completed': onboardingCompleted,
         'default_location_id': defaultLocationId,
         'weather_enabled': weatherEnabled,
+        'prefecture': prefecture,
+        'city': city,
+        'region_name': regionName,
+        'weather_area': weatherArea,
       };
 }

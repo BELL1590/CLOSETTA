@@ -60,26 +60,32 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() => _saving = true);
     final userRepo = ref.read(userRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
+    final city = _cityCtrl.text.trim().isEmpty ? null : _cityCtrl.text.trim();
     try {
+      // public.users が無ければ作成（Dashboard作成/旧ユーザー対応）
+      await userRepo.createUserProfileIfNeeded();
       await userRepo.saveOnboarding(
         usagePurposes: _purposes.toList(),
         stylePreferences: _styles.toList(),
         frequentScenes: _scenes.toList(),
       );
-      await userRepo.saveLocation(
-        prefecture: _prefecture!,
-        city: _cityCtrl.text.trim().isEmpty ? null : _cityCtrl.text.trim(),
-      );
+      // 天気取得用に user_locations（緯度経度）も保存
+      await userRepo.saveLocation(prefecture: _prefecture!, city: city);
       analytics.log(AppEvents.locationSet, properties: {'prefecture': _prefecture});
-      await userRepo.completeOnboarding();
+      // public.users に地域を保存し onboarding_completed=true
+      await userRepo.saveRegionAndComplete(prefecture: _prefecture!, city: city);
       analytics.log(AppEvents.onboardingCompleted);
       ref.invalidate(currentProfileProvider);
       // 認証状態を再判定 → redirect が Home へ遷移させる
       await ref.read(authControllerProvider.notifier).refresh();
-    } catch (e) {
+    } catch (e, st) {
+      // 詳細はログに、ユーザーには分かりやすく。Home へは逃がさない。
+      debugPrint('[onboarding] 地域保存に失敗: $e\n$st');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存に失敗しました: $e')),
+          const SnackBar(
+            content: Text('地域設定を保存できませんでした。通信状態を確認してもう一度お試しください。'),
+          ),
         );
       }
     } finally {
@@ -179,7 +185,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             controller: _cityCtrl,
             decoration: const InputDecoration(
               labelText: '市区町村（任意）',
-              hintText: '例: 草加市',
+              hintText: '例: さいたま市',
             ),
           ),
         ],

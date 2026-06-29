@@ -95,6 +95,28 @@ class UserRepository {
     await _db.from('users').update({'onboarding_completed': true}).eq('id', _uid);
   }
 
+  /// 地域を public.users に保存し、オンボーディング完了にする（§8）。
+  /// region_name = 都道府県+市区町村、weather_area = 市区町村（無ければ都道府県）。
+  Future<void> saveRegionAndComplete({
+    required String prefecture,
+    String? city,
+  }) async {
+    if (Env.useMock) {
+      MockData.instance.user =
+          MockData.instance.user.copyWith(onboardingCompleted: true);
+      return;
+    }
+    final regionName = '$prefecture${city ?? ''}';
+    await _db.from('users').update({
+      'prefecture': prefecture,
+      'city': city,
+      'region_name': regionName,
+      'weather_area': (city != null && city.isNotEmpty) ? city : prefecture,
+      'onboarding_completed': true,
+      'onboarding_completed_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', _uid);
+  }
+
   /// 地域を保存し default_location_id に紐付け（v1は単一地域）
   Future<String> saveLocation({
     required String prefecture,

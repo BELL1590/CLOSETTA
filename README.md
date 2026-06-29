@@ -123,6 +123,12 @@ Flutter は `.env`（`flutter_dotenv`）から読み込みます。`--dart-defin
 - AI / Service Role / 天気APIキーは **Flutter に置かない**（Edge Functions の secrets）
 - AI は必ず Edge Functions 経由。RLS 前提で本人データのみ操作
 
+## ⚠️ Supabase スキーマの適用（必須）
+
+migration を作成しただけでは Cloud に反映されません。`public.users` が無い場合は
+**`supabase db push`**（または SQL Editor で `0001→0005` を順に実行）で適用してください。
+詳細・既存ユーザー補完SQLは `docs/SUPABASE_APPLY.md`。
+
 ## 起動フロー（Phase 5.6：Auth必須）
 
 v1は通常起動で**ログイン必須**です。

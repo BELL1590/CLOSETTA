@@ -148,6 +148,10 @@ migration を作成しただけでは Cloud に反映されません。`public.u
 
 権限拒否・カメラ起動失敗時はクラッシュせず、設定確認を促すメッセージを表示します。
 
+表示は高速化のため、一覧は `thumbnail_storage_path` を優先、signed URL は storagePath 単位で
+キャッシュ（TTL約23時間 / 署名期限24時間）、`CachedNetworkImage` の cacheKey も storagePath。
+登録/更新直後は一時ローカルプレビューで即表示し、画像削除/変更時にキャッシュを破棄します。
+
 ## 起動フロー（Phase 5.6：Auth必須）
 
 v1は通常起動で**ログイン必須**です。

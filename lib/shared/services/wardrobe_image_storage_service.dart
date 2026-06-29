@@ -112,8 +112,9 @@ class WardrobeImageStorageService {
   }
 
   /// 表示用の signed URL（期限付き）。DBには保存しない。
+  /// 体感速度のため期限は長め（24時間）。アプリ内 cache TTL は別途23時間。
   Future<String> createSignedUrl(String storagePath,
-      {int expiresInSeconds = 60 * 60}) {
+      {int expiresInSeconds = 60 * 60 * 24}) {
     return _client.storage
         .from(bucket)
         .createSignedUrl(storagePath, expiresInSeconds);

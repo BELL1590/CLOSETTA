@@ -146,8 +146,13 @@ class ItemDetailScreen extends ConsumerWidget {
 
   Future<void> _onMenu(BuildContext context, WidgetRef ref, String action) async {
     final repo = ref.read(wardrobeRepositoryProvider);
+    final current = ref.read(itemDetailProvider(itemId)).valueOrNull;
     if (action == 'archive') {
       await repo.archiveItem(itemId);
+      evictWardrobeImageCache(ref,
+          imageStoragePath: current?.imageStoragePath,
+          thumbnailStoragePath: current?.thumbnailStoragePath,
+          itemId: itemId);
       invalidateWardrobe(ref);
       if (context.mounted) {
         ScaffoldMessenger.of(context)
@@ -174,6 +179,10 @@ class ItemDetailScreen extends ConsumerWidget {
       );
       if (ok == true) {
         await repo.deleteItem(itemId);
+        evictWardrobeImageCache(ref,
+            imageStoragePath: current?.imageStoragePath,
+            thumbnailStoragePath: current?.thumbnailStoragePath,
+            itemId: itemId);
         invalidateWardrobe(ref);
         if (context.mounted) {
           ScaffoldMessenger.of(context)

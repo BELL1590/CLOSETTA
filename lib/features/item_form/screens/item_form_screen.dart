@@ -285,11 +285,22 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
           imageMimeType: saved.mimeType,
           imageCompressed: saved.compressed,
         );
+        // 即時表示用の一時プレビュー登録 + 固定pathへのupsert対策でキャッシュ破棄
+        ref
+            .read(recentImagePreviewCacheProvider)
+            .put(itemId, _pickedImage!.path);
+        evictWardrobeImageCache(ref,
+            imageStoragePath: saved.storagePath,
+            thumbnailStoragePath: saved.thumbnailStoragePath);
       }
 
       // 画像削除を選んでいる場合は、先に旧画像を削除（古い path を参照するため）
       if (_isEdit && _imageCleared) {
         await repo.removeItemImage(itemId);
+        evictWardrobeImageCache(ref,
+            imageStoragePath: widget.item!.imageStoragePath,
+            thumbnailStoragePath: widget.item!.thumbnailStoragePath,
+            itemId: itemId);
       }
 
       if (_isEdit) {

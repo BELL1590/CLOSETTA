@@ -24,9 +24,13 @@ import '../domain/services/closet_diagnosis_service.dart';
 import '../domain/services/cost_analysis_service.dart';
 import '../domain/services/credit_service.dart';
 import '../domain/services/reward_unlock_service.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
 import '../domain/services/share_card_render_service.dart';
 import '../domain/services/weather_service.dart';
 import '../shared/services/image_pick_service.dart';
+import '../shared/services/recent_image_preview_cache.dart';
+import '../shared/services/signed_url_cache_service.dart';
 
 // ---------------- リポジトリ ----------------
 final authRepositoryProvider = Provider((_) => AuthRepository());
@@ -51,6 +55,17 @@ final creditServiceProvider =
     Provider((ref) => CreditService(ref.read(billingRepositoryProvider)));
 final billingLimitServiceProvider = Provider((_) => BillingLimitService());
 final imagePickServiceProvider = Provider((_) => ImagePickService());
+
+/// signed URL を storagePath 単位でキャッシュ（TTL 23時間）。
+final signedUrlCacheServiceProvider = Provider<SignedUrlCacheService>((ref) {
+  return SignedUrlCacheService(
+    (path) => ref.read(wardrobeRepositoryProvider).signedImageUrl(path),
+  );
+});
+
+/// 登録/更新直後の一時ローカルプレビュー（セッション内のみ）。
+final recentImagePreviewCacheProvider =
+    Provider((_) => RecentImagePreviewCache());
 final authControllerProvider =
     NotifierProvider<AuthController, AppAuthState>(AuthController.new);
 final costAnalysisServiceProvider = Provider((_) => CostAnalysisService());
@@ -101,15 +116,37 @@ final purchaseMemosProvider = FutureProvider<List<PurchaseMemo>>((ref) async {
   return ref.read(purchaseMemoRepositoryProvider).fetchMemos();
 });
 
-/// アイテム画像の signed URL（private bucket）。
+/// アイテム画像の signed URL（private bucket・storagePath単位でキャッシュ）。
+/// build 内では本 provider を watch し、createSignedUrl を直接呼ばない。
 /// 失敗時は null を返し、呼び出し側は placeholder を表示する（クラッシュさせない）。
 final wardrobeSignedUrlProvider =
     FutureProvider.family<String?, String>((ref, storagePath) async {
-  return ref.read(wardrobeRepositoryProvider).signedImageUrl(storagePath);
+  return ref.read(signedUrlCacheServiceProvider).getUrl(storagePath);
 });
 
 /// 全データ再読込のヘルパ
 void invalidateWardrobe(WidgetRef ref) {
   ref.invalidate(closetItemsProvider);
   ref.invalidate(allItemsProvider);
+}
+
+/// 画像のキャッシュ（signed URL / 画像バイト / 一時プレビュー）を破棄する。
+/// アイテム削除・画像削除・画像変更/再upload 後に呼ぶ。
+void evictWardrobeImageCache(
+  WidgetRef ref, {
+  String? imageStoragePath,
+  String? thumbnailStoragePath,
+  String? itemId,
+}) {
+  final cache = ref.read(signedUrlCacheServiceProvider);
+  for (final path in [imageStoragePath, thumbnailStoragePath]) {
+    if (path == null || path.isEmpty) continue;
+    cache.invalidate(path);
+    ref.invalidate(wardrobeSignedUrlProvider(path));
+    // CachedNetworkImage は cacheKey=storagePath。古い画像バイトを破棄する。
+    CachedNetworkImage.evictFromCache('', cacheKey: path);
+  }
+  if (itemId != null && itemId.isNotEmpty) {
+    ref.read(recentImagePreviewCacheProvider).remove(itemId);
+  }
 }

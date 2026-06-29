@@ -25,7 +25,7 @@ class TodayOutfitCard extends StatelessWidget {
                         color: Colors.white,
                         fontSize: 17,
                         fontWeight: FontWeight.w700)),
-                Text('登録した服から、天気に合わせてAIが提案します',
+                Text('登録した服から、天気に合わせてコーデを考えます',
                     style: TextStyle(color: Colors.white70, fontSize: 12)),
               ],
             ),

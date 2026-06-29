@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../config/env.dart';
@@ -18,12 +19,16 @@ class WeatherRepository {
   /// user_id が取得できない（未ログイン）場合は null（取得失敗扱い・クラッシュさせない）。
   Future<WeatherContext?> fetchWeatherContext(UserProfile user) async {
     if (Env.useMock) return MockData.instance.weatherContext;
-    final userId = SupabaseClientProvider.currentUserId;
-    if (userId == null) return null;
-    final res = await _db.functions.invoke(
-      'get-weather',
-      body: buildRequestBody(userId: userId, user: user),
-    );
+    // 現在ログイン中ユーザーID（未ログインなら呼ばない）
+    final userId = SupabaseClientProvider.currentUserId ??
+        Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) {
+      debugPrint('[weather] get-weather skipped: userId is null（未ログイン）');
+      return null;
+    }
+    final body = buildRequestBody(userId: userId, user: user);
+    debugPrint('[weather] get-weather body: $body');
+    final res = await _db.functions.invoke('get-weather', body: body);
     final data = res.data;
     final map =
         data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};

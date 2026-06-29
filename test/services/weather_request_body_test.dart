@@ -29,6 +29,14 @@ void main() {
     expect(body['municipality_code'], '11221');
   });
 
+  test('body には常に user_id キーが入る（非空）', () {
+    const user = UserProfile(id: 'u', prefecture: '東京都', city: '渋谷区');
+    final body = WeatherRepository.buildRequestBody(userId: 'abc', user: user);
+    expect(body.containsKey('user_id'), isTrue);
+    expect(body['user_id'], 'abc');
+    expect((body['user_id'] as String).isNotEmpty, isTrue);
+  });
+
   test('profile に lat/lon が無い既存ユーザーでも prefecture+city から補完される', () {
     // 既存ユーザー想定（lat/lon null）
     const user = UserProfile(id: 'u', prefecture: '埼玉県', city: '草加市');

@@ -122,6 +122,31 @@ class UserRepository {
     }).eq('id', _uid);
   }
 
+  /// 設定からの地域変更。onboarding_completed 等は変更しない（§12/§13）。
+  /// region_name = 都道府県+市区町村、weather_area = 市区町村。
+  Future<void> updateRegion({
+    required String prefecture,
+    required String city,
+  }) async {
+    final regionName = '$prefecture$city';
+    if (Env.useMock) {
+      MockData.instance.user = MockData.instance.user.copyWith(
+        prefecture: prefecture,
+        city: city,
+        regionName: regionName,
+        weatherArea: city,
+      );
+      return;
+    }
+    await _db.from('users').update({
+      'prefecture': prefecture,
+      'city': city,
+      'region_name': regionName,
+      'weather_area': city,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', _uid);
+  }
+
   /// 地域を保存し default_location_id に紐付け（v1は単一地域）
   Future<String> saveLocation({
     required String prefecture,

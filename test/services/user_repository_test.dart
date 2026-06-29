@@ -34,6 +34,22 @@ void main() {
     expect(u.weatherArea, '草加市');
   });
 
+  test('updateRegion は地域を更新し onboarding_completed を変えない（mock）', () async {
+    MockData.instance.user =
+        MockData.instance.user.copyWith(onboardingCompleted: true);
+    final repo = UserRepository();
+
+    await repo.updateRegion(prefecture: '東京都', city: '渋谷区');
+
+    final u = MockData.instance.user;
+    expect(u.prefecture, '東京都');
+    expect(u.city, '渋谷区');
+    expect(u.regionName, '東京都渋谷区');
+    expect(u.weatherArea, '渋谷区');
+    // Onboarding 完了状態は変更しない（§12/§13）
+    expect(u.onboardingCompleted, isTrue);
+  });
+
   test('fetchCurrentProfile は mock プロフィールを返す', () async {
     final profile = await UserRepository().fetchCurrentProfile();
     expect(profile, isNotNull);

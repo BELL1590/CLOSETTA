@@ -7,8 +7,10 @@ import '../../../config/env.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../data/models/user_profile.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
+import '../widgets/region_edit_sheet.dart';
 
 /// SettingsScreen
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -25,6 +27,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$label は準備中です')),
     );
+  }
+
+  String _regionLabel(UserProfile? u) {
+    final pref = u?.prefecture;
+    final city = u?.city;
+    if (pref == null || pref.isEmpty) return '未設定';
+    return [pref, if (city != null && city.isNotEmpty) city].join(' ');
+  }
+
+  Future<void> _onEditRegion(UserProfile? u) async {
+    final result = await showRegionEditSheet(
+      context,
+      prefecture: u?.prefecture,
+      city: u?.city,
+    );
+    if (result == null || !mounted) return;
+    try {
+      await ref.read(userRepositoryProvider).updateRegion(
+            prefecture: result.prefecture,
+            city: result.city,
+          );
+      // 現在のユーザー情報を再取得 → Settings表示・天気などへ反映
+      ref.invalidate(currentProfileProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('地域を更新しました')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content:
+                Text('地域の更新に失敗しました。通信状態を確認してもう一度お試しください。')),
+      );
+    }
   }
 
   @override
@@ -107,8 +144,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           AppCard(
             child: Column(
               children: [
-                _tile(Icons.location_on_outlined, '地域設定',
-                    onTap: () => _placeholder('地域設定の変更')),
+                userAsync.maybeWhen(
+                  data: (u) => _tile(
+                    Icons.location_on_outlined,
+                    '地域設定',
+                    subtitle: _regionLabel(u),
+                    onTap: () => _onEditRegion(u),
+                  ),
+                  orElse: () => _tile(Icons.location_on_outlined, '地域設定'),
+                ),
                 const Divider(height: 1),
                 userAsync.maybeWhen(
                   data: (u) => SwitchListTile(

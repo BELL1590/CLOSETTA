@@ -1,6 +1,8 @@
 import '../../models/ai_suggestion.dart';
 import '../../models/credit_balance.dart';
 import '../../models/purchase_memo.dart';
+import '../../models/usage_limits.dart';
+import '../../models/usage_summary.dart';
 import '../../models/user_profile.dart';
 import '../../models/wardrobe_item.dart';
 import '../../models/weather_context.dart';
@@ -119,6 +121,28 @@ class MockData {
         travelFriendly: item.travelFriendly,
         commuteFriendly: item.commuteFriendly,
       ),
+    );
+  }
+
+  /// 使用状況（Phase 5.17）。mock はアイテム実数 + サンプル容量で構成。
+  UsageSummary get usageSummary {
+    final premium = user.isPremium;
+    final limits = premium ? UsageLimits.premium : UsageLimits.free;
+    final imageCount =
+        _items.where((i) => i.imageStoragePath != null).length;
+    final storageBytes = _items.fold<int>(
+      0,
+      (sum, i) =>
+          sum + (i.imageSizeBytes ?? 0) + (i.thumbnailSizeBytes ?? 0),
+    );
+    return UsageSummary(
+      itemCount: _items.length,
+      imageCount: imageCount,
+      storageBytes: storageBytes,
+      maxItems: limits.maxItems,
+      maxStorageBytes: limits.maxStorageBytes,
+      isPremium: premium,
+      plan: user.plan,
     );
   }
 

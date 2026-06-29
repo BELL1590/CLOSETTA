@@ -11,6 +11,7 @@ class WardrobeItem {
   final String? thumbnailStoragePath;
   final String? imageLocalPath;
   final int? imageSizeBytes;
+  final int? thumbnailSizeBytes;
   final int? originalImageSizeBytes;
   final int? imageWidth;
   final int? imageHeight;
@@ -51,6 +52,7 @@ class WardrobeItem {
     this.thumbnailStoragePath,
     this.imageLocalPath,
     this.imageSizeBytes,
+    this.thumbnailSizeBytes,
     this.originalImageSizeBytes,
     this.imageWidth,
     this.imageHeight,
@@ -111,6 +113,7 @@ class WardrobeItem {
       thumbnailStoragePath: map['thumbnail_storage_path'] as String?,
       imageLocalPath: map['image_local_path'] as String?,
       imageSizeBytes: (map['image_size_bytes'] as num?)?.toInt(),
+      thumbnailSizeBytes: (map['thumbnail_size_bytes'] as num?)?.toInt(),
       originalImageSizeBytes:
           (map['original_image_size_bytes'] as num?)?.toInt(),
       imageWidth: (map['image_width'] as num?)?.toInt(),
@@ -158,6 +161,7 @@ class WardrobeItem {
       thumbnailStoragePath: null,
       imageLocalPath: null,
       imageSizeBytes: null,
+      thumbnailSizeBytes: null,
       originalImageSizeBytes: null,
       imageWidth: null,
       imageHeight: null,
@@ -197,6 +201,7 @@ class WardrobeItem {
     'image_url': null,
     'image_local_path': null,
     'image_size_bytes': null,
+    'thumbnail_size_bytes': null,
     'original_image_size_bytes': null,
     'image_width': null,
     'image_height': null,
@@ -212,6 +217,7 @@ class WardrobeItem {
     String? thumbnailStoragePath,
     String? imageLocalPath,
     int? imageSizeBytes,
+    int? thumbnailSizeBytes,
     int? originalImageSizeBytes,
     int? imageWidth,
     int? imageHeight,
@@ -226,6 +232,7 @@ class WardrobeItem {
       thumbnailStoragePath: thumbnailStoragePath ?? this.thumbnailStoragePath,
       imageLocalPath: imageLocalPath ?? this.imageLocalPath,
       imageSizeBytes: imageSizeBytes ?? this.imageSizeBytes,
+      thumbnailSizeBytes: thumbnailSizeBytes ?? this.thumbnailSizeBytes,
       originalImageSizeBytes:
           originalImageSizeBytes ?? this.originalImageSizeBytes,
       imageWidth: imageWidth ?? this.imageWidth,
@@ -274,6 +281,7 @@ class WardrobeItem {
         'thumbnail_storage_path': thumbnailStoragePath,
         'image_local_path': imageLocalPath,
         'image_size_bytes': imageSizeBytes,
+        'thumbnail_size_bytes': thumbnailSizeBytes,
         'original_image_size_bytes': originalImageSizeBytes,
         'image_width': imageWidth,
         'image_height': imageHeight,

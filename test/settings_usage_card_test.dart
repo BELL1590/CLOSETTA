@@ -1,0 +1,84 @@
+import 'package:closetta/core/providers.dart';
+import 'package:closetta/data/models/usage_limits.dart';
+import 'package:closetta/data/models/usage_summary.dart';
+import 'package:closetta/features/settings/widgets/usage_summary_card.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+UsageSummary _summary({
+  int itemCount = 10,
+  int storageBytes = 40 * 1024 * 1024,
+  bool premium = false,
+}) {
+  final l = premium ? UsageLimits.premium : UsageLimits.free;
+  return UsageSummary(
+    itemCount: itemCount,
+    imageCount: itemCount,
+    storageBytes: storageBytes,
+    maxItems: l.maxItems,
+    maxStorageBytes: l.maxStorageBytes,
+    isPremium: premium,
+    plan: premium ? 'premium' : 'free',
+  );
+}
+
+Widget _app(List<Override> overrides) => ProviderScope(
+      overrides: overrides,
+      child: const MaterialApp(
+        home: Scaffold(body: UsageSummaryCard()),
+      ),
+    );
+
+void main() {
+  testWidgets('Free の使用状況（件数・容量・無料プラン・準備中）が表示される',
+      (tester) async {
+    await tester.pumpWidget(_app([
+      usageSummaryProvider.overrideWith((ref) async => _summary()),
+    ]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('使用状況'), findsOneWidget);
+    expect(find.text('10 / 50 件'), findsOneWidget);
+    expect(find.text('40.0 MB / 300.0 MB'), findsOneWidget);
+    expect(find.text('無料プラン'), findsOneWidget);
+    expect(find.text('プレミアム機能は準備中です'), findsOneWidget);
+  });
+
+  testWidgets('Premium の上限表示（1000件 / 5GB・プレミアム）', (tester) async {
+    await tester.pumpWidget(_app([
+      usageSummaryProvider.overrideWith(
+          (ref) async => _summary(itemCount: 180, premium: true)),
+    ]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('180 / 1000 件'), findsOneWidget);
+    expect(find.text('プレミアム'), findsOneWidget);
+    expect(find.text('プレミアム機能は準備中です'), findsNothing);
+  });
+
+  testWidgets('80%以上で注意文が出る', (tester) async {
+    await tester.pumpWidget(_app([
+      usageSummaryProvider.overrideWith((ref) async => _summary(itemCount: 41)),
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.text('無料プランの上限に近づいています'), findsOneWidget);
+  });
+
+  testWidgets('100%以上で制限文が出る', (tester) async {
+    await tester.pumpWidget(_app([
+      usageSummaryProvider.overrideWith((ref) async => _summary(itemCount: 50)),
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.text('無料プランの上限に達しています。新しい登録はできません'),
+        findsOneWidget);
+  });
+
+  testWidgets('取得失敗時の文言が出る', (tester) async {
+    await tester.pumpWidget(_app([
+      usageSummaryProvider.overrideWith((ref) async => throw Exception('x')),
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.text('使用状況を取得できませんでした'), findsOneWidget);
+  });
+}

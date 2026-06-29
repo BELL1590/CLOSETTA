@@ -11,7 +11,9 @@ import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/price_utils.dart';
+import '../../../data/models/usage_summary.dart';
 import '../../../data/models/wardrobe_item.dart';
+import '../../../data/repositories/wardrobe_repository.dart';
 import '../../../shared/services/image_compression_service.dart';
 import '../../../shared/services/image_pick_service.dart';
 import '../../../shared/services/wardrobe_image_storage_service.dart';
@@ -222,11 +224,66 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
   String? _t(TextEditingController c) =>
       c.text.trim().isEmpty ? null : c.text.trim();
 
+  /// Free上限チェック。OK なら true、ブロック時は理由を表示して false。
+  /// 取得失敗時は安全側で false（登録を止める）。
+  Future<bool> _checkUsageLimits(WardrobeRepository repo) async {
+    final UsageSummary summary;
+    try {
+      summary = await ref.read(usageSummaryProvider.future);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('使用状況を確認できませんでした。通信状態を確認してもう一度お試しください。')));
+      }
+      return false;
+    }
+    final limitSvc = ref.read(usageLimitServiceProvider);
+
+    // 新規登録時のみ item count を判定（編集は止めない）
+    if (!_isEdit) {
+      final reason = limitSvc.blockedReasonForNewItem(summary);
+      if (reason != null) {
+        _showSnack(reason);
+        return false;
+      }
+    }
+
+    // 画像を追加/変更する場合は storage 容量を判定（編集は旧画像分を差し引く）
+    if (_pickedImage != null) {
+      final estimate = await repo.estimateImageBytes(_pickedImage!);
+      final oldBytes = _isEdit
+          ? ((widget.item!.imageSizeBytes ?? 0) +
+              (widget.item!.thumbnailSizeBytes ?? 0))
+          : 0;
+      final additional = estimate - oldBytes;
+      final reason = limitSvc.blockedReasonForImageUpload(
+        summary: summary,
+        estimatedAdditionalBytes: additional,
+      );
+      if (reason != null) {
+        _showSnack(reason);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
     final repo = ref.read(wardrobeRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
     try {
+      // 使用状況チェック（Free上限）。mock では行わない。
+      if (!Env.useMock && !await _checkUsageLimits(repo)) {
+        return; // ブロック理由は _checkUsageLimits 内で表示済み
+      }
+
       // 画像パスに使うため item_id を先に確定（新規はクライアントUUID）
       final itemId = _isEdit ? widget.item!.id : ImageUtils.newItemId();
 
@@ -264,6 +321,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
           thumbnailStoragePath: ex.thumbnailStoragePath,
           imageLocalPath: ex.imageLocalPath,
           imageSizeBytes: ex.imageSizeBytes,
+          thumbnailSizeBytes: ex.thumbnailSizeBytes,
           originalImageSizeBytes: ex.originalImageSizeBytes,
           imageWidth: ex.imageWidth,
           imageHeight: ex.imageHeight,
@@ -279,6 +337,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
           imageStoragePath: saved.storagePath,
           thumbnailStoragePath: saved.thumbnailStoragePath,
           imageSizeBytes: saved.compressedSizeBytes,
+          thumbnailSizeBytes: saved.thumbnailSizeBytes,
           originalImageSizeBytes: saved.originalSizeBytes,
           imageWidth: saved.width,
           imageHeight: saved.height,

@@ -104,6 +104,14 @@ class WardrobeRepository {
     );
   }
 
+  /// アップロード前に、圧縮後 original + thumb の合計バイトを見積もる（容量制限の事前判定用）。
+  Future<int> estimateImageBytes(File file) async {
+    if (Env.useMock) return 0;
+    final original = await _compression.compressForWardrobeUpload(file: file);
+    final thumb = await _compression.createThumbnail(file: file);
+    return original.compressedSizeBytes + (thumb?.compressedSizeBytes ?? 0);
+  }
+
   /// 表示用 signed URL を生成（private bucket）。失敗時は null（クラッシュさせない）。
   Future<String?> signedImageUrl(String storagePath) async {
     if (Env.useMock) return null;

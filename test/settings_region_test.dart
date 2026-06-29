@@ -10,6 +10,15 @@ Widget _app() => const ProviderScope(
       child: MaterialApp(home: SettingsScreen()),
     );
 
+/// 使用状況カード追加で ListView が長くなったため、対象タイルまでスクロール。
+Future<void> _scrollToRegionTile(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.text('地域設定'),
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+}
+
 void main() {
   setUp(() {
     MockData.instance.user = MockData.instance.user
@@ -20,6 +29,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
+    await _scrollToRegionTile(tester);
     expect(find.text('地域設定'), findsOneWidget);
     expect(find.text('埼玉県 草加市'), findsOneWidget);
   });
@@ -29,6 +39,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
+    await _scrollToRegionTile(tester);
     await tester.tap(find.text('地域設定'));
     await tester.pumpAndSettle();
 
@@ -47,6 +58,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
+    await _scrollToRegionTile(tester);
     await tester.tap(find.text('地域設定'));
     await tester.pumpAndSettle();
 

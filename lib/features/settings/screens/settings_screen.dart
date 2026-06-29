@@ -11,6 +11,7 @@ import '../../../data/models/user_profile.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
 import '../widgets/region_edit_sheet.dart';
+import '../widgets/usage_summary_card.dart';
 
 /// SettingsScreen
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -102,6 +103,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             orElse: () => const SizedBox.shrink(),
           ),
+          const SizedBox(height: 16),
+
+          // 使用状況（Phase 5.17）
+          const UsageSummaryCard(),
           const SizedBox(height: 16),
 
           // 課金スタブ

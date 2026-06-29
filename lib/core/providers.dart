@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/models/credit_balance.dart';
 import '../data/models/outfit.dart';
 import '../data/models/purchase_memo.dart';
+import '../data/models/usage_summary.dart';
 import '../data/models/user_profile.dart';
 import '../data/models/wardrobe_item.dart';
 import '../data/models/weather_context.dart';
@@ -13,6 +14,7 @@ import '../data/repositories/billing_repository.dart';
 import '../data/repositories/outfit_repository.dart';
 import '../data/repositories/purchase_memo_repository.dart';
 import '../data/repositories/share_card_repository.dart';
+import '../data/repositories/usage_repository.dart';
 import '../data/repositories/user_repository.dart';
 import '../data/repositories/wardrobe_repository.dart';
 import '../data/repositories/weather_repository.dart';
@@ -27,6 +29,7 @@ import '../domain/services/reward_unlock_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 import '../domain/services/share_card_render_service.dart';
+import '../domain/services/usage_limit_service.dart';
 import '../domain/services/weather_service.dart';
 import '../shared/services/image_pick_service.dart';
 import '../shared/services/recent_image_preview_cache.dart';
@@ -124,10 +127,18 @@ final wardrobeSignedUrlProvider =
   return ref.read(signedUrlCacheServiceProvider).getUrl(storagePath);
 });
 
-/// 全データ再読込のヘルパ
+/// 使用状況（Phase 5.17）
+final usageRepositoryProvider = Provider((_) => UsageRepository());
+final usageLimitServiceProvider = Provider((_) => UsageLimitService());
+final usageSummaryProvider = FutureProvider<UsageSummary>((ref) async {
+  return ref.read(usageRepositoryProvider).fetchUsageSummary();
+});
+
+/// 全データ再読込のヘルパ。登録/削除後に使用状況も更新する。
 void invalidateWardrobe(WidgetRef ref) {
   ref.invalidate(closetItemsProvider);
   ref.invalidate(allItemsProvider);
+  ref.invalidate(usageSummaryProvider);
 }
 
 /// 画像のキャッシュ（signed URL / 画像バイト / 一時プレビュー）を破棄する。

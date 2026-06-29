@@ -11,6 +11,7 @@ class SavedWardrobeImage {
   final String? thumbnailStoragePath;
   final int originalSizeBytes;
   final int compressedSizeBytes;
+  final int thumbnailSizeBytes;
   final int? width;
   final int? height;
   final String mimeType;
@@ -21,11 +22,15 @@ class SavedWardrobeImage {
     this.thumbnailStoragePath,
     required this.originalSizeBytes,
     required this.compressedSizeBytes,
+    this.thumbnailSizeBytes = 0,
     required this.width,
     required this.height,
     required this.mimeType,
     required this.compressed,
   });
+
+  /// Storage 使用量に数える合計バイト（original 圧縮後 + thumb）。
+  int get totalStorageBytes => compressedSizeBytes + thumbnailSizeBytes;
 }
 
 /// Storage upload 時のエラー。
@@ -77,6 +82,7 @@ class WardrobeImageStorageService {
 
     // サムネイル（任意・失敗しても original 登録は継続）
     String? thumbPath;
+    int thumbBytes = 0;
     final thumb = await _compression.createThumbnail(file: file);
     if (thumb != null) {
       final path = thumbnailPath(userId, itemId);
@@ -88,6 +94,7 @@ class WardrobeImageStorageService {
               const FileOptions(upsert: true, contentType: 'image/jpeg'),
         );
         thumbPath = path;
+        thumbBytes = thumb.compressedSizeBytes;
       } catch (_) {
         thumbPath = null;
       }
@@ -105,6 +112,7 @@ class WardrobeImageStorageService {
       thumbnailStoragePath: thumbPath,
       originalSizeBytes: compressed.originalSizeBytes,
       compressedSizeBytes: compressed.compressedSizeBytes,
+      thumbnailSizeBytes: thumbBytes,
       width: compressed.width,
       height: compressed.height,
       mimeType: compressed.mimeType,

@@ -17,6 +17,7 @@ const CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3時間
 const FALLBACK_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24時間
 
 interface RegionInput {
+  user_id?: string | null;
   prefecture?: string | null;
   city?: string | null;
   region_name?: string | null;
@@ -135,6 +136,10 @@ Deno.serve(async (req) => {
     region_name: body.region_name ?? null,
     weather_area: body.weather_area ?? null,
   };
+  // user_id は body 優先（Flutter から送る）。なければ JWT のユーザー。
+  // 他人の user_id を指定して書き込めないよう、JWT ユーザーと一致を要求する。
+  const userId = body.user_id ?? user.id;
+  if (userId !== user.id) return unauthorized();
 
   if (!region.prefecture && !region.region_name && !region.city) {
     return errorResponse("地域が未設定です", 400);
@@ -144,7 +149,7 @@ Deno.serve(async (req) => {
   let cacheQuery = admin
     .from("weather_cache")
     .select("*")
-    .eq("user_id", user.id);
+    .eq("user_id", userId);
   cacheQuery = region.prefecture
     ? cacheQuery.eq("prefecture", region.prefecture)
     : cacheQuery.is("prefecture", null);
@@ -197,7 +202,7 @@ Deno.serve(async (req) => {
       // キャッシュ保存（service role）。失敗してもレスポンスは返す。
       try {
         await admin.from("weather_cache").insert({
-          user_id: user.id,
+          user_id: userId,
           prefecture: region.prefecture,
           city: region.city,
           region_name: region.region_name,

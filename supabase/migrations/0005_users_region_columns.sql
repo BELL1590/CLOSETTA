@@ -32,7 +32,25 @@ create table if not exists public.users (
   updated_at timestamptz not null default now()
 );
 
--- 既に users がある環境向け：不足カラムを追加（冪等）
+-- 既に部分的な users がある環境向け：アプリが使う全カラムを補完（冪等）。
+-- 最小サンプルSQL等で作られた不完全な users（default_location_id 欠落など）でも
+-- このファイル単体で完全な状態に修復できる。
+alter table public.users add column if not exists email text;
+alter table public.users add column if not exists display_name text;
+alter table public.users add column if not exists avatar_url text;
+alter table public.users add column if not exists gender text;
+alter table public.users add column if not exists style_preferences jsonb not null default '[]'::jsonb;
+alter table public.users add column if not exists usage_purposes jsonb not null default '[]'::jsonb;
+alter table public.users add column if not exists frequent_scenes jsonb not null default '[]'::jsonb;
+alter table public.users add column if not exists plan text not null default 'free';
+alter table public.users add column if not exists onboarding_completed boolean not null default false;
+alter table public.users add column if not exists default_location_id uuid;
+alter table public.users add column if not exists weather_enabled boolean not null default true;
+alter table public.users add column if not exists use_current_location boolean not null default false;
+alter table public.users add column if not exists weather_notification_enabled boolean not null default false;
+alter table public.users add column if not exists created_at timestamptz not null default now();
+alter table public.users add column if not exists updated_at timestamptz not null default now();
+-- 地域・課金関連
 alter table public.users add column if not exists is_premium boolean not null default false;
 alter table public.users add column if not exists prefecture text;
 alter table public.users add column if not exists city text;

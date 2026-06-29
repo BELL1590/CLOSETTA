@@ -42,7 +42,11 @@ create table if not exists public.user_locations (
   updated_at timestamptz not null default now()
 );
 
--- users.default_location_id の FK は循環参照回避のため後付け
+-- users.default_location_id の FK は循環参照回避のため後付け。
+-- 既に部分的な public.users が存在する場合（create table if not exists がスキップ）
+-- でも壊れないよう、FK の前に列の存在を保証する。
+alter table public.users
+  add column if not exists default_location_id uuid;
 alter table public.users
   drop constraint if exists users_default_location_fk;
 alter table public.users

@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/constants/weather_constants.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_chip.dart';
+import '../../../shared/widgets/location_picker.dart';
 
 /// OnboardingScreen：目的 → 好きなスタイル → よく使うシーン → 地域設定
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -25,8 +25,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final Set<String> _styles = {};
   final Set<String> _scenes = {};
   String? _prefecture;
-  final _cityCtrl = TextEditingController();
+  String? _city;
   bool _saving = false;
+
+  bool get _canFinish => _prefecture != null && _city != null;
 
   @override
   void initState() {
@@ -37,7 +39,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   void dispose() {
     _pageCtrl.dispose();
-    _cityCtrl.dispose();
     super.dispose();
   }
 
@@ -57,10 +58,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       );
       return;
     }
+    if (_city == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('市区町村を選択してください')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     final userRepo = ref.read(userRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
-    final city = _cityCtrl.text.trim().isEmpty ? null : _cityCtrl.text.trim();
+    final city = _city;
     try {
       // public.users が無ければ作成（Dashboard作成/旧ユーザー対応）
       await userRepo.createUserProfileIfNeeded();
@@ -125,7 +132,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             child: AppButton(
               label: _page < 3 ? '次へ' : 'はじめる',
               loading: _saving,
-              onPressed: _next,
+              // 地域ページ（最終）は都道府県+市区町村の両方選択で有効
+              onPressed: (_page == 3 && !_canFinish) ? null : _next,
             ),
           ),
         ],
@@ -171,22 +179,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             style: TextStyle(color: AppColors.textSub, height: 1.6),
           ),
           const SizedBox(height: 24),
-          DropdownButtonFormField<String>(
-            initialValue: _prefecture,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: '都道府県'),
-            items: WeatherConstants.prefectures
-                .map((p) => DropdownMenuItem(value: p, child: Text(p)))
-                .toList(),
-            onChanged: (v) => setState(() => _prefecture = v),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _cityCtrl,
-            decoration: const InputDecoration(
-              labelText: '市区町村（任意）',
-              hintText: '例: さいたま市',
-            ),
+          LocationPicker(
+            prefecture: _prefecture,
+            city: _city,
+            onPrefectureChanged: (p) => setState(() {
+              _prefecture = p;
+              _city = null; // 都道府県変更で市区町村をリセット
+            }),
+            onCityChanged: (c) => setState(() => _city = c),
           ),
         ],
       ),

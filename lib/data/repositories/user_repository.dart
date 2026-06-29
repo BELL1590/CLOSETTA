@@ -101,12 +101,17 @@ class UserRepository {
     required String prefecture,
     String? city,
   }) async {
+    final regionName = '$prefecture${city ?? ''}';
     if (Env.useMock) {
-      MockData.instance.user =
-          MockData.instance.user.copyWith(onboardingCompleted: true);
+      MockData.instance.user = MockData.instance.user.copyWith(
+        onboardingCompleted: true,
+        prefecture: prefecture,
+        city: city,
+        regionName: regionName,
+        weatherArea: (city != null && city.isNotEmpty) ? city : prefecture,
+      );
       return;
     }
-    final regionName = '$prefecture${city ?? ''}';
     await _db.from('users').update({
       'prefecture': prefecture,
       'city': city,

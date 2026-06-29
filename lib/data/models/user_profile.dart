@@ -41,6 +41,10 @@ class UserProfile {
     String? plan,
     bool? onboardingCompleted,
     String? defaultLocationId,
+    String? prefecture,
+    String? city,
+    String? regionName,
+    String? weatherArea,
   }) {
     return UserProfile(
       id: id,
@@ -54,10 +58,10 @@ class UserProfile {
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       defaultLocationId: defaultLocationId ?? this.defaultLocationId,
       weatherEnabled: weatherEnabled,
-      prefecture: prefecture,
-      city: city,
-      regionName: regionName,
-      weatherArea: weatherArea,
+      prefecture: prefecture ?? this.prefecture,
+      city: city ?? this.city,
+      regionName: regionName ?? this.regionName,
+      weatherArea: weatherArea ?? this.weatherArea,
     );
   }
 

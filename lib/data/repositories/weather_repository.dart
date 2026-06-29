@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../config/env.dart';
@@ -10,33 +13,50 @@ import '../models/weather_context.dart';
 
 /// get-weather Edge Function 経由で実天気（WeatherContext）を取得。
 /// WeatherAPI.com の API キーは Edge Function 側の secret。Flutter には置かない。
+///
+/// get-weather の呼び出しはこの fetchWeatherContext に集約する（唯一の経路）。
+/// functions.invoke だと body が空（received body: {}）になる事象があったため、
+/// 直接 HTTP POST（jsonEncode + Authorization/apikey/Content-Type）で呼び出す。
 class WeatherRepository {
   SupabaseClient get _db => SupabaseClientProvider.client;
 
   /// 登録地域に応じた天気を取得。地域情報は profile から渡す。
-  /// Edge Function は Verify JWT 前提。RLS（user_id = auth.uid()）保護のため、
-  /// 現在ログイン中ユーザーの user_id を body に含めて送る。
-  /// user_id が取得できない（未ログイン）場合は null（取得失敗扱い・クラッシュさせない）。
+  /// 未ログイン（accessToken/user_id なし）や取得失敗時は null（クラッシュさせない）。
   Future<WeatherContext?> fetchWeatherContext(UserProfile user) async {
     if (Env.useMock) return MockData.instance.weatherContext;
-    // 現在ログイン中ユーザーID（未ログインなら呼ばない）
+
+    final session = _db.auth.currentSession;
+    final accessToken = session?.accessToken;
     final userId = _db.auth.currentUser?.id;
-    if (userId == null) {
-      debugPrint('[weather] currentUser is null. skip get-weather.');
+    if (accessToken == null || userId == null) {
+      debugPrint(
+          '[weather] currentSession/accessToken is null. skip get-weather.');
       return null;
     }
-    // body は Map<String, dynamic>。jsonEncode せず Map のまま渡す。
+
     final requestBody = buildRequestBody(userId: userId, user: user);
     debugPrint('[weather] get-weather body: $requestBody');
-    final res = await _db.functions.invoke(
-      'get-weather',
-      body: requestBody,
-      headers: const {'Content-Type': 'application/json'},
-    );
-    final data = res.data;
-    final map =
-        data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
-    return WeatherContext.fromJson(map);
+
+    try {
+      final response = await http.post(
+        Uri.parse('${Env.supabaseUrl}/functions/v1/get-weather'),
+        headers: {
+          'Authorization': 'Bearer $accessToken',
+          'apikey': Env.supabaseAnonKey,
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode(requestBody),
+      );
+      debugPrint('[weather] get-weather status: ${response.statusCode}');
+      debugPrint('[weather] get-weather response: ${response.body}');
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map) return null;
+      return WeatherContext.fromJson(Map<String, dynamic>.from(decoded));
+    } catch (e) {
+      debugPrint('[weather] get-weather error: $e');
+      return null;
+    }
   }
 
   /// get-weather に渡す body を構築（user_id + 地域情報 + 代表点 lat/lon）。

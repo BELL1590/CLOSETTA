@@ -30,6 +30,9 @@ dependencies:
   # 画像圧縮・リサイズ・EXIF除去（純Dart・テスト可能）
   image: ^4.2.0
 
+  # HTTP（Edge Function を直接 POST 呼び出し）
+  http: ^1.2.0
+
   # 共有
   share_plus: ^9.0.0
   path_provider: ^2.1.3

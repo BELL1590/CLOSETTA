@@ -7,17 +7,49 @@ import '../../../shared/widgets/wardrobe_image.dart';
 class WardrobeItemCard extends StatelessWidget {
   final WardrobeItem item;
   final VoidCallback onTap;
-  const WardrobeItemCard({super.key, required this.item, required this.onTap});
+  final VoidCallback? onLongPress;
+  final bool selectionMode;
+  final bool selected;
+
+  const WardrobeItemCard({
+    super.key,
+    required this.item,
+    required this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.selected = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: WardrobeImage(item: item, preferThumbnail: true),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                WardrobeImage(item: item, preferThumbnail: true),
+                if (selected)
+                  // 選択済み：枠線 + 薄いオーバーレイ
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.primary, width: 3),
+                      color: AppColors.primary.withValues(alpha: 0.18),
+                    ),
+                  ),
+                if (selectionMode)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: _checkBadge(selected),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 6),
           Text(item.itemName ?? item.mainCategory,
@@ -48,6 +80,22 @@ class WardrobeItemCard extends StatelessWidget {
             style: const TextStyle(color: AppColors.primaryDark, fontSize: 11),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _checkBadge(bool selected) {
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? AppColors.primary : Colors.white70,
+        border: Border.all(color: Colors.white, width: 1.5),
+      ),
+      padding: const EdgeInsets.all(2),
+      child: Icon(
+        selected ? Icons.check : Icons.circle_outlined,
+        size: 18,
+        color: selected ? Colors.white : AppColors.textSub,
       ),
     );
   }

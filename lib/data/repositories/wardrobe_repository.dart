@@ -10,6 +10,18 @@ import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
 import '../models/wardrobe_item.dart';
 
+/// 一括削除の結果（UI表示・ログ用）。
+class BulkDeleteResult {
+  final int requestedCount;
+  final int deletedCount;
+  final bool storageCleanupHadError;
+  const BulkDeleteResult({
+    required this.requestedCount,
+    required this.deletedCount,
+    required this.storageCleanupHadError,
+  });
+}
+
 /// wardrobe_items の CRUD・画像アップロード・着用統計付与
 class WardrobeRepository {
   SupabaseClient get _db => SupabaseClientProvider.client;
@@ -150,6 +162,60 @@ class WardrobeRepository {
       developer.log('Storage画像の削除に失敗しました: itemId=$id',
           name: 'WardrobeRepository', error: e, stackTrace: st);
     }
+  }
+
+  /// 複数アイテムの一括削除。DB削除を優先し、Storage画像も一括削除する。
+  /// Storage削除に失敗してもユーザー操作は完了扱い（result に記録・§5/§10）。
+  Future<BulkDeleteResult> bulkDeleteItems(List<String> itemIds) async {
+    final ids =
+        itemIds.where((e) => e.isNotEmpty).toSet().toList(growable: false);
+    if (ids.isEmpty) {
+      return const BulkDeleteResult(
+          requestedCount: 0, deletedCount: 0, storageCleanupHadError: false);
+    }
+    if (Env.useMock) {
+      for (final id in ids) {
+        MockData.instance.removeItem(id);
+      }
+      return BulkDeleteResult(
+          requestedCount: ids.length,
+          deletedCount: ids.length,
+          storageCleanupHadError: false);
+    }
+
+    // 1) 削除対象の storage path を取得（無ければ固定パスにフォールバック）
+    final rows = await _db
+        .from('wardrobe_items')
+        .select('id, image_storage_path, thumbnail_storage_path')
+        .inFilter('id', ids);
+    final paths = <String?>[];
+    for (final r in rows as List) {
+      final m = Map<String, dynamic>.from(r as Map);
+      final id = m['id'] as String;
+      paths.add((m['image_storage_path'] as String?) ??
+          _imageStorage.originalPath(_uid, id));
+      paths.add((m['thumbnail_storage_path'] as String?) ??
+          _imageStorage.thumbnailPath(_uid, id));
+    }
+
+    // 2) DB一括削除（失敗時は throw → UIでエラー表示）
+    await _db.from('wardrobe_items').delete().inFilter('id', ids);
+
+    // 3) Storage一括削除（失敗してもログのみ）
+    var storageErr = false;
+    try {
+      await _imageStorage.deleteObjects(paths);
+    } catch (e, st) {
+      storageErr = true;
+      developer.log('一括Storage削除に失敗しました: ${ids.length}件',
+          name: 'WardrobeRepository', error: e, stackTrace: st);
+    }
+
+    return BulkDeleteResult(
+      requestedCount: ids.length,
+      deletedCount: ids.length,
+      storageCleanupHadError: storageErr,
+    );
   }
 
   /// 画像だけ削除：DBの画像カラムを null/false にし、Storage画像も削除する。

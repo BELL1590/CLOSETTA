@@ -54,8 +54,11 @@ class MockData {
 
   List<WardrobeItem> get items => List.unmodifiable(_items);
 
+  int _seq = 0;
+
   void addItem(WardrobeItem item) {
-    final id = 'm${DateTime.now().millisecondsSinceEpoch}';
+    // 連番付きで一意なIDを保証（同一ms連続追加でも衝突しない）
+    final id = 'm${DateTime.now().millisecondsSinceEpoch}_${_seq++}';
     _items.insert(
       0,
       WardrobeItem(

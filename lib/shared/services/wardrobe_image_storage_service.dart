@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -141,5 +142,16 @@ class WardrobeImageStorageService {
         cleanObjectPaths([imageStoragePath, thumbnailStoragePath]);
     if (paths.isEmpty) return;
     await _client.storage.from(bucket).remove(paths);
+  }
+
+  /// 複数 path を一括削除する（null/空/重複は除外し、chunk 分割して remove）。
+  Future<void> deleteObjects(Iterable<String?> paths,
+      {int chunkSize = 100}) async {
+    final clean = cleanObjectPaths(paths);
+    if (clean.isEmpty) return;
+    for (var i = 0; i < clean.length; i += chunkSize) {
+      final end = math.min(i + chunkSize, clean.length);
+      await _client.storage.from(bucket).remove(clean.sublist(i, end));
+    }
   }
 }

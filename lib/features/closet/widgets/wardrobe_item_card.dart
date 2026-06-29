@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/wardrobe_item.dart';
-import '../../../shared/widgets/app_bottom_navigation.dart' show ItemThumbnail;
+import '../../../shared/widgets/wardrobe_image.dart';
 
 /// クローゼット一覧のアイテムカード
 class WardrobeItemCard extends StatelessWidget {
@@ -17,8 +17,7 @@ class WardrobeItemCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: ItemThumbnail(
-                imageUrl: item.imageUrl, category: item.mainCategory),
+            child: WardrobeImage(item: item, preferThumbnail: true),
           ),
           const SizedBox(height: 6),
           Text(item.itemName ?? item.mainCategory,

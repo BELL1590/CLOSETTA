@@ -8,10 +8,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/wardrobe_item.dart';
-import '../../../shared/widgets/app_bottom_navigation.dart' show ItemThumbnail;
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/wardrobe_image.dart';
 
 final itemDetailProvider =
     FutureProvider.family<WardrobeItem?, String>((ref, id) async {
@@ -50,8 +50,7 @@ class ItemDetailScreen extends ConsumerWidget {
             children: [
               AspectRatio(
                 aspectRatio: 1,
-                child: ItemThumbnail(
-                    imageUrl: item.imageUrl, category: item.mainCategory),
+                child: WardrobeImage(item: item),
               ),
               const SizedBox(height: 16),
               Text(item.itemName ?? item.mainCategory,

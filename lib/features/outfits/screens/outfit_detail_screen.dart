@@ -7,7 +7,7 @@ import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/outfit.dart';
 import '../../../data/models/wardrobe_item.dart';
-import '../../../shared/widgets/app_bottom_navigation.dart' show ItemThumbnail;
+import '../../../shared/widgets/wardrobe_image.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 
@@ -98,9 +98,8 @@ class OutfitDetailScreen extends ConsumerWidget {
                               SizedBox(
                                 width: 56,
                                 height: 56,
-                                child: ItemThumbnail(
-                                    imageUrl: item.imageUrl,
-                                    category: item.mainCategory),
+                                child: WardrobeImage(
+                                    item: item, preferThumbnail: true),
                               ),
                               const SizedBox(width: 12),
                               Expanded(

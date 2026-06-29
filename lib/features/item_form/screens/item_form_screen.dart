@@ -9,8 +9,11 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/category_constants.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/wardrobe_item.dart';
+import '../../../shared/services/image_compression_service.dart';
+import '../../../shared/services/wardrobe_image_storage_service.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
@@ -110,8 +113,11 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     final repo = ref.read(wardrobeRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
     try {
-      final item = WardrobeItem(
-        id: widget.item?.id ?? '',
+      // 画像パスに使うため item_id を先に確定（新規はクライアントUUID）
+      final itemId = _isEdit ? widget.item!.id : ImageUtils.newItemId();
+
+      var item = WardrobeItem(
+        id: itemId,
         userId: '',
         itemName: _t(_name),
         mainCategory: _mainCategory,
@@ -134,17 +140,42 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         commuteFriendly: _tags.commute,
       );
 
-      String itemId;
+      // 編集時は既存の画像情報を維持（画像未変更でも消さない）
       if (_isEdit) {
-        itemId = widget.item!.id;
-        await repo.updateItem(itemId, item);
-      } else {
-        itemId = await repo.createItem(item);
+        final ex = widget.item!;
+        item = item.copyWithImage(
+          imageUrl: ex.imageUrl,
+          imageStoragePath: ex.imageStoragePath,
+          thumbnailStoragePath: ex.thumbnailStoragePath,
+          imageLocalPath: ex.imageLocalPath,
+          imageSizeBytes: ex.imageSizeBytes,
+          originalImageSizeBytes: ex.originalImageSizeBytes,
+          imageWidth: ex.imageWidth,
+          imageHeight: ex.imageHeight,
+          imageMimeType: ex.imageMimeType,
+          imageCompressed: ex.imageCompressed,
+        );
       }
 
+      // 画像を選んでいれば、圧縮 → Storage へ upload してから保存（失敗時は登録中止）
       if (_pickedImage != null && !Env.useMock) {
-        final url = await repo.uploadImage(itemId, _pickedImage!);
-        await repo.updateImageUrl(itemId, url);
+        final saved = await repo.uploadImage(itemId, _pickedImage!);
+        item = item.copyWithImage(
+          imageStoragePath: saved.storagePath,
+          thumbnailStoragePath: saved.thumbnailStoragePath,
+          imageSizeBytes: saved.compressedSizeBytes,
+          originalImageSizeBytes: saved.originalSizeBytes,
+          imageWidth: saved.width,
+          imageHeight: saved.height,
+          imageMimeType: saved.mimeType,
+          imageCompressed: saved.compressed,
+        );
+      }
+
+      if (_isEdit) {
+        await repo.updateItem(itemId, item);
+      } else {
+        await repo.createItem(item);
       }
 
       if (!_isEdit) {
@@ -163,8 +194,14 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       if (mounted) context.pop();
     } catch (e) {
       if (mounted) {
+        final isImageError = e is ImageCompressionException ||
+            e is WardrobeImageUploadException;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存に失敗しました: $e')),
+          SnackBar(
+            content: Text(isImageError
+                ? '画像の保存に失敗しました。通信状態を確認してもう一度お試しください。'
+                : '保存に失敗しました: $e'),
+          ),
         );
       }
     } finally {

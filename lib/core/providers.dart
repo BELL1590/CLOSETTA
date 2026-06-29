@@ -99,6 +99,13 @@ final purchaseMemosProvider = FutureProvider<List<PurchaseMemo>>((ref) async {
   return ref.read(purchaseMemoRepositoryProvider).fetchMemos();
 });
 
+/// アイテム画像の signed URL（private bucket）。
+/// 失敗時は null を返し、呼び出し側は placeholder を表示する（クラッシュさせない）。
+final wardrobeSignedUrlProvider =
+    FutureProvider.family<String?, String>((ref, storagePath) async {
+  return ref.read(wardrobeRepositoryProvider).signedImageUrl(storagePath);
+});
+
 /// 全データ再読込のヘルパ
 void invalidateWardrobe(WidgetRef ref) {
   ref.invalidate(closetItemsProvider);

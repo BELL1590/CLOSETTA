@@ -126,7 +126,8 @@ Flutter は `.env`（`flutter_dotenv`）から読み込みます。`--dart-defin
 ## ⚠️ Supabase スキーマの適用（必須）
 
 migration を作成しただけでは Cloud に反映されません。`public.users` が無い場合は
-**`supabase db push`**（または SQL Editor で `0001→0005` を順に実行）で適用してください。
+**`supabase db push`**（または SQL Editor で `0001→0006` を順に実行）で適用してください。
+画像保存（private bucket `wardrobe-images` + signed URL）は `0006` で整います。
 詳細・既存ユーザー補完SQLは `docs/SUPABASE_APPLY.md`。
 
 ## 起動フロー（Phase 5.6：Auth必須）

@@ -7,7 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../data/models/wardrobe_item.dart';
 import '../../../domain/services/analytics_service.dart';
-import '../../../shared/widgets/app_bottom_navigation.dart' show ItemThumbnail;
+import '../../../shared/widgets/wardrobe_image.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_loading.dart';
@@ -163,8 +163,7 @@ class _WearLogScreenState extends ConsumerState<WearLogScreen> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: ItemThumbnail(
-                imageUrl: item.imageUrl, category: item.mainCategory),
+            child: WardrobeImage(item: item, preferThumbnail: true),
           ),
           if (selected)
             Positioned.fill(

@@ -8,13 +8,13 @@ migration が未適用であることが原因です。下記のいずれかで�
 
 ```bash
 supabase link --project-ref <your-project-ref>
-supabase db push   # supabase/migrations/0001 → 0005 を順に適用
+supabase db push   # supabase/migrations/0001 → 0006 を順に適用
 ```
 
 ## 方法B：SQL Editor で手動実行
 
 CLI が使えない場合は、Supabase Dashboard → SQL Editor で
-`supabase/migrations/` の各ファイルを **0001 → 0005 の順**に貼り付けて実行します。
+`supabase/migrations/` の各ファイルを **0001 → 0006 の順**に貼り付けて実行します。
 
 最低限「ログイン後の Onboarding 地域保存」を通すだけなら、
 **`0005_users_region_columns.sql` 単体**でも `public.users`（地域カラム・RLS・
@@ -68,7 +68,30 @@ from public.users;
 - ログインユーザーが自分の行だけ select/insert/update できる（RLS）
 - Onboarding で地域保存 → `onboarding_completed = true` に更新される
 
+## 画像保存（Phase 5.9 / `0006_wardrobe_image_columns.sql`）
+
+服・小物の画像は **private bucket `wardrobe-images`** に保存し、表示時に
+signed URL を生成します（DBには storage path のみ保存）。`0006` で以下を整えます。
+
+- `wardrobe_items` に画像カラム追加（`image_storage_path` / `thumbnail_storage_path`
+  / `image_size_bytes` / `original_image_size_bytes` / `image_width` / `image_height`
+  / `image_mime_type` / `image_compressed` / `image_url` / `image_local_path`）
+- `wardrobe-images` bucket を private + `file_size_limit` 5MB + 画像MIME制限に更新
+- Storage RLS（`{auth.uid()}/...` 配下のみ select/insert/update/delete）
+
+保存パスは `{user_id}/{item_id}/original.jpg`（一覧用に `thumb.jpg` も生成）。
+アプリ側で長辺1600px・JPEG品質82へ圧縮（EXIFは再エンコードで除去）してから upload します。
+
+確認SQL：
+
+```sql
+select id, name, image_storage_path, thumbnail_storage_path,
+       image_size_bytes, original_image_size_bytes, image_compressed
+from public.wardrobe_items order by created_at desc limit 20;
+```
+
 ## セキュリティ
 
 - Flutter 側に置くのは `SUPABASE_URL` と `SUPABASE_ANON_KEY` のみ。
 - `service_role` キーや AI/天気の秘密鍵は Flutter に置かない（Edge Functions の secrets）。
+- 画像 upload もログインユーザーの anon セッション + Storage RLS で行い、service_role は使わない。

@@ -6,6 +6,16 @@ class WardrobeItem {
   final String id;
   final String userId;
   final String? imageUrl;
+  // 画像（Storage 正・signed URLは表示時に生成）
+  final String? imageStoragePath;
+  final String? thumbnailStoragePath;
+  final String? imageLocalPath;
+  final int? imageSizeBytes;
+  final int? originalImageSizeBytes;
+  final int? imageWidth;
+  final int? imageHeight;
+  final String? imageMimeType;
+  final bool imageCompressed;
   final String? itemName;
   final String mainCategory;
   final String? subCategory;
@@ -37,6 +47,15 @@ class WardrobeItem {
     required this.id,
     required this.userId,
     this.imageUrl,
+    this.imageStoragePath,
+    this.thumbnailStoragePath,
+    this.imageLocalPath,
+    this.imageSizeBytes,
+    this.originalImageSizeBytes,
+    this.imageWidth,
+    this.imageHeight,
+    this.imageMimeType,
+    this.imageCompressed = false,
     this.itemName,
     required this.mainCategory,
     this.subCategory,
@@ -88,6 +107,16 @@ class WardrobeItem {
       id: map['id'] as String,
       userId: (map['user_id'] as String?) ?? '',
       imageUrl: map['image_url'] as String?,
+      imageStoragePath: map['image_storage_path'] as String?,
+      thumbnailStoragePath: map['thumbnail_storage_path'] as String?,
+      imageLocalPath: map['image_local_path'] as String?,
+      imageSizeBytes: (map['image_size_bytes'] as num?)?.toInt(),
+      originalImageSizeBytes:
+          (map['original_image_size_bytes'] as num?)?.toInt(),
+      imageWidth: (map['image_width'] as num?)?.toInt(),
+      imageHeight: (map['image_height'] as num?)?.toInt(),
+      imageMimeType: map['image_mime_type'] as String?,
+      imageCompressed: (map['image_compressed'] as bool?) ?? false,
       itemName: map['item_name'] as String?,
       mainCategory: map['main_category'] as String,
       subCategory: map['sub_category'] as String?,
@@ -118,6 +147,61 @@ class WardrobeItem {
   factory WardrobeItem.fromJson(Map<String, dynamic> json) =>
       WardrobeItem.fromMap(json);
 
+  /// 画像関連フィールドだけを差し替えたコピー（登録/編集時のアップロード反映用）。
+  WardrobeItem copyWithImage({
+    String? id,
+    String? imageUrl,
+    String? imageStoragePath,
+    String? thumbnailStoragePath,
+    String? imageLocalPath,
+    int? imageSizeBytes,
+    int? originalImageSizeBytes,
+    int? imageWidth,
+    int? imageHeight,
+    String? imageMimeType,
+    bool? imageCompressed,
+  }) {
+    return WardrobeItem(
+      id: id ?? this.id,
+      userId: userId,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageStoragePath: imageStoragePath ?? this.imageStoragePath,
+      thumbnailStoragePath: thumbnailStoragePath ?? this.thumbnailStoragePath,
+      imageLocalPath: imageLocalPath ?? this.imageLocalPath,
+      imageSizeBytes: imageSizeBytes ?? this.imageSizeBytes,
+      originalImageSizeBytes:
+          originalImageSizeBytes ?? this.originalImageSizeBytes,
+      imageWidth: imageWidth ?? this.imageWidth,
+      imageHeight: imageHeight ?? this.imageHeight,
+      imageMimeType: imageMimeType ?? this.imageMimeType,
+      imageCompressed: imageCompressed ?? this.imageCompressed,
+      itemName: itemName,
+      mainCategory: mainCategory,
+      subCategory: subCategory,
+      color: color,
+      pattern: pattern,
+      material: material,
+      season: season,
+      scene: scene,
+      brand: brand,
+      purchasePrice: purchasePrice,
+      purchaseDate: purchaseDate,
+      purchaseStoreMemo: purchaseStoreMemo,
+      conditionStatus: conditionStatus,
+      ownershipStatus: ownershipStatus,
+      memo: memo,
+      isWaterproof: isWaterproof,
+      isWarm: isWarm,
+      isBreathable: isBreathable,
+      uvProtection: uvProtection,
+      travelFriendly: travelFriendly,
+      commuteFriendly: commuteFriendly,
+      isArchived: isArchived,
+      wearCount: wearCount,
+      lastWornDate: lastWornDate,
+    );
+  }
+
   /// 完全な JSON（id・user_id 含む）。
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -129,6 +213,15 @@ class WardrobeItem {
   /// item_name は DB の NOT NULL 制約に合わせてコアレスする。
   Map<String, dynamic> toInsertMap() => {
         'image_url': imageUrl,
+        'image_storage_path': imageStoragePath,
+        'thumbnail_storage_path': thumbnailStoragePath,
+        'image_local_path': imageLocalPath,
+        'image_size_bytes': imageSizeBytes,
+        'original_image_size_bytes': originalImageSizeBytes,
+        'image_width': imageWidth,
+        'image_height': imageHeight,
+        'image_mime_type': imageMimeType,
+        'image_compressed': imageCompressed,
         'item_name': (itemName == null || itemName!.trim().isEmpty)
             ? mainCategory
             : itemName,

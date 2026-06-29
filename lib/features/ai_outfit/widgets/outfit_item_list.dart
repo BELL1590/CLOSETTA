@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/ai_suggestion.dart';
 import '../../../data/models/wardrobe_item.dart';
-import '../../../shared/widgets/app_bottom_navigation.dart' show ItemThumbnail;
+import '../../../shared/widgets/wardrobe_image.dart';
 
 /// AIコーデの使用アイテム一覧（登録済みのみ）
 class OutfitItemList extends StatelessWidget {
@@ -25,8 +25,7 @@ class OutfitItemList extends StatelessWidget {
               SizedBox(
                 width: 56,
                 height: 56,
-                child: ItemThumbnail(
-                    imageUrl: item.imageUrl, category: item.mainCategory),
+                child: WardrobeImage(item: item, preferThumbnail: true),
               ),
               const SizedBox(width: 12),
               Expanded(

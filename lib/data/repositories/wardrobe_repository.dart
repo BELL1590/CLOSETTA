@@ -1,9 +1,11 @@
+import 'dart:developer' as developer;
 import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../config/env.dart';
 import '../../core/constants/category_constants.dart';
-import '../../core/utils/image_utils.dart';
+import '../../shared/services/image_compression_service.dart';
+import '../../shared/services/wardrobe_image_storage_service.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
 import '../models/wardrobe_item.dart';
@@ -12,6 +14,11 @@ import '../models/wardrobe_item.dart';
 class WardrobeRepository {
   SupabaseClient get _db => SupabaseClientProvider.client;
   String get _uid => SupabaseClientProvider.currentUserId!;
+
+  // 圧縮は純Dart。Storageサービスは非mock時のみ _db を参照して遅延生成。
+  static const _compression = ImageImageCompressionService();
+  WardrobeImageStorageService get _imageStorage =>
+      WardrobeImageStorageService(_db, _compression);
 
   Future<List<WardrobeItem>> fetchItems({String? mainCategory}) async {
     if (Env.useMock) {
@@ -75,29 +82,36 @@ class WardrobeRepository {
     return (rows as List).length;
   }
 
-  /// 画像を wardrobe-images/{user_id}/{itemId}.jpg にアップロードし署名URLを返す。
-  /// アップロード前に圧縮・EXIF除去（v1はパススルー）を適用する。
-  Future<String> uploadImage(String itemId, File file) async {
-    if (Env.useMock) return '';
-    final prepared = await ImageUtils.prepareForUpload(file);
-    final path = ImageUtils.wardrobeImagePath(_uid, itemId);
-    await _db.storage.from('wardrobe-images').upload(
-          path,
-          prepared,
-          fileOptions:
-              const FileOptions(upsert: true, contentType: 'image/jpeg'),
-        );
-    return _db.storage
-        .from('wardrobe-images')
-        .createSignedUrl(path, 60 * 60 * 24 * 365);
+  /// 画像を圧縮し wardrobe-images/{user_id}/{itemId}/original.jpg(+thumb) へ
+  /// アップロードして、保存すべき画像メタ情報を返す。
+  Future<SavedWardrobeImage> uploadImage(String itemId, File file) {
+    return _imageStorage.uploadWardrobeImage(
+      userId: _uid,
+      itemId: itemId,
+      file: file,
+    );
   }
 
+  /// 表示用 signed URL を生成（private bucket）。失敗時は null（クラッシュさせない）。
+  Future<String?> signedImageUrl(String storagePath) async {
+    if (Env.useMock) return null;
+    try {
+      return await _imageStorage.createSignedUrl(storagePath);
+    } catch (e) {
+      developer.log('signed URL生成に失敗: $storagePath ($e)',
+          name: 'WardrobeRepository');
+      return null;
+    }
+  }
+
+  /// 新規作成。id が指定されていればそれを使う（画像パスと一致させるため）。
   Future<String> createItem(WardrobeItem item) async {
     if (Env.useMock) {
       MockData.instance.addItem(item);
       return 'mock-${DateTime.now().millisecondsSinceEpoch}';
     }
     final map = item.toInsertMap()..['user_id'] = _uid;
+    if (item.id.isNotEmpty) map['id'] = item.id;
     final inserted =
         await _db.from('wardrobe_items').insert(map).select('id').single();
     return inserted['id'] as String;
@@ -108,11 +122,6 @@ class WardrobeRepository {
     await _db.from('wardrobe_items').update(item.toInsertMap()).eq('id', id);
   }
 
-  Future<void> updateImageUrl(String id, String imageUrl) async {
-    if (Env.useMock) return;
-    await _db.from('wardrobe_items').update({'image_url': imageUrl}).eq('id', id);
-  }
-
   Future<void> archiveItem(String id) async {
     if (Env.useMock) return;
     await _db.from('wardrobe_items').update({'is_archived': true}).eq('id', id);
@@ -120,6 +129,8 @@ class WardrobeRepository {
 
   Future<void> deleteItem(String id) async {
     if (Env.useMock) return;
+    // Storage 画像も削除（失敗してもアイテム削除は続行）
+    await _imageStorage.deleteItemImages(_uid, id);
     await _db.from('wardrobe_items').delete().eq('id', id);
   }
 

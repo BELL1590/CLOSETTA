@@ -147,6 +147,63 @@ class WardrobeItem {
   factory WardrobeItem.fromJson(Map<String, dynamic> json) =>
       WardrobeItem.fromMap(json);
 
+  /// 画像関連フィールドをすべてクリアしたコピー（画像削除用）。
+  /// copyWithImage は null を「変更なし」と扱うため、明示的なクリア手段を用意する。
+  WardrobeItem clearImageFields() {
+    return WardrobeItem(
+      id: id,
+      userId: userId,
+      imageUrl: null,
+      imageStoragePath: null,
+      thumbnailStoragePath: null,
+      imageLocalPath: null,
+      imageSizeBytes: null,
+      originalImageSizeBytes: null,
+      imageWidth: null,
+      imageHeight: null,
+      imageMimeType: null,
+      imageCompressed: false,
+      itemName: itemName,
+      mainCategory: mainCategory,
+      subCategory: subCategory,
+      color: color,
+      pattern: pattern,
+      material: material,
+      season: season,
+      scene: scene,
+      brand: brand,
+      purchasePrice: purchasePrice,
+      purchaseDate: purchaseDate,
+      purchaseStoreMemo: purchaseStoreMemo,
+      conditionStatus: conditionStatus,
+      ownershipStatus: ownershipStatus,
+      memo: memo,
+      isWaterproof: isWaterproof,
+      isWarm: isWarm,
+      isBreathable: isBreathable,
+      uvProtection: uvProtection,
+      travelFriendly: travelFriendly,
+      commuteFriendly: commuteFriendly,
+      isArchived: isArchived,
+      wearCount: wearCount,
+      lastWornDate: lastWornDate,
+    );
+  }
+
+  /// DB の画像カラムを null/false へ更新するための Map。
+  static const Map<String, dynamic> clearedImageColumns = {
+    'image_storage_path': null,
+    'thumbnail_storage_path': null,
+    'image_url': null,
+    'image_local_path': null,
+    'image_size_bytes': null,
+    'original_image_size_bytes': null,
+    'image_width': null,
+    'image_height': null,
+    'image_mime_type': null,
+    'image_compressed': false,
+  };
+
   /// 画像関連フィールドだけを差し替えたコピー（登録/編集時のアップロード反映用）。
   WardrobeItem copyWithImage({
     String? id,

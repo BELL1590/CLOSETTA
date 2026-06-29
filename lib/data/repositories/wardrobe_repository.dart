@@ -118,7 +118,10 @@ class WardrobeRepository {
   }
 
   Future<void> updateItem(String id, WardrobeItem item) async {
-    if (Env.useMock) return;
+    if (Env.useMock) {
+      MockData.instance.replaceItem(id, item);
+      return;
+    }
     await _db.from('wardrobe_items').update(item.toInsertMap()).eq('id', id);
   }
 
@@ -127,11 +130,50 @@ class WardrobeRepository {
     await _db.from('wardrobe_items').update({'is_archived': true}).eq('id', id);
   }
 
+  /// アイテム削除。DB削除を優先し、Storage画像（original/thumb）も削除する。
+  /// Storage削除に失敗してもユーザー操作は完了扱い（ログのみ・§5）。
   Future<void> deleteItem(String id) async {
-    if (Env.useMock) return;
-    // Storage 画像も削除（失敗してもアイテム削除は続行）
-    await _imageStorage.deleteItemImages(_uid, id);
+    if (Env.useMock) {
+      MockData.instance.removeItem(id);
+      return;
+    }
+    // 保存済みパスを取得（固定パスにもフォールバックできるよう両方カバー）
+    final item = await fetchItem(id);
     await _db.from('wardrobe_items').delete().eq('id', id);
+    try {
+      await _imageStorage.deleteWardrobeImages(
+        imageStoragePath: item?.imageStoragePath ?? _imageStorage.originalPath(_uid, id),
+        thumbnailStoragePath:
+            item?.thumbnailStoragePath ?? _imageStorage.thumbnailPath(_uid, id),
+      );
+    } catch (e, st) {
+      developer.log('Storage画像の削除に失敗しました: itemId=$id',
+          name: 'WardrobeRepository', error: e, stackTrace: st);
+    }
+  }
+
+  /// 画像だけ削除：DBの画像カラムを null/false にし、Storage画像も削除する。
+  /// Storage削除失敗はログのみ（DB更新が成功すれば一覧/詳細は placeholder になる）。
+  Future<void> removeItemImage(String id) async {
+    if (Env.useMock) {
+      MockData.instance.clearItemImage(id);
+      return;
+    }
+    final item = await fetchItem(id);
+    await _db
+        .from('wardrobe_items')
+        .update(WardrobeItem.clearedImageColumns)
+        .eq('id', id);
+    try {
+      await _imageStorage.deleteWardrobeImages(
+        imageStoragePath: item?.imageStoragePath ?? _imageStorage.originalPath(_uid, id),
+        thumbnailStoragePath:
+            item?.thumbnailStoragePath ?? _imageStorage.thumbnailPath(_uid, id),
+      );
+    } catch (e, st) {
+      developer.log('画像削除時のStorage削除に失敗しました: itemId=$id',
+          name: 'WardrobeRepository', error: e, stackTrace: st);
+    }
   }
 
   /// 小物系カテゴリ（靴/バッグ/小物/雨具/防寒具）の点数

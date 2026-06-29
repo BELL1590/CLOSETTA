@@ -82,6 +82,11 @@ signed URL を生成します（DBには storage path のみ保存）。`0006` �
 保存パスは `{user_id}/{item_id}/original.jpg`（一覧用に `thumb.jpg` も生成）。
 アプリ側で長辺1600px・JPEG品質82へ圧縮（EXIFは再エンコードで除去）してから upload します。
 
+**削除（Phase 5.10）**: アイテム削除・画像削除時は Storage の original/thumb も
+`storage.objects` の delete policy（`wardrobe_images_delete`）経由で削除します。
+DB削除を優先し、Storage削除に失敗してもユーザー操作は完了扱い（`dart:developer` に記録）。
+パスは固定で upsert 上書きのため、画像変更時の孤児は基本発生しません。
+
 確認SQL：
 
 ```sql

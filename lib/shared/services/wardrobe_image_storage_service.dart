@@ -90,6 +90,13 @@ class WardrobeImageStorageService {
       } catch (_) {
         thumbPath = null;
       }
+    } else {
+      // 今回 thumb を生成できなかった場合、過去の thumb が残らないよう削除（孤児対策）
+      try {
+        await storage.remove([thumbnailPath(userId, itemId)]);
+      } catch (_) {
+        // 残っていなければ何もしない
+      }
     }
 
     return SavedWardrobeImage(
@@ -112,15 +119,26 @@ class WardrobeImageStorageService {
         .createSignedUrl(storagePath, expiresInSeconds);
   }
 
-  /// アイテムの画像（original / thumb）をまとめて削除する。失敗は無視。
-  Future<void> deleteItemImages(String userId, String itemId) async {
-    try {
-      await _client.storage.from(bucket).remove([
-        originalPath(userId, itemId),
-        thumbnailPath(userId, itemId),
-      ]);
-    } catch (_) {
-      // 削除失敗でアプリを落とさない（孤児オブジェクトは後で掃除可能）
-    }
+  /// bucket 内 path のリストを正規化（null/空を除外し重複排除）。
+  /// remove に渡す前のクリーニング。テスト可能なよう static で公開する。
+  static List<String> cleanObjectPaths(Iterable<String?> paths) {
+    return paths
+        .whereType<String>()
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toSet()
+        .toList();
+  }
+
+  /// 保存済みの storage path（original / thumb）を指定して削除する。
+  /// 対象が0件なら remove を呼ばない。例外は呼び出し側で扱う。
+  Future<void> deleteWardrobeImages({
+    String? imageStoragePath,
+    String? thumbnailStoragePath,
+  }) async {
+    final paths =
+        cleanObjectPaths([imageStoragePath, thumbnailStoragePath]);
+    if (paths.isEmpty) return;
+    await _client.storage.from(bucket).remove(paths);
   }
 }

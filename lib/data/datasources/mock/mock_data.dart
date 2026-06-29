@@ -101,6 +101,23 @@ class MockData {
     return null;
   }
 
+  /// 既存アイテムを差し替える（編集の反映）。
+  void replaceItem(String id, WardrobeItem item) {
+    final i = _items.indexWhere((e) => e.id == id);
+    if (i < 0) return;
+    _items[i] = item.copyWithImage(id: id);
+  }
+
+  /// アイテムを削除する。
+  void removeItem(String id) => _items.removeWhere((e) => e.id == id);
+
+  /// アイテムの画像情報だけをクリアする（画像のみ削除）。
+  void clearItemImage(String id) {
+    final i = _items.indexWhere((e) => e.id == id);
+    if (i < 0) return;
+    _items[i] = _items[i].clearImageFields();
+  }
+
   // --- 購入予定メモ ---
   final List<PurchaseMemo> _memos = [
     const PurchaseMemo(

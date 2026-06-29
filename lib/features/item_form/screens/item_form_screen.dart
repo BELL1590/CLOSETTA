@@ -54,7 +54,18 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 
   File? _pickedImage;
   bool _saving = false;
+  bool _imageCleared = false; // 編集時に「画像を削除」を選んだ
   bool get _isEdit => widget.item != null;
+
+  /// 編集対象が既存画像を持っているか
+  bool get _hasExistingImage {
+    final it = widget.item;
+    return it != null &&
+        ((it.imageStoragePath != null && it.imageStoragePath!.isNotEmpty) ||
+            (it.thumbnailStoragePath != null &&
+                it.thumbnailStoragePath!.isNotEmpty) ||
+            (it.imageUrl != null && it.imageUrl!.isNotEmpty));
+  }
 
   @override
   void initState() {
@@ -102,7 +113,36 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       maxWidth: 1280,
       imageQuality: 85,
     );
-    if (picked != null) setState(() => _pickedImage = File(picked.path));
+    if (picked != null) {
+      setState(() {
+        _pickedImage = File(picked.path);
+        _imageCleared = false; // 画像を選び直したら削除はキャンセル
+      });
+    }
+  }
+
+  Future<void> _confirmRemoveImage() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('画像を削除しますか？'),
+        content: const Text('この画像を削除します。保存すると元に戻せません。'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('キャンセル')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('削除', style: TextStyle(color: AppColors.warning))),
+        ],
+      ),
+    );
+    if (ok == true) {
+      setState(() {
+        _imageCleared = true;
+        _pickedImage = null;
+      });
+    }
   }
 
   String? _t(TextEditingController c) =>
@@ -140,8 +180,9 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         commuteFriendly: _tags.commute,
       );
 
-      // 編集時は既存の画像情報を維持（画像未変更でも消さない）
-      if (_isEdit) {
+      // 編集時は既存の画像情報を維持（画像未変更でも消さない）。
+      // ただし「画像を削除」を選んでいる場合は引き継がない。
+      if (_isEdit && !_imageCleared) {
         final ex = widget.item!;
         item = item.copyWithImage(
           imageUrl: ex.imageUrl,
@@ -170,6 +211,11 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
           imageMimeType: saved.mimeType,
           imageCompressed: saved.compressed,
         );
+      }
+
+      // 画像削除を選んでいる場合は、先に旧画像を削除（古い path を参照するため）
+      if (_isEdit && _imageCleared) {
+        await repo.removeItemImage(itemId);
       }
 
       if (_isEdit) {
@@ -242,13 +288,35 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
                               size: 40, color: AppColors.accent),
                           const SizedBox(height: 8),
                           Text(
-                              widget.item?.imageUrl != null ? '写真を変更' : '写真を追加',
+                              (_hasExistingImage && !_imageCleared)
+                                  ? '写真を変更'
+                                  : '写真を追加',
                               style: const TextStyle(color: AppColors.textSub)),
                         ],
                       ),
               ),
             ),
           ),
+          // 画像削除（編集時・既存画像あり・新規選択なし・未削除のときのみ）
+          if (_isEdit &&
+              _hasExistingImage &&
+              _pickedImage == null &&
+              !_imageCleared)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _confirmRemoveImage,
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: const Text('画像を削除'),
+                style: TextButton.styleFrom(foregroundColor: AppColors.warning),
+              ),
+            ),
+          if (_imageCleared)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('保存すると画像を削除します',
+                  style: TextStyle(color: AppColors.warning, fontSize: 12)),
+            ),
           const SizedBox(height: 16),
 
           // AIタグ付けボタン（v1は配置のみ。実処理は後続フェーズ）

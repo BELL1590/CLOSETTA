@@ -107,6 +107,7 @@ class UserRepository {
     if (Env.useMock) {
       MockData.instance.user = MockData.instance.user.copyWith(
         onboardingCompleted: true,
+        weatherEnabled: true,
         prefecture: prefecture,
         city: city,
         regionName: regionName,
@@ -127,6 +128,8 @@ class UserRepository {
       'weather_lon': loc?.lon,
       'weather_location_source': loc != null ? 'municipality_office' : null,
       'municipality_code': loc?.code,
+      // 天気はデフォルトON（ユーザーが明示OFFにしない限り）
+      'weather_enabled': true,
       'onboarding_completed': true,
       'onboarding_completed_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', _uid);
@@ -146,6 +149,7 @@ class UserRepository {
         city: city,
         regionName: regionName,
         weatherArea: city,
+        weatherEnabled: true,
         weatherLat: loc?.lat,
         weatherLon: loc?.lon,
         weatherLocationSource: loc != null ? 'municipality_office' : null,
@@ -162,6 +166,8 @@ class UserRepository {
       'weather_lon': loc?.lon,
       'weather_location_source': loc != null ? 'municipality_office' : null,
       'municipality_code': loc?.code,
+      // 地域変更時も天気はON扱いに戻す（明示OFFのトグルは別操作で尊重）
+      'weather_enabled': true,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', _uid);
   }

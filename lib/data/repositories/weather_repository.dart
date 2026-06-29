@@ -23,6 +23,7 @@ class WeatherRepository {
   /// 登録地域に応じた天気を取得。地域情報は profile から渡す。
   /// 未ログイン（accessToken/user_id なし）や取得失敗時は null（クラッシュさせない）。
   Future<WeatherContext?> fetchWeatherContext(UserProfile user) async {
+    debugPrint('[weather] fetchWeatherContext called');
     if (Env.useMock) return MockData.instance.weatherContext;
 
     final session = _db.auth.currentSession;

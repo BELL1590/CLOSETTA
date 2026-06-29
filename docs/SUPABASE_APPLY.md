@@ -95,6 +95,23 @@ select id, name, image_storage_path, thumbnail_storage_path,
 from public.wardrobe_items order by created_at desc limit 20;
 ```
 
+## 既存ユーザーの天気連動を有効化（開発用SQL）
+
+天気連動は「ユーザーが明示的にOFFにしない限りON」。アプリ側は `weather_enabled`
+が null なら true 扱いにし、Onboarding/地域変更時に `weather_enabled=true` を保存する。
+過去データで `weather_enabled` が null/false のまま天気が出ないユーザーは、開発用に補正：
+
+```sql
+-- 開発用。本番で全員ONにするかは運用判断。
+update public.users
+set
+  weather_enabled = true,
+  use_current_location = false,
+  updated_at = now()
+where weather_enabled is null
+   or weather_enabled = false;
+```
+
 ## セキュリティ
 
 - Flutter 側に置くのは `SUPABASE_URL` と `SUPABASE_ANON_KEY` のみ。

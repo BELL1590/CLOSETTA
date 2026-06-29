@@ -49,6 +49,7 @@ class UserProfile {
   UserProfile copyWith({
     String? plan,
     bool? onboardingCompleted,
+    bool? weatherEnabled,
     String? defaultLocationId,
     String? prefecture,
     String? city,
@@ -70,7 +71,7 @@ class UserProfile {
       plan: plan ?? this.plan,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       defaultLocationId: defaultLocationId ?? this.defaultLocationId,
-      weatherEnabled: weatherEnabled,
+      weatherEnabled: weatherEnabled ?? this.weatherEnabled,
       prefecture: prefecture ?? this.prefecture,
       city: city ?? this.city,
       regionName: regionName ?? this.regionName,

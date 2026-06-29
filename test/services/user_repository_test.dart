@@ -55,6 +55,21 @@ void main() {
     expect(u.onboardingCompleted, isTrue);
   });
 
+  test('saveRegionAndComplete は weather_enabled を true にする（mock）', () async {
+    MockData.instance.user =
+        MockData.instance.user.copyWith(weatherEnabled: false);
+    await UserRepository()
+        .saveRegionAndComplete(prefecture: '埼玉県', city: '草加市');
+    expect(MockData.instance.user.weatherEnabled, isTrue);
+  });
+
+  test('updateRegion は weather_enabled を true にする（mock）', () async {
+    MockData.instance.user =
+        MockData.instance.user.copyWith(weatherEnabled: false);
+    await UserRepository().updateRegion(prefecture: '東京都', city: '渋谷区');
+    expect(MockData.instance.user.weatherEnabled, isTrue);
+  });
+
   test('fetchCurrentProfile は mock プロフィールを返す', () async {
     final profile = await UserRepository().fetchCurrentProfile();
     expect(profile, isNotNull);

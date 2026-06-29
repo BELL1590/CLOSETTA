@@ -23,4 +23,15 @@ void main() {
         id: 'u', prefecture: '埼玉県', city: '草加市', weatherEnabled: true);
     expect(WeatherService.shouldFetch(u), isTrue);
   });
+
+  test('weather_enabled が DB上 null なら true 扱い（model）', () {
+    final u = UserProfile.fromMap({'id': 'u', 'prefecture': '埼玉県'});
+    expect(u.weatherEnabled, isTrue);
+    expect(WeatherService.weatherEnabledOf(u), isTrue);
+    expect(WeatherService.shouldFetch(u), isTrue);
+  });
+
+  test('weatherEnabledOf: null ユーザーは true 既定', () {
+    expect(WeatherService.weatherEnabledOf(null), isTrue);
+  });
 }

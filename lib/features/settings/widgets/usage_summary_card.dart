@@ -6,7 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../data/models/usage_summary.dart';
 import '../../../shared/widgets/app_card.dart';
 
-/// 使用状況カード（Phase 5.17）。登録アイテム数・画像容量・プラン・注意文。
+/// 使用状況カード（Phase 5.17）。登録アイテム数・プラン・注意文（画像容量は非表示）。
 class UsageSummaryCard extends ConsumerWidget {
   const UsageSummaryCard({super.key});
 

@@ -5,7 +5,7 @@ import '../data/models/outfit.dart';
 import '../data/models/purchase_memo.dart';
 import '../data/models/user_profile.dart';
 import '../data/models/wardrobe_item.dart';
-import '../data/models/weather_forecast.dart';
+import '../data/models/weather_context.dart';
 import '../data/repositories/ai_repository.dart';
 import '../data/repositories/analytics_repository.dart';
 import '../data/repositories/auth_repository.dart';
@@ -86,7 +86,7 @@ final creditBalanceProvider = FutureProvider<CreditBalance>((ref) async {
   return ref.read(creditServiceProvider).balance();
 });
 
-final todayWeatherProvider = FutureProvider<WeatherForecast>((ref) async {
+final todayWeatherProvider = FutureProvider<WeatherContext?>((ref) async {
   final user = await ref.watch(currentProfileProvider.future);
   return ref.read(weatherServiceProvider).todayWeather(user);
 });

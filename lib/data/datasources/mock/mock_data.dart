@@ -3,6 +3,7 @@ import '../../models/credit_balance.dart';
 import '../../models/purchase_memo.dart';
 import '../../models/user_profile.dart';
 import '../../models/wardrobe_item.dart';
+import '../../models/weather_context.dart';
 import '../../models/weather_forecast.dart';
 
 /// モックモード用のデータ（Supabase 未接続でも UI が成立するように）
@@ -36,6 +37,27 @@ class MockData {
     precipitationProbability: 60,
     humidity: 78,
     windSpeed: 5,
+  );
+
+  /// 実天気接続前のモック WeatherContext（Home 表示確認用）
+  WeatherContext weatherContext = const WeatherContext(
+    provider: 'mock',
+    prefecture: '埼玉県',
+    city: 'さいたま市',
+    locationName: 'さいたま市',
+    tempC: 24,
+    feelslikeC: 25,
+    conditionText: 'くもり時々雨',
+    conditionCode: 1063,
+    humidity: 78,
+    precipMm: 0.2,
+    windKph: 9,
+    uv: 4,
+    isDay: true,
+    maxTempC: 27,
+    minTempC: 20,
+    dailyChanceOfRain: 60,
+    isFromCache: false,
   );
 
   // --- クローゼット（10点）---

@@ -78,10 +78,13 @@ supabase db push
 
 # Edge Functions デプロイ
 supabase functions deploy ai-outfit ai-diagnosis ai-shopping-check \
-  weather-fetch share-card-text log-event
+  weather-fetch get-weather share-card-text log-event
 
 # Edge Functions のシークレット（AI_PROVIDER=mock のまま動作可）
 supabase secrets set AI_PROVIDER=mock
+
+# 実天気（WeatherAPI.com）。キーは Edge Function 側 secret（Flutterには置かない）
+supabase secrets set WEATHERAPI_KEY=xxxxxxxxxxxxxxxx
 
 # アプリ起動（.env を読み込む）
 flutter run

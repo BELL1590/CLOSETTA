@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../data/models/weather_forecast.dart';
+import '../../../data/models/weather_context.dart';
 import '../../../shared/widgets/app_card.dart';
 
-/// 今日の天気カード
+/// 今日の天気カード（WeatherContext 表示）
 class WeatherCard extends StatelessWidget {
-  final WeatherForecast weather;
+  final WeatherContext weather;
   const WeatherCard({super.key, required this.weather});
 
   IconData get _icon {
-    final label = weather.weatherLabel ?? '';
+    final label = weather.conditionText ?? '';
     if (label.contains('雨')) return Icons.umbrella;
     if (label.contains('雪')) return Icons.ac_unit;
-    if (label.contains('くもり')) return Icons.cloud_outlined;
+    if (label.contains('くもり') || label.contains('曇')) {
+      return Icons.cloud_outlined;
+    }
     if (label.contains('晴') || label.contains('快晴')) {
       return Icons.wb_sunny_outlined;
     }
@@ -33,15 +35,15 @@ class WeatherCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(weather.areaLabel ?? '地域未設定',
+                    Text(weather.areaLabel,
                         style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w700)),
-                    Text(weather.weatherLabel ?? '--',
+                    Text(weather.conditionText ?? '--',
                         style: const TextStyle(color: AppColors.textSub)),
                   ],
                 ),
               ),
-              Text('${weather.temperature?.round() ?? '--'}℃',
+              Text('${weather.tempC?.round() ?? '--'}℃',
                   style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
@@ -51,10 +53,15 @@ class WeatherCard extends StatelessWidget {
           const SizedBox(height: 8),
           Wrap(
             spacing: 16,
+            runSpacing: 4,
             children: [
-              _meta('最高', '${weather.tempMax?.round() ?? '--'}℃'),
-              _meta('最低', '${weather.tempMin?.round() ?? '--'}℃'),
-              _meta('降水', '${weather.precipitationProbability?.round() ?? '--'}%'),
+              _meta('体感', '${weather.feelslikeC?.round() ?? '--'}℃'),
+              _meta('最高', '${weather.maxTempC?.round() ?? '--'}℃'),
+              _meta('最低', '${weather.minTempC?.round() ?? '--'}℃'),
+              _meta('降水', '${weather.dailyChanceOfRain ?? '--'}%'),
+              _meta('湿度', '${weather.humidity ?? '--'}%'),
+              _meta('風', '${weather.windKph?.round() ?? '--'}km/h'),
+              _meta('UV', '${weather.uv?.round() ?? '--'}'),
             ],
           ),
           const SizedBox(height: 12),
@@ -71,7 +78,7 @@ class WeatherCard extends StatelessWidget {
                     size: 18, color: AppColors.warning),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(weather.clothingHint,
+                  child: Text(weather.outfitHint,
                       style: const TextStyle(
                           fontSize: 13, height: 1.5, color: AppColors.textMain)),
                 ),
@@ -93,6 +100,51 @@ class WeatherCard extends StatelessWidget {
             style:
                 const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
       ],
+    );
+  }
+}
+
+/// 地域未設定時の案内カード
+class WeatherSetRegionCard extends StatelessWidget {
+  final VoidCallback? onTap;
+  const WeatherSetRegionCard({super.key, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      onTap: onTap,
+      child: const Row(
+        children: [
+          Icon(Icons.location_off_outlined, color: AppColors.textSub),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text('地域を設定すると、天気に合わせたコーデを提案できます。',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          Icon(Icons.chevron_right, color: AppColors.textSub),
+        ],
+      ),
+    );
+  }
+}
+
+/// 天気取得失敗時のカード
+class WeatherUnavailableCard extends StatelessWidget {
+  const WeatherUnavailableCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppCard(
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off_outlined, color: AppColors.textSub),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text('天気情報を取得できませんでした。時間をおいて再度お試しください。',
+                style: TextStyle(color: AppColors.textSub)),
+          ),
+        ],
+      ),
     );
   }
 }

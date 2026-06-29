@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../data/models/weather_forecast.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../widgets/closet_summary_card.dart';
@@ -58,11 +57,23 @@ class HomeScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           children: [
             weatherAsync.when(
-              data: (w) => WeatherCard(weather: w),
+              data: (w) {
+                if (w != null) return WeatherCard(weather: w);
+                // null=地域未設定 or 取得失敗。プロフィールの地域有無で出し分け。
+                final hasRegion = userAsync.maybeWhen(
+                  data: (u) =>
+                      (u?.prefecture != null && u!.prefecture!.isNotEmpty),
+                  orElse: () => false,
+                );
+                return hasRegion
+                    ? const WeatherUnavailableCard()
+                    : WeatherSetRegionCard(
+                        onTap: () => context.go(RouteNames.settings),
+                      );
+              },
               loading: () => const AppCard(
                   child: Center(child: CircularProgressIndicator())),
-              error: (_, __) =>
-                  const WeatherCard(weather: WeatherForecast()),
+              error: (_, __) => const WeatherUnavailableCard(),
             ),
             const SizedBox(height: 16),
 

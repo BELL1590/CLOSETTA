@@ -4,6 +4,7 @@ import 'package:closetta/app.dart';
 import 'package:closetta/core/providers.dart';
 import 'package:closetta/data/models/weather_context.dart';
 import 'package:closetta/features/home/widgets/ad_banner_placeholder.dart';
+import 'package:closetta/features/home/widgets/ai_credit_chip.dart';
 import 'package:closetta/features/home/widgets/closet_summary_card.dart';
 import 'package:closetta/features/home/widgets/today_outfit_card.dart';
 import 'package:closetta/features/home/widgets/weather_card.dart';
@@ -51,6 +52,10 @@ void main() {
     // バナー広告枠
     expect(find.byType(AdBannerPlaceholder), findsOneWidget);
     expect(find.text('広告スペース'), findsOneWidget);
+    // 右上のAIクレジットチップ（1つだけ）
+    expect(find.byType(AiCreditChip), findsOneWidget);
+    expect(find.text('AI 5回'), findsOneWidget);
+    expect(find.textContaining('回'), findsOneWidget); // クレジット表示は1箇所
   });
 
   testWidgets('AI未実装文言・重複CTA・Premium誘導が表示されない', (tester) async {

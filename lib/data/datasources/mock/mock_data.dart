@@ -27,7 +27,7 @@ class MockData {
     frequentScenes: ['通勤', '休日'],
   );
 
-  CreditBalance credit = const CreditBalance(rewardCredits: 0);
+  CreditBalance credit = const CreditBalance(subscriptionCredits: 5);
 
   // --- 天気（埼玉県 さいたま市＝県庁所在地）---
   WeatherForecast weather = const WeatherForecast(

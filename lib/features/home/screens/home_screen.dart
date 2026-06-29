@@ -7,6 +7,7 @@ import '../../../core/router/route_names.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../widgets/ad_banner_placeholder.dart';
+import '../widgets/ai_credit_chip.dart';
 import '../widgets/closet_summary_card.dart';
 import '../widgets/quick_action_grid.dart';
 import '../widgets/today_outfit_card.dart';
@@ -25,7 +26,11 @@ class HomeScreen extends ConsumerWidget {
     debugPrint('[home] weather state: $weatherAsync');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('CLOSETTA')),
+      appBar: AppBar(
+        title: const Text('CLOSETTA'),
+        // 右上に小さなAIクレジット残数チップのみ（CTA/誘導カードは出さない）
+        actions: const [AiCreditChip()],
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),

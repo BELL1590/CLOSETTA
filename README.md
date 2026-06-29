@@ -121,6 +121,15 @@ Flutter は `.env`（`flutter_dotenv`）から読み込みます。`--dart-defin
 - 共有カード画像生成は screenshot ベース（テンプレは簡易）
 - 画像圧縮・EXIF除去は `image_utils` の TODO
 
+### Analytics（MVPは無効）
+
+- MVPでは analytics 用 Edge Function（`log-event`）は **未Deploy・未使用**。
+  `app_open` 等のイベント送信は no-op（`kAnalyticsEnabled = false`）で、404ログは出ません。
+- `AnalyticsService.log(...)` の呼び出し元はそのまま。内部で Edge Function を呼ばないだけ。
+- 将来 PostHog / Firebase / Supabase events 等を導入する場合は
+  `lib/data/repositories/analytics_repository.dart` の `kAnalyticsEnabled` を true にし、
+  `logEvent` の送信処理を差し替える。`app_open` Edge Function は Deploy 不要。
+
 ### 本番接続前の注意
 
 - AI / Service Role / 天気APIキーは **Flutter に置かない**（Edge Functions の secrets）

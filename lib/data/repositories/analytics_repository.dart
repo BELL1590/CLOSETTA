@@ -3,13 +3,23 @@ import 'package:flutter/foundation.dart';
 import '../../config/env.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
 
+/// MVP段階では analytics 用 Edge Function（log-event）は未Deploy のため無効化。
+/// 将来 PostHog / Firebase / Supabase events 等を導入する際に true へ切り替え、
+/// logEvent の送信処理を差し替える。
+const bool kAnalyticsEnabled = false;
+
 /// analytics_events / ad_events を扱うリポジトリ
 class AnalyticsRepository {
-  /// log-event Edge Function 経由でイベント保存（fire-and-forget）
+  /// イベント保存（fire-and-forget）。
+  /// 無効時は no-op（Edge Function を呼ばない）。アプリ動作には一切影響しない。
   Future<void> logEvent(
     String eventName,
     Map<String, dynamic> properties,
   ) async {
+    if (!kAnalyticsEnabled) {
+      debugPrint('[analytics] disabled: $eventName');
+      return;
+    }
     if (Env.useMock) {
       debugPrint('[analytics] $eventName $properties');
       return;

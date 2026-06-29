@@ -20,15 +20,19 @@ class WeatherRepository {
   Future<WeatherContext?> fetchWeatherContext(UserProfile user) async {
     if (Env.useMock) return MockData.instance.weatherContext;
     // 現在ログイン中ユーザーID（未ログインなら呼ばない）
-    final userId = SupabaseClientProvider.currentUserId ??
-        Supabase.instance.client.auth.currentUser?.id;
+    final userId = _db.auth.currentUser?.id;
     if (userId == null) {
-      debugPrint('[weather] get-weather skipped: userId is null（未ログイン）');
+      debugPrint('[weather] currentUser is null. skip get-weather.');
       return null;
     }
-    final body = buildRequestBody(userId: userId, user: user);
-    debugPrint('[weather] get-weather body: $body');
-    final res = await _db.functions.invoke('get-weather', body: body);
+    // body は Map<String, dynamic>。jsonEncode せず Map のまま渡す。
+    final requestBody = buildRequestBody(userId: userId, user: user);
+    debugPrint('[weather] get-weather body: $requestBody');
+    final res = await _db.functions.invoke(
+      'get-weather',
+      body: requestBody,
+      headers: const {'Content-Type': 'application/json'},
+    );
     final data = res.data;
     final map =
         data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
@@ -54,15 +58,15 @@ class WeatherRepository {
         code ??= loc.code;
       }
     }
-    return {
+    return <String, dynamic>{
       'user_id': userId,
       'prefecture': user.prefecture,
       'city': user.city,
       'region_name': user.regionName,
       'weather_area': user.weatherArea,
-      if (lat != null) 'weather_lat': lat,
-      if (lon != null) 'weather_lon': lon,
-      if (code != null) 'municipality_code': code,
+      'weather_lat': lat,
+      'weather_lon': lon,
+      'municipality_code': code,
     };
   }
 }

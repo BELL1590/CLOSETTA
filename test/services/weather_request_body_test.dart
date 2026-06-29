@@ -37,6 +37,36 @@ void main() {
     expect((body['user_id'] as String).isNotEmpty, isTrue);
   });
 
+  test('buildRequestBody は Map<String,dynamic>（jsonEncodeした String ではない）', () {
+    const user = UserProfile(
+      id: 'u',
+      prefecture: '東京都',
+      city: '渋谷区',
+      weatherLat: 35.66,
+      weatherLon: 139.70,
+      municipalityCode: '13113',
+    );
+    final body = WeatherRepository.buildRequestBody(userId: 'abc', user: user);
+    expect(body, isA<Map<String, dynamic>>());
+    expect(body, isNot(isA<String>()));
+    // 必須キーがすべて存在する（lat/lon/code 含む）
+    for (final k in [
+      'user_id',
+      'prefecture',
+      'city',
+      'region_name',
+      'weather_area',
+      'weather_lat',
+      'weather_lon',
+      'municipality_code',
+    ]) {
+      expect(body.containsKey(k), isTrue, reason: 'missing $k');
+    }
+    expect(body['weather_lat'], 35.66);
+    expect(body['weather_lon'], 139.70);
+    expect(body['municipality_code'], '13113');
+  });
+
   test('profile に lat/lon が無い既存ユーザーでも prefecture+city から補完される', () {
     // 既存ユーザー想定（lat/lon null）
     const user = UserProfile(id: 'u', prefecture: '埼玉県', city: '草加市');

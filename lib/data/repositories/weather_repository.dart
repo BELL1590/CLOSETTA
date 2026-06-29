@@ -35,11 +35,15 @@ class WeatherRepository {
     }
 
     final requestBody = buildRequestBody(userId: userId, user: user);
+    // body が届かない環境向けに query にも同値を付ける（body と query の二重送信）。
+    final uri = Uri.parse('${Env.supabaseUrl}/functions/v1/get-weather')
+        .replace(queryParameters: buildQueryParams(requestBody));
+    debugPrint('[weather] get-weather uri: $uri');
     debugPrint('[weather] get-weather body: $requestBody');
 
     try {
       final response = await http.post(
-        Uri.parse('${Env.supabaseUrl}/functions/v1/get-weather'),
+        uri,
         headers: {
           'Authorization': 'Bearer $accessToken',
           'apikey': Env.supabaseAnonKey,
@@ -87,6 +91,14 @@ class WeatherRepository {
       'weather_lat': lat,
       'weather_lon': lon,
       'municipality_code': code,
+    };
+  }
+
+  /// requestBody を URL query 用の Map<String,String> へ変換。
+  /// null は空文字に。Edge 側は空文字を null 扱いにする（nullIfBlank）。
+  static Map<String, String> buildQueryParams(Map<String, dynamic> body) {
+    return {
+      for (final e in body.entries) e.key: e.value?.toString() ?? '',
     };
   }
 }

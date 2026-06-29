@@ -67,6 +67,38 @@ void main() {
     expect(body['municipality_code'], '13113');
   });
 
+  test('buildQueryParams は全キーを String 化（null は空文字）', () {
+    const user = UserProfile(
+      id: 'u',
+      prefecture: '埼玉県',
+      city: '草加市',
+      weatherLat: 35.83,
+      weatherLon: 139.80,
+      municipalityCode: '11221',
+    );
+    final body = WeatherRepository.buildRequestBody(userId: 'abc', user: user);
+    final q = WeatherRepository.buildQueryParams(body);
+
+    expect(q['user_id'], 'abc');
+    expect(q['prefecture'], '埼玉県');
+    expect(q['city'], '草加市');
+    expect(q['weather_lat'], '35.83');
+    expect(q['weather_lon'], '139.8');
+    expect(q['municipality_code'], '11221');
+    // Map<String,String> 型である（query 用）
+    expect(q, isA<Map<String, String>>());
+  });
+
+  test('buildQueryParams は null 値を空文字にする', () {
+    const user = UserProfile(id: 'u'); // 地域なし
+    final body = WeatherRepository.buildRequestBody(userId: 'abc', user: user);
+    final q = WeatherRepository.buildQueryParams(body);
+    expect(q['prefecture'], '');
+    expect(q['weather_lat'], '');
+    expect(q['municipality_code'], '');
+    expect(q['user_id'], 'abc');
+  });
+
   test('profile に lat/lon が無い既存ユーザーでも prefecture+city から補完される', () {
     // 既存ユーザー想定（lat/lon null）
     const user = UserProfile(id: 'u', prefecture: '埼玉県', city: '草加市');

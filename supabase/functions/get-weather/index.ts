@@ -55,6 +55,13 @@ function parseCoordinate(value: unknown): number | null {
   return n;
 }
 
+/** 空文字・空白のみは null とみなす。 */
+function nullIfBlank(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  const s = String(value).trim();
+  return s.length === 0 ? null : s;
+}
+
 /** WeatherAPI.com へ渡す q 候補（優先順）。
  *  - lat/lon が両方あれば最優先で `${lat},${lon}` のみ（地名解決に頼らない）
  *  - lat/lon が無い既存ユーザーのみ、従来の日本語地名 query
@@ -179,26 +186,42 @@ Deno.serve(async (req) => {
     { auth: { persistSession: false } },
   );
 
-  let body: RegionInput;
+  // body は届かない環境があるため、URL query を fallback として併用する。
+  let body: Record<string, unknown> = {};
   try {
     body = await req.json();
   } catch {
-    return errorResponse("リクエストボディが不正です", 400);
+    body = {};
   }
+  const url = new URL(req.url);
+  const params = url.searchParams;
 
-  // Verify JWT は Platform 側で ON。user_id は body から受け取る。
-  const userId = body.user_id ?? null;
+  console.info("[get-weather] received body:", body);
+  console.info(
+    "[get-weather] received query:",
+    Object.fromEntries(params.entries()),
+  );
+
+  // Verify JWT は Platform 側で ON。user_id は body 優先、無ければ query。
+  const userId = nullIfBlank(
+    body.user_id ?? body.userId ?? params.get("user_id") ??
+      params.get("userId"),
+  );
+  console.info("[get-weather] resolved user_id:", userId);
   if (!userId) return errorResponse("user_id は必須です", 401);
 
   const region: RegionInput = {
-    prefecture: body.prefecture ?? null,
-    city: body.city ?? null,
-    region_name: body.region_name ?? null,
-    weather_area: body.weather_area ?? null,
-    weather_lat: body.weather_lat ?? null,
-    weather_lon: body.weather_lon ?? null,
-    municipality_code: body.municipality_code ?? null,
+    prefecture: nullIfBlank(body.prefecture ?? params.get("prefecture")),
+    city: nullIfBlank(body.city ?? params.get("city")),
+    region_name: nullIfBlank(body.region_name ?? params.get("region_name")),
+    weather_area: nullIfBlank(body.weather_area ?? params.get("weather_area")),
+    weather_lat: nullIfBlank(body.weather_lat ?? params.get("weather_lat")),
+    weather_lon: nullIfBlank(body.weather_lon ?? params.get("weather_lon")),
+    municipality_code: nullIfBlank(
+      body.municipality_code ?? params.get("municipality_code"),
+    ),
   };
+  console.info("[get-weather] resolved region:", region);
   const reqLat = parseCoordinate(region.weather_lat);
   const reqLon = parseCoordinate(region.weather_lon);
 

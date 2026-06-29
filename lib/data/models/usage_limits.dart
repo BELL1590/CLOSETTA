@@ -8,8 +8,8 @@ class UsageLimits {
   final int maxItems;
   final int maxStorageBytes;
 
-  // Free
-  static const int freeMaxItems = 50;
+  // Free（登録上限は BillingLimitService(PlanLimits.freeWardrobeItems) と同じ30件）
+  static const int freeMaxItems = 30;
   static const int freeMaxStorageBytes = 300 * 1024 * 1024; // 300MB
 
   // Premium

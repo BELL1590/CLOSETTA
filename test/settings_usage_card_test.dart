@@ -39,7 +39,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('使用状況'), findsOneWidget);
-    expect(find.text('10 / 50 件'), findsOneWidget);
+    expect(find.text('10 / 30 件'), findsOneWidget);
     expect(find.text('40.0 MB / 300.0 MB'), findsOneWidget);
     expect(find.text('無料プラン'), findsOneWidget);
     expect(find.text('プレミアム機能は準備中です'), findsOneWidget);
@@ -59,7 +59,7 @@ void main() {
 
   testWidgets('80%以上で注意文が出る', (tester) async {
     await tester.pumpWidget(_app([
-      usageSummaryProvider.overrideWith((ref) async => _summary(itemCount: 41)),
+      usageSummaryProvider.overrideWith((ref) async => _summary(itemCount: 25)),
     ]));
     await tester.pumpAndSettle();
     expect(find.text('無料プランの上限に近づいています'), findsOneWidget);
@@ -67,7 +67,7 @@ void main() {
 
   testWidgets('100%以上で制限文が出る', (tester) async {
     await tester.pumpWidget(_app([
-      usageSummaryProvider.overrideWith((ref) async => _summary(itemCount: 50)),
+      usageSummaryProvider.overrideWith((ref) async => _summary(itemCount: 30)),
     ]));
     await tester.pumpAndSettle();
     expect(find.text('無料プランの上限に達しています。新しい登録はできません'),

@@ -25,9 +25,9 @@ void main() {
   final svc = UsageLimitService();
 
   group('limitsFor', () {
-    test('Free は 50件 / 300MB', () {
+    test('Free は 30件 / 300MB', () {
       final l = svc.limitsFor(isPremium: false, plan: 'free');
-      expect(l.maxItems, 50);
+      expect(l.maxItems, 30);
       expect(l.maxStorageBytes, 300 * 1024 * 1024);
     });
     test('Premium は 1000件 / 5GB', () {
@@ -41,13 +41,13 @@ void main() {
     });
   });
 
-  group('canAddItem（Free 50）', () {
-    test('49件は登録できる', () {
-      expect(svc.canAddItem(summary(itemCount: 49)), isTrue);
+  group('canAddItem（Free 30）', () {
+    test('29件は登録できる', () {
+      expect(svc.canAddItem(summary(itemCount: 29)), isTrue);
     });
-    test('50件は登録できない', () {
-      expect(svc.canAddItem(summary(itemCount: 50)), isFalse);
-      expect(svc.blockedReasonForNewItem(summary(itemCount: 50)), isNotNull);
+    test('30件は登録できない', () {
+      expect(svc.canAddItem(summary(itemCount: 30)), isFalse);
+      expect(svc.blockedReasonForNewItem(summary(itemCount: 30)), isNotNull);
     });
     test('Premium は 999件で登録可', () {
       expect(svc.canAddItem(summary(itemCount: 999, premium: true)), isTrue);
@@ -83,15 +83,15 @@ void main() {
 
   group('near / critical / reached', () {
     test('80%以上で near', () {
-      expect(summary(itemCount: 40).isNearItemLimit, isTrue); // 40/50
-      expect(summary(itemCount: 39).isNearItemLimit, isFalse);
+      expect(summary(itemCount: 24).isNearItemLimit, isTrue); // 24/30=0.8
+      expect(summary(itemCount: 23).isNearItemLimit, isFalse);
     });
     test('95%以上で critical', () {
-      expect(summary(itemCount: 48).isCriticalItemLimit, isTrue); // 48/50=0.96
-      expect(summary(itemCount: 47).isCriticalItemLimit, isFalse);
+      expect(summary(itemCount: 29).isCriticalItemLimit, isTrue); // 29/30=0.966
+      expect(summary(itemCount: 28).isCriticalItemLimit, isFalse); // 0.933
     });
     test('100%以上で limit reached', () {
-      expect(summary(itemCount: 50).isItemLimitReached, isTrue);
+      expect(summary(itemCount: 30).isItemLimitReached, isTrue);
       final s = summary(storageBytes: 300 * 1024 * 1024);
       expect(s.isStorageLimitReached, isTrue);
     });
@@ -99,7 +99,7 @@ void main() {
 
   group('statusMessage', () {
     test('100%で制限文', () {
-      expect(svc.statusMessage(summary(itemCount: 50)), contains('上限に達'));
+      expect(svc.statusMessage(summary(itemCount: 30)), contains('上限に達'));
     });
     test('余裕ありメッセージ', () {
       expect(svc.statusMessage(summary(itemCount: 1)), 'まだ余裕があります');

@@ -1,20 +1,40 @@
 // =============================================================
 // Edge Function: get-weather（WeatherAPI.com 実天気取得・キャッシュ）
 //
-// - JWT を検証し、本人の登録地域（prefecture/city 等）で天気を取得
-// - weather_cache を 3時間 TTL で利用。期限内ならAPIを呼ばない
-// - API失敗時は 24時間以内の直近キャッシュへフォールバック
-// - WEATHERAPI_KEY は Supabase secret（Flutter には置かない）
-//   supabase secrets set WEATHERAPI_KEY=xxxx
+// ※ Web Dashboard で単一ファイルとして Deploy する前提。
+//    `../_shared/*` への import は使わない（自己完結）。
+//
+// 方針:
+//  - Platform 側で Verify JWT を ON にする（認証はそこで担保）
+//  - Flutter から body.user_id を受け取り、その user で cache を読み書き
+//  - 緯度経度(weather_lat/weather_lon)があれば q=lat,lon を最優先（地名解決に頼らない）
+//  - lat/lon が無い既存ユーザーのみ従来の日本語地名 query。英語fallbackは無し
+//  - weather_cache を 3時間 TTL で利用。失敗時は24時間以内の直近cacheへ
+//  - WEATHERAPI_KEY は Supabase secret（Flutter には置かない）
+//    supabase secrets set WEATHERAPI_KEY=xxxx
 // =============================================================
-import { handleCorsPreflight } from "../_shared/cors.ts";
-import { errorResponse, success, unauthorized } from "../_shared/response.ts";
-import { getAuthUser } from "../_shared/auth.ts";
-import { adminClient } from "../_shared/supabaseAdmin.ts";
-import { parseJsonBody } from "../_shared/validation.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3時間
 const FALLBACK_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24時間
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+  });
+}
+
+function errorResponse(message: string, status = 400): Response {
+  return json({ error: message }, status);
+}
 
 interface RegionInput {
   user_id?: string | null;
@@ -22,21 +42,41 @@ interface RegionInput {
   city?: string | null;
   region_name?: string | null;
   weather_area?: string | null;
+  weather_lat?: number | string | null;
+  weather_lon?: number | string | null;
+  municipality_code?: string | null;
 }
 
-/** WeatherAPI.com へ渡す q 候補（優先順）。null/空は除外。 */
+/** 緯度経度を安全に数値化する。不正なら null。 */
+function parseCoordinate(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return n;
+}
+
+/** WeatherAPI.com へ渡す q 候補（優先順）。
+ *  - lat/lon が両方あれば最優先で `${lat},${lon}` のみ（地名解決に頼らない）
+ *  - lat/lon が無い既存ユーザーのみ、従来の日本語地名 query
+ *  - 英語地名 fallback は追加しない
+ */
 function buildQueries(r: RegionInput): string[] {
+  const lat = parseCoordinate(r.weather_lat);
+  const lon = parseCoordinate(r.weather_lon);
+  if (lat !== null && lon !== null) {
+    return [`${lat},${lon}`];
+  }
   const qs: string[] = [];
   if (r.city && r.prefecture) qs.push(`${r.city},${r.prefecture},Japan`);
   if (r.region_name) qs.push(`${r.region_name},Japan`);
   if (r.prefecture) qs.push(`${r.prefecture},Japan`);
   if (r.city) qs.push(`${r.city},Japan`);
-  // 重複除外
   return [...new Set(qs.filter((q) => q && q.trim().length > 0))];
 }
 
+// deno-lint-ignore no-explicit-any
 function normalize(
-  api: Record<string, any>,
+  api: any,
   region: RegionInput,
   query: string,
   isFromCache: boolean,
@@ -58,6 +98,9 @@ function normalize(
       region.prefecture ?? null,
     prefecture: region.prefecture ?? null,
     city: region.city ?? null,
+    weatherLat: parseCoordinate(region.weather_lat),
+    weatherLon: parseCoordinate(region.weather_lon),
+    municipalityCode: region.municipality_code ?? null,
     current: {
       tempC: current.temp_c ?? null,
       feelslikeC: current.feelslike_c ?? null,
@@ -86,14 +129,17 @@ function normalize(
   };
 }
 
-/** weather_cache 行 → 正規化レスポンス（cache fallback用） */
-function fromCacheRow(row: Record<string, any>, isFromCache: boolean) {
+// deno-lint-ignore no-explicit-any
+function fromCacheRow(row: any, isFromCache: boolean) {
   return {
     provider: row.provider ?? "weatherapi",
     query: row.query,
     locationName: row.weather_area ?? row.city ?? row.prefecture ?? null,
     prefecture: row.prefecture ?? null,
     city: row.city ?? null,
+    weatherLat: row.weather_lat ?? null,
+    weatherLon: row.weather_lon ?? null,
+    municipalityCode: null,
     current: {
       tempC: row.current_temp_c,
       feelslikeC: row.feelslike_c,
@@ -121,31 +167,46 @@ function fromCacheRow(row: Record<string, any>, isFromCache: boolean) {
 }
 
 Deno.serve(async (req) => {
-  const pre = handleCorsPreflight(req);
-  if (pre) return pre;
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: CORS_HEADERS });
+  }
   if (req.method !== "POST") return errorResponse("POSTのみ対応しています", 405);
 
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
+  // service role クライアント（Edge ランタイムが既定で env を提供）
+  const admin = createClient(
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    { auth: { persistSession: false } },
+  );
 
-  const admin = adminClient();
-  const body = await parseJsonBody(req) as RegionInput;
+  let body: RegionInput;
+  try {
+    body = await req.json();
+  } catch {
+    return errorResponse("リクエストボディが不正です", 400);
+  }
+
+  // Verify JWT は Platform 側で ON。user_id は body から受け取る。
+  const userId = body.user_id ?? null;
+  if (!userId) return errorResponse("user_id は必須です", 401);
+
   const region: RegionInput = {
     prefecture: body.prefecture ?? null,
     city: body.city ?? null,
     region_name: body.region_name ?? null,
     weather_area: body.weather_area ?? null,
+    weather_lat: body.weather_lat ?? null,
+    weather_lon: body.weather_lon ?? null,
+    municipality_code: body.municipality_code ?? null,
   };
-  // user_id は body 優先（Flutter から送る）。なければ JWT のユーザー。
-  // 他人の user_id を指定して書き込めないよう、JWT ユーザーと一致を要求する。
-  const userId = body.user_id ?? user.id;
-  if (userId !== user.id) return unauthorized();
+  const reqLat = parseCoordinate(region.weather_lat);
+  const reqLon = parseCoordinate(region.weather_lon);
 
   if (!region.prefecture && !region.region_name && !region.city) {
     return errorResponse("地域が未設定です", 400);
   }
 
-  // --- キャッシュ確認（user_id + prefecture + city の最新） ---
+  // --- キャッシュ確認 ---
   let cacheQuery = admin
     .from("weather_cache")
     .select("*")
@@ -156,13 +217,16 @@ Deno.serve(async (req) => {
   cacheQuery = region.city
     ? cacheQuery.eq("city", region.city)
     : cacheQuery.is("city", null);
+  if (reqLat !== null && reqLon !== null) {
+    cacheQuery = cacheQuery.eq("weather_lat", reqLat).eq("weather_lon", reqLon);
+  }
   const { data: latest } = await cacheQuery
     .order("fetched_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
   if (latest?.expires_at && new Date(latest.expires_at).getTime() > Date.now()) {
-    return success(fromCacheRow(latest, true));
+    return json(fromCacheRow(latest, true));
   }
 
   // --- WeatherAPI.com 呼び出し ---
@@ -173,7 +237,7 @@ Deno.serve(async (req) => {
       latest?.fetched_at &&
       Date.now() - new Date(latest.fetched_at).getTime() < FALLBACK_MAX_AGE_MS
     ) {
-      return success(fromCacheRow(latest, true));
+      return json(fromCacheRow(latest, true));
     }
     return errorResponse("天気サービスが未設定です", 500);
   }
@@ -181,6 +245,7 @@ Deno.serve(async (req) => {
   const queries = buildQueries(region);
   for (const q of queries) {
     try {
+      console.log(`[get-weather] WeatherAPI query: ${q}`);
       const url = `https://api.weatherapi.com/v1/forecast.json?key=${apiKey}` +
         `&q=${encodeURIComponent(q)}&days=3&aqi=no&alerts=no&lang=ja`;
       const resp = await fetch(url);
@@ -207,6 +272,8 @@ Deno.serve(async (req) => {
           city: region.city,
           region_name: region.region_name,
           weather_area: region.weather_area,
+          weather_lat: reqLat,
+          weather_lon: reqLon,
           query: q,
           provider: "weatherapi",
           current_temp_c: normalized.current.tempC,
@@ -231,10 +298,9 @@ Deno.serve(async (req) => {
         console.error("weather_cache insert failed", e);
       }
 
-      return success(normalized);
+      return json(normalized);
     } catch (e) {
       console.error(`WeatherAPI fetch failed for q=${q}`, e);
-      // 次の q へ
     }
   }
 
@@ -243,7 +309,7 @@ Deno.serve(async (req) => {
     latest?.fetched_at &&
     Date.now() - new Date(latest.fetched_at).getTime() < FALLBACK_MAX_AGE_MS
   ) {
-    return success(fromCacheRow(latest, true));
+    return json(fromCacheRow(latest, true));
   }
 
   return errorResponse("天気情報を取得できませんでした", 502);

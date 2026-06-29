@@ -16,6 +16,11 @@ class UserProfile {
   final String? city;
   final String? regionName;
   final String? weatherArea;
+  // 天気取得用の代表点（市区町村 lat/lon）
+  final double? weatherLat;
+  final double? weatherLon;
+  final String? weatherLocationSource;
+  final String? municipalityCode;
 
   const UserProfile({
     required this.id,
@@ -33,6 +38,10 @@ class UserProfile {
     this.city,
     this.regionName,
     this.weatherArea,
+    this.weatherLat,
+    this.weatherLon,
+    this.weatherLocationSource,
+    this.municipalityCode,
   });
 
   bool get isPremium => plan == 'premium';
@@ -45,6 +54,10 @@ class UserProfile {
     String? city,
     String? regionName,
     String? weatherArea,
+    double? weatherLat,
+    double? weatherLon,
+    String? weatherLocationSource,
+    String? municipalityCode,
   }) {
     return UserProfile(
       id: id,
@@ -62,6 +75,11 @@ class UserProfile {
       city: city ?? this.city,
       regionName: regionName ?? this.regionName,
       weatherArea: weatherArea ?? this.weatherArea,
+      weatherLat: weatherLat ?? this.weatherLat,
+      weatherLon: weatherLon ?? this.weatherLon,
+      weatherLocationSource:
+          weatherLocationSource ?? this.weatherLocationSource,
+      municipalityCode: municipalityCode ?? this.municipalityCode,
     );
   }
 
@@ -85,6 +103,10 @@ class UserProfile {
       city: map['city'] as String?,
       regionName: map['region_name'] as String?,
       weatherArea: map['weather_area'] as String?,
+      weatherLat: (map['weather_lat'] as num?)?.toDouble(),
+      weatherLon: (map['weather_lon'] as num?)?.toDouble(),
+      weatherLocationSource: map['weather_location_source'] as String?,
+      municipalityCode: map['municipality_code'] as String?,
     );
   }
 

@@ -1,5 +1,6 @@
 import '../../config/env.dart';
 import '../../core/constants/weather_constants.dart';
+import '../../shared/data/japan_municipalities.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
 import '../models/credit_balance.dart';
@@ -102,6 +103,7 @@ class UserRepository {
     String? city,
   }) async {
     final regionName = '$prefecture${city ?? ''}';
+    final loc = JapanMunicipalities.find(prefecture, city);
     if (Env.useMock) {
       MockData.instance.user = MockData.instance.user.copyWith(
         onboardingCompleted: true,
@@ -109,6 +111,10 @@ class UserRepository {
         city: city,
         regionName: regionName,
         weatherArea: (city != null && city.isNotEmpty) ? city : prefecture,
+        weatherLat: loc?.lat,
+        weatherLon: loc?.lon,
+        weatherLocationSource: loc != null ? 'municipality_office' : null,
+        municipalityCode: loc?.code,
       );
       return;
     }
@@ -117,6 +123,10 @@ class UserRepository {
       'city': city,
       'region_name': regionName,
       'weather_area': (city != null && city.isNotEmpty) ? city : prefecture,
+      'weather_lat': loc?.lat,
+      'weather_lon': loc?.lon,
+      'weather_location_source': loc != null ? 'municipality_office' : null,
+      'municipality_code': loc?.code,
       'onboarding_completed': true,
       'onboarding_completed_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', _uid);
@@ -129,12 +139,17 @@ class UserRepository {
     required String city,
   }) async {
     final regionName = '$prefecture$city';
+    final loc = JapanMunicipalities.find(prefecture, city);
     if (Env.useMock) {
       MockData.instance.user = MockData.instance.user.copyWith(
         prefecture: prefecture,
         city: city,
         regionName: regionName,
         weatherArea: city,
+        weatherLat: loc?.lat,
+        weatherLon: loc?.lon,
+        weatherLocationSource: loc != null ? 'municipality_office' : null,
+        municipalityCode: loc?.code,
       );
       return;
     }
@@ -143,6 +158,10 @@ class UserRepository {
       'city': city,
       'region_name': regionName,
       'weather_area': city,
+      'weather_lat': loc?.lat,
+      'weather_lon': loc?.lon,
+      'weather_location_source': loc != null ? 'municipality_office' : null,
+      'municipality_code': loc?.code,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', _uid);
   }

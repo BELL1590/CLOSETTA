@@ -46,6 +46,11 @@ void main() {
     expect(u.city, '渋谷区');
     expect(u.regionName, '東京都渋谷区');
     expect(u.weatherArea, '渋谷区');
+    // 代表点 lat/lon・コード・ソースが保存される（§5.16）
+    expect(u.weatherLat, isNotNull);
+    expect(u.weatherLon, isNotNull);
+    expect(u.municipalityCode, '13113');
+    expect(u.weatherLocationSource, 'municipality_office');
     // Onboarding 完了状態は変更しない（§12/§13）
     expect(u.onboardingCompleted, isTrue);
   });

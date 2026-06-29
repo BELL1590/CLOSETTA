@@ -23,6 +23,11 @@ class WeatherContext {
   final double? minTempC;
   final int? dailyChanceOfRain;
 
+  // 代表点（lat/lon）・市区町村コード
+  final double? weatherLat;
+  final double? weatherLon;
+  final String? municipalityCode;
+
   final DateTime? fetchedAt;
   final DateTime? expiresAt;
   final bool isFromCache;
@@ -32,6 +37,9 @@ class WeatherContext {
     this.prefecture,
     this.city,
     this.locationName,
+    this.weatherLat,
+    this.weatherLon,
+    this.municipalityCode,
     this.tempC,
     this.feelslikeC,
     this.conditionText,
@@ -117,6 +125,9 @@ class WeatherContext {
       prefecture: json['prefecture'] as String?,
       city: json['city'] as String?,
       locationName: json['locationName'] as String?,
+      weatherLat: _toD(json['weatherLat']),
+      weatherLon: _toD(json['weatherLon']),
+      municipalityCode: json['municipalityCode'] as String?,
       tempC: _toD(current['tempC']),
       feelslikeC: _toD(current['feelslikeC']),
       conditionText: current['conditionText'] as String?,

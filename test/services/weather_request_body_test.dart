@@ -5,13 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// get-weather 呼び出し body に user_id と地域情報が含まれることを検証。
 void main() {
-  test('buildRequestBody は user_id と地域情報を含む', () {
+  test('buildRequestBody は user_id・地域情報・lat/lon を含む', () {
     const user = UserProfile(
       id: 'u',
       prefecture: '埼玉県',
       city: '草加市',
       regionName: '埼玉県草加市',
       weatherArea: '草加市',
+      weatherLat: 35.83,
+      weatherLon: 139.80,
+      municipalityCode: '11221',
     );
     final body =
         WeatherRepository.buildRequestBody(userId: 'auth-123', user: user);
@@ -21,6 +24,23 @@ void main() {
     expect(body['city'], '草加市');
     expect(body['region_name'], '埼玉県草加市');
     expect(body['weather_area'], '草加市');
+    expect(body['weather_lat'], 35.83);
+    expect(body['weather_lon'], 139.80);
+    expect(body['municipality_code'], '11221');
+  });
+
+  test('profile に lat/lon が無い既存ユーザーでも prefecture+city から補完される', () {
+    // 既存ユーザー想定（lat/lon null）
+    const user = UserProfile(id: 'u', prefecture: '埼玉県', city: '草加市');
+    final body =
+        WeatherRepository.buildRequestBody(userId: 'auth-1', user: user);
+
+    expect(body['weather_lat'], isNotNull);
+    expect(body['weather_lon'], isNotNull);
+    expect(body['weather_lat'], isA<double>());
+    expect(body['weather_lon'], isA<double>());
+    // 草加市の代表点コード
+    expect(body['municipality_code'], '11221');
   });
 
   test('mockモードでは Function を呼ばず WeatherContext を返す（クラッシュしない）',

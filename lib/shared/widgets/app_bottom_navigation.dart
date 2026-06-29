@@ -28,17 +28,25 @@ class AppBottomNavigation extends StatelessWidget {
 
     return Scaffold(
       body: child,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: index,
-        onTap: (i) => context.go(_tabs[i].path),
-        items: [
-          for (final t in _tabs)
-            BottomNavigationBarItem(
-              icon: Icon(t.icon),
-              activeIcon: Icon(t.sel),
-              label: t.label,
-            ),
-        ],
+      // 端末のフォント拡大設定でラベルが折り返さないよう倍率を抑える。
+      // 「クローゼット」を常に1行で表示するためのガード。
+      bottomNavigationBar: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.1,
+        child: BottomNavigationBar(
+          currentIndex: index,
+          // ラベルを1行に収めるためフォントを抑える（theme と一致させる）
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
+          onTap: (i) => context.go(_tabs[i].path),
+          items: [
+            for (final t in _tabs)
+              BottomNavigationBarItem(
+                icon: Icon(t.icon),
+                activeIcon: Icon(t.sel),
+                label: t.label,
+              ),
+          ],
+        ),
       ),
     );
   }

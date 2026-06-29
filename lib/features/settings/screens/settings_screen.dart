@@ -58,13 +58,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ],
                     ),
                   ),
-                  if (u?.isPremium == true)
-                    const PremiumBadge()
-                  else
-                    TextButton(
-                      onPressed: () => context.push(RouteNames.paywall),
-                      child: const Text('Premium'),
-                    ),
+                  // プラン状態の表示のみ（アップグレード導線は下のカードに集約）
+                  if (u?.isPremium == true) const PremiumBadge(),
                 ],
               ),
             ),

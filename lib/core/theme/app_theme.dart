@@ -92,6 +92,10 @@ class AppTheme {
         unselectedItemColor: AppColors.textSub,
         type: BottomNavigationBarType.fixed,
         showUnselectedLabels: true,
+        // 「クローゼット」が5タブでも1行に収まるようコンパクトに
+        selectedLabelStyle:
+            TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: -0.6),
+        unselectedLabelStyle: TextStyle(fontSize: 11, letterSpacing: -0.6),
       ),
       dividerTheme: const DividerThemeData(color: AppColors.border, space: 1),
     );

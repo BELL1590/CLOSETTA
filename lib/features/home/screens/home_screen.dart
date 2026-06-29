@@ -9,7 +9,6 @@ import '../../../data/models/weather_forecast.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../widgets/closet_summary_card.dart';
-import '../widgets/credit_balance_card.dart';
 import '../widgets/onboarding_progress_card.dart';
 import '../widgets/quick_action_grid.dart';
 import '../widgets/today_outfit_card.dart';
@@ -99,12 +98,7 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            creditAsync.maybeWhen(
-              data: (c) => CreditBalanceCard(balance: c),
-              orElse: () => const SizedBox.shrink(),
-            ),
-            const SizedBox(height: 16),
-
+            // AIクレジット残数はAppBar右上に集約（本文の重複カードは削除：Phase 5.8）
             const SectionTitle('クイックアクション'),
             const QuickActionGrid(),
             const SizedBox(height: 16),

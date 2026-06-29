@@ -41,7 +41,7 @@ class _UsageContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final svc = ref.read(usageLimitServiceProvider);
-    final rate = summary.worstUsageRate;
+    final rate = summary.itemUsageRate;
     final Color accent = rate >= 1.0
         ? AppColors.warning
         : (rate >= 0.95
@@ -57,8 +57,6 @@ class _UsageContent extends ConsumerWidget {
           const SizedBox(height: 12),
 
           _row('登録アイテム', svc.itemLabel(summary), summary.itemUsageRate),
-          const SizedBox(height: 12),
-          _row('画像容量', svc.storageLabel(summary), summary.storageUsageRate),
           const SizedBox(height: 12),
 
           Row(

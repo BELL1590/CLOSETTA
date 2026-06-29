@@ -54,30 +54,11 @@ void main() {
     });
   });
 
-  group('canAddImage（容量・追加分考慮）', () {
-    test('追加で上限を超えなければ可', () {
-      final s = summary(storageBytes: 100 * 1024 * 1024); // 100MB
-      expect(
-          svc.canAddImage(summary: s, estimatedAdditionalBytes: 50 * 1024 * 1024),
-          isTrue);
-    });
-    test('追加で上限を超えるなら不可', () {
-      final s = summary(storageBytes: 290 * 1024 * 1024); // 290MB
-      expect(
-          svc.canAddImage(summary: s, estimatedAdditionalBytes: 20 * 1024 * 1024),
-          isFalse);
-      expect(
-        svc.blockedReasonForImageUpload(
-            summary: s, estimatedAdditionalBytes: 20 * 1024 * 1024),
-        isNotNull,
-      );
-    });
-    test('編集の差し替えは追加分を旧画像分差し引いた値で渡せる（負なら必ず可）', () {
-      final s = summary(storageBytes: 295 * 1024 * 1024);
-      // 旧5MB→新3MB（additional = -2MB）
-      expect(
-          svc.canAddImage(summary: s, estimatedAdditionalBytes: -2 * 1024 * 1024),
-          isTrue);
+  group('画像容量では登録を止めない（容量制限は廃止）', () {
+    test('容量が上限を超えていても itemCount が範囲内なら登録できる', () {
+      final s = summary(itemCount: 5, storageBytes: 999 * 1024 * 1024);
+      expect(svc.canAddItem(s), isTrue);
+      expect(svc.blockedReasonForNewItem(s), isNull);
     });
   });
 
@@ -102,7 +83,7 @@ void main() {
       expect(svc.statusMessage(summary(itemCount: 30)), contains('上限に達'));
     });
     test('余裕ありメッセージ', () {
-      expect(svc.statusMessage(summary(itemCount: 1)), 'まだ余裕があります');
+      expect(svc.statusMessage(summary(itemCount: 1)), 'まだ登録できます');
     });
   });
 }

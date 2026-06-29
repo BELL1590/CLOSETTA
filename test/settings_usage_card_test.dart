@@ -40,7 +40,9 @@ void main() {
 
     expect(find.text('使用状況'), findsOneWidget);
     expect(find.text('10 / 30 件'), findsOneWidget);
-    expect(find.text('40.0 MB / 300.0 MB'), findsOneWidget);
+    // 画像容量は表示しない
+    expect(find.text('画像容量'), findsNothing);
+    expect(find.textContaining('MB'), findsNothing);
     expect(find.text('無料プラン'), findsOneWidget);
     expect(find.text('プレミアム機能は準備中です'), findsOneWidget);
   });
@@ -62,7 +64,7 @@ void main() {
       usageSummaryProvider.overrideWith((ref) async => _summary(itemCount: 25)),
     ]));
     await tester.pumpAndSettle();
-    expect(find.text('無料プランの上限に近づいています'), findsOneWidget);
+    expect(find.text('無料プランの登録上限に近づいています'), findsOneWidget);
   });
 
   testWidgets('100%以上で制限文が出る', (tester) async {
@@ -70,7 +72,7 @@ void main() {
       usageSummaryProvider.overrideWith((ref) async => _summary(itemCount: 30)),
     ]));
     await tester.pumpAndSettle();
-    expect(find.text('無料プランの上限に達しています。新しい登録はできません'),
+    expect(find.text('無料プランの登録上限に達しています。新しい登録はできません'),
         findsOneWidget);
   });
 

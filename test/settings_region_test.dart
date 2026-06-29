@@ -17,6 +17,8 @@ Future<void> _scrollToRegionTile(WidgetTester tester) async {
     200,
     scrollable: find.byType(Scrollable).first,
   );
+  await tester.ensureVisible(find.text('地域設定'));
+  await tester.pumpAndSettle();
 }
 
 void main() {

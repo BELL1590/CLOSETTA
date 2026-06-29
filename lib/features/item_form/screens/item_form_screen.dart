@@ -198,15 +198,15 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
   Future<void> _confirmRemoveImage() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('画像を削除しますか？'),
         content: const Text('この画像を削除します。保存すると元に戻せません。'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text('キャンセル')),
           TextButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('削除', style: TextStyle(color: AppColors.warning))),
         ],
       ),

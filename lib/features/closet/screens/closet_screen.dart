@@ -191,21 +191,21 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
     if (count == 0) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text('選択した$count件を削除しますか？'),
         content: const Text('この操作は元に戻せません。画像もStorageから削除されます。'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text('キャンセル')),
           TextButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('削除する',
                   style: TextStyle(color: AppColors.warning))),
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
 
     // キャッシュ破棄に使うため、削除前に対象アイテムを保持
     final targets = _visibleItems

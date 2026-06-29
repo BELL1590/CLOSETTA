@@ -164,15 +164,15 @@ class ItemDetailScreen extends ConsumerWidget {
     if (action == 'delete') {
       final ok = await showDialog<bool>(
         context: context,
-        builder: (_) => AlertDialog(
+        builder: (dialogContext) => AlertDialog(
           title: const Text('削除しますか？'),
           content: const Text('このアイテムを削除します。着用記録も一緒に削除されます。'),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(context, false),
+                onPressed: () => Navigator.of(dialogContext).pop(false),
                 child: const Text('キャンセル')),
             TextButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
                 child: const Text('削除', style: TextStyle(color: AppColors.warning))),
           ],
         ),

@@ -8,6 +8,17 @@ void main() {
     expect(WeatherConstants.prefectures.length, 47);
   });
 
+  test('全国市区町村を網羅（1741件）', () {
+    expect(JapanMunicipalities.totalMunicipalities, 1741);
+  });
+
+  test('東京都は23特別区＋市町村を収録', () {
+    final tokyo = JapanMunicipalities.of('東京都');
+    expect(tokyo, contains('千代田区'));
+    expect(tokyo, contains('八丈町'));
+    expect(tokyo, contains('小笠原村'));
+  });
+
   test('埼玉県の市区町村に草加市が含まれる', () {
     final cities = JapanMunicipalities.of('埼玉県');
     expect(cities, contains('草加市'));

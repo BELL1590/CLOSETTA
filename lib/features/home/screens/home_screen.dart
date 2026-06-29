@@ -22,6 +22,7 @@ class HomeScreen extends ConsumerWidget {
     final weatherAsync = ref.watch(todayWeatherProvider);
     final itemsAsync = ref.watch(allItemsProvider);
     final userAsync = ref.watch(currentProfileProvider);
+    debugPrint('[home] weather state: $weatherAsync');
 
     return Scaffold(
       appBar: AppBar(title: const Text('CLOSETTA')),
@@ -53,10 +54,20 @@ class HomeScreen extends ConsumerWidget {
                                   onTap: () => context.go(RouteNames.settings),
                                 );
                         },
+                        // 取得中もカード自体は表示する（天気カードを消さない）
                         loading: () => const AppCard(
                           child: SizedBox(
                             height: 120,
-                            child: Center(child: CircularProgressIndicator()),
+                            child: Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  CircularProgressIndicator(),
+                                  SizedBox(height: 10),
+                                  Text('天気情報を取得中です'),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                         error: (_, __) => const WeatherUnavailableCard(),

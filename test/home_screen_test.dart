@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:closetta/app.dart';
 import 'package:closetta/core/providers.dart';
+import 'package:closetta/data/models/weather_context.dart';
 import 'package:closetta/features/home/widgets/ad_banner_placeholder.dart';
 import 'package:closetta/features/home/widgets/closet_summary_card.dart';
 import 'package:closetta/features/home/widgets/today_outfit_card.dart';
@@ -10,10 +13,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_auth_repository.dart';
 
 /// Phase 5.18：Home UI整理・下部バナー広告枠。
-Future<void> _pumpHome(WidgetTester tester) async {
+Future<void> _pumpHome(WidgetTester tester,
+    {List<Override> overrides = const []}) async {
   final container = ProviderContainer(overrides: [
     authRepositoryProvider
         .overrideWithValue(FakeAuthRepository(loggedIn: true)),
+    ...overrides,
   ]);
   addTearDown(container.dispose);
   await tester.pumpWidget(
@@ -58,5 +63,43 @@ void main() {
     expect(find.textContaining('AIクレジット'), findsNothing);
     // CTA は重複しない
     expect(find.text('今日のコーデを作る'), findsOneWidget);
+  });
+
+  testWidgets('天気取得失敗時もエラー表示カードが出る（WeatherCardは出ない）',
+      (tester) async {
+    await _pumpHome(tester, overrides: [
+      todayWeatherProvider.overrideWith((ref) async => throw Exception('x')),
+    ]);
+
+    expect(find.byType(WeatherUnavailableCard), findsOneWidget);
+    expect(find.textContaining('天気情報を取得できませんでした'), findsOneWidget);
+    expect(find.byType(WeatherCard), findsNothing);
+    // 他の主要要素は引き続き表示される
+    expect(find.byType(TodayOutfitCard), findsOneWidget);
+    expect(find.byType(AdBannerPlaceholder), findsOneWidget);
+  });
+
+  testWidgets('天気取得中はローディングカード（天気情報を取得中です）が出る',
+      (tester) async {
+    final container = ProviderContainer(overrides: [
+      authRepositoryProvider
+          .overrideWithValue(FakeAuthRepository(loggedIn: true)),
+      // 完了しない Future でローディング状態を維持
+      todayWeatherProvider
+          .overrideWith((ref) => Completer<WeatherContext?>().future),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+          container: container, child: const ClosettaApp()),
+    );
+    // ルーター redirect（auth→home）を進める。loadingは settle しないため離散pump。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('天気情報を取得中です'), findsOneWidget);
+    expect(find.byType(WeatherCard), findsNothing);
   });
 }

@@ -8,6 +8,8 @@ class UsageSummary {
     required this.maxStorageBytes,
     required this.isPremium,
     required this.plan,
+    this.purchaseMemoCount = 0,
+    this.maxPurchaseMemos = 0,
   });
 
   final int itemCount;
@@ -17,6 +19,15 @@ class UsageSummary {
   final int maxStorageBytes;
   final bool isPremium;
   final String plan;
+
+  // Phase 5.21：購入予定メモ数（件数のみで管理。画像容量は扱わない）
+  final int purchaseMemoCount;
+  final int maxPurchaseMemos;
+
+  double get memoUsageRate =>
+      maxPurchaseMemos <= 0 ? 0 : purchaseMemoCount / maxPurchaseMemos;
+  bool get isMemoLimitReached =>
+      maxPurchaseMemos > 0 && purchaseMemoCount >= maxPurchaseMemos;
 
   double get itemUsageRate => maxItems <= 0 ? 0 : itemCount / maxItems;
   double get storageUsageRate =>
@@ -43,6 +54,8 @@ class UsageSummary {
     int? maxStorageBytes,
     bool? isPremium,
     String? plan,
+    int? purchaseMemoCount,
+    int? maxPurchaseMemos,
   }) {
     return UsageSummary(
       itemCount: itemCount ?? this.itemCount,
@@ -52,6 +65,8 @@ class UsageSummary {
       maxStorageBytes: maxStorageBytes ?? this.maxStorageBytes,
       isPremium: isPremium ?? this.isPremium,
       plan: plan ?? this.plan,
+      purchaseMemoCount: purchaseMemoCount ?? this.purchaseMemoCount,
+      maxPurchaseMemos: maxPurchaseMemos ?? this.maxPurchaseMemos,
     );
   }
 }

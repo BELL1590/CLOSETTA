@@ -143,6 +143,8 @@ class MockData {
       maxStorageBytes: limits.maxStorageBytes,
       isPremium: premium,
       plan: user.plan,
+      purchaseMemoCount: _memos.length,
+      maxPurchaseMemos: limits.maxPurchaseMemos,
     );
   }
 
@@ -188,25 +190,37 @@ class MockData {
 
   List<PurchaseMemo> get memos => List.unmodifiable(_memos);
 
-  void addMemo(PurchaseMemo memo) {
-    _memos.insert(
-      0,
-      PurchaseMemo(
-        id: 'pm${DateTime.now().millisecondsSinceEpoch}',
-        userId: user.id,
-        itemName: memo.itemName,
-        category: memo.category,
-        color: memo.color,
-        brand: memo.brand,
-        expectedPrice: memo.expectedPrice,
-        purchasePlaceMemo: memo.purchasePlaceMemo,
-        wantReason: memo.wantReason,
-        intendedScene: memo.intendedScene,
-        hesitationReason: memo.hesitationReason,
-        status: memo.status,
-        memo: memo.memo,
-      ),
-    );
+  int _memoSeq = 0;
+
+  /// 新規メモを追加し、付与した id を返す（画像パス確定などに使う）。
+  String addMemo(PurchaseMemo memo) {
+    final id = 'pm${DateTime.now().millisecondsSinceEpoch}_${_memoSeq++}';
+    _memos.insert(0, memo.copyWith(id: id));
+    return id;
+  }
+
+  /// 既存メモを差し替える（編集の反映）。
+  void replaceMemo(String id, PurchaseMemo memo) {
+    final idx = _memos.indexWhere((m) => m.id == id);
+    if (idx < 0) return;
+    _memos[idx] = memo.copyWith(id: id);
+  }
+
+  /// メモを削除する。
+  void removeMemo(String id) => _memos.removeWhere((m) => m.id == id);
+
+  PurchaseMemo? memoById(String id) {
+    for (final m in _memos) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
+  /// メモの画像情報だけをクリアする（画像のみ削除）。
+  void clearMemoImage(String id) {
+    final idx = _memos.indexWhere((m) => m.id == id);
+    if (idx < 0) return;
+    _memos[idx] = _memos[idx].clearImageFields();
   }
 
   void updateMemoStatus(String id, String status) {

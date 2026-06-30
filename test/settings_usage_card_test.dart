@@ -10,6 +10,7 @@ UsageSummary _summary({
   int itemCount = 10,
   int storageBytes = 40 * 1024 * 1024,
   bool premium = false,
+  int purchaseMemoCount = 2,
 }) {
   final l = premium ? UsageLimits.premium : UsageLimits.free;
   return UsageSummary(
@@ -20,6 +21,8 @@ UsageSummary _summary({
     maxStorageBytes: l.maxStorageBytes,
     isPremium: premium,
     plan: premium ? 'premium' : 'free',
+    purchaseMemoCount: purchaseMemoCount,
+    maxPurchaseMemos: l.maxPurchaseMemos,
   );
 }
 
@@ -40,21 +43,26 @@ void main() {
 
     expect(find.text('使用状況'), findsOneWidget);
     expect(find.text('10 / 30 件'), findsOneWidget);
+    // Phase 5.21：購入予定メモ数（Free 20件）
+    expect(find.text('購入予定メモ'), findsOneWidget);
+    expect(find.text('2 / 20 件'), findsOneWidget);
     // 画像容量は表示しない
     expect(find.text('画像容量'), findsNothing);
     expect(find.textContaining('MB'), findsNothing);
+    expect(find.textContaining('GB'), findsNothing);
     expect(find.text('無料プラン'), findsOneWidget);
     expect(find.text('プレミアム機能は準備中です'), findsOneWidget);
   });
 
-  testWidgets('Premium の上限表示（1000件 / 5GB・プレミアム）', (tester) async {
+  testWidgets('Premium の上限表示（1000件 / メモ200件・プレミアム）', (tester) async {
     await tester.pumpWidget(_app([
-      usageSummaryProvider.overrideWith(
-          (ref) async => _summary(itemCount: 180, premium: true)),
+      usageSummaryProvider.overrideWith((ref) async =>
+          _summary(itemCount: 180, premium: true, purchaseMemoCount: 5)),
     ]));
     await tester.pumpAndSettle();
 
     expect(find.text('180 / 1000 件'), findsOneWidget);
+    expect(find.text('5 / 200 件'), findsOneWidget);
     expect(find.text('プレミアム'), findsOneWidget);
     expect(find.text('プレミアム機能は準備中です'), findsNothing);
   });

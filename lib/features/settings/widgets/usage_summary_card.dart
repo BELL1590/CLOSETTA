@@ -59,6 +59,11 @@ class _UsageContent extends ConsumerWidget {
           _row('登録アイテム', svc.itemLabel(summary), summary.itemUsageRate),
           const SizedBox(height: 12),
 
+          // Phase 5.21：購入予定メモ数（画像容量は表示しない）
+          _row('購入予定メモ', svc.purchaseMemoLabel(summary),
+              summary.memoUsageRate),
+          const SizedBox(height: 12),
+
           Row(
             children: [
               const Text('プラン',

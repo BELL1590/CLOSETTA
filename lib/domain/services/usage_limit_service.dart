@@ -42,4 +42,22 @@ class UsageLimitService {
 
   String itemLabel(UsageSummary summary) =>
       '${summary.itemCount} / ${summary.maxItems} 件';
+
+  // ---- 購入予定メモ（Phase 5.21・件数のみで判定） ----
+
+  /// 新規の購入予定メモを追加できるか（件数上限）。
+  bool canAddPurchaseMemo(UsageSummary summary) =>
+      summary.maxPurchaseMemos <= 0 ||
+      summary.purchaseMemoCount < summary.maxPurchaseMemos;
+
+  /// 新規追加をブロックする理由（無ければ null）。編集・画像変更は止めない。
+  String? blockedReasonForNewMemo(UsageSummary summary) {
+    if (canAddPurchaseMemo(summary)) return null;
+    return summary.isPremium
+        ? 'プレミアムプランでは購入予定メモを${summary.maxPurchaseMemos}件まで保存できます。不要なメモを削除してください。'
+        : '無料プランでは購入予定メモを${summary.maxPurchaseMemos}件まで保存できます。不要なメモを削除してください。';
+  }
+
+  String purchaseMemoLabel(UsageSummary summary) =>
+      '${summary.purchaseMemoCount} / ${summary.maxPurchaseMemos} 件';
 }

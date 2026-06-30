@@ -46,6 +46,13 @@ class UsageRepository {
           ((row['thumbnail_size_bytes'] as num?)?.toInt() ?? 0),
     );
 
+    // 購入予定メモ数（全ステータス・本人のみ。RLSで own のみ）
+    final memoRows = await _db
+        .from('purchase_memos')
+        .select('id')
+        .eq('user_id', _uid);
+    final purchaseMemoCount = (memoRows as List).length;
+
     final limits = isPremium ? UsageLimits.premium : UsageLimits.free;
     return UsageSummary(
       itemCount: itemCount,
@@ -55,6 +62,8 @@ class UsageRepository {
       maxStorageBytes: limits.maxStorageBytes,
       isPremium: isPremium,
       plan: plan,
+      purchaseMemoCount: purchaseMemoCount,
+      maxPurchaseMemos: limits.maxPurchaseMemos,
     );
   }
 }

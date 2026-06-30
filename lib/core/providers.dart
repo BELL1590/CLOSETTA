@@ -127,6 +127,39 @@ final wardrobeSignedUrlProvider =
   return ref.read(signedUrlCacheServiceProvider).getUrl(storagePath);
 });
 
+/// 購入予定メモ画像の signed URL（private bucket・storagePath単位でキャッシュ）。
+final memoSignedUrlCacheServiceProvider = Provider<SignedUrlCacheService>((ref) {
+  return SignedUrlCacheService(
+    (path) => ref.read(purchaseMemoRepositoryProvider).signedImageUrl(path),
+  );
+});
+
+final memoSignedUrlProvider =
+    FutureProvider.family<String?, String>((ref, storagePath) async {
+  return ref.read(memoSignedUrlCacheServiceProvider).getUrl(storagePath);
+});
+
+/// 購入予定メモ系の再読込（追加/削除後に使用状況も更新する）。
+void invalidatePurchaseMemos(WidgetRef ref) {
+  ref.invalidate(purchaseMemosProvider);
+  ref.invalidate(usageSummaryProvider);
+}
+
+/// メモ画像のキャッシュ（signed URL）を破棄する。
+void evictMemoImageCache(
+  WidgetRef ref, {
+  String? imageStoragePath,
+  String? thumbnailStoragePath,
+}) {
+  final cache = ref.read(memoSignedUrlCacheServiceProvider);
+  for (final path in [imageStoragePath, thumbnailStoragePath]) {
+    if (path == null || path.isEmpty) continue;
+    cache.invalidate(path);
+    ref.invalidate(memoSignedUrlProvider(path));
+    CachedNetworkImage.evictFromCache('', cacheKey: path);
+  }
+}
+
 /// 使用状況（Phase 5.17）
 final usageRepositoryProvider = Provider((_) => UsageRepository());
 final usageLimitServiceProvider = Provider((_) => UsageLimitService());

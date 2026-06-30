@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../domain/services/auth_controller.dart';
 import '../providers.dart';
 import '../../data/models/outfit.dart';
+import '../../data/models/purchase_memo.dart';
 import '../../data/models/wardrobe_item.dart';
 import '../../features/auth/screens/auth_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
@@ -160,7 +161,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     GoRoute(
       path: RouteNames.purchaseMemoForm,
       parentNavigatorKey: _rootKey,
-      builder: (_, __) => const PurchaseMemoFormScreen(),
+      builder: (_, state) {
+        final extra = state.extra;
+        final memo = (extra is Map) ? extra['memo'] as PurchaseMemo? : null;
+        return PurchaseMemoFormScreen(memo: memo);
+      },
     ),
     GoRoute(
       path: RouteNames.shareCard,

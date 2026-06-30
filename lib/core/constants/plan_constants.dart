@@ -30,6 +30,15 @@ class PurchaseMemoStatus {
     'skipped': '見送り',
   };
 
+  /// 1行固定セグメント用の短縮ラベル（内部値は変えない・Phase 5.21）。
+  static const Map<String, String> shortLabels = {
+    'considering': '検討',
+    'hold': '保留',
+    'planned': '買う',
+    'purchased': '済',
+    'skipped': '見送り',
+  };
+
   static List<String> get keys => labels.keys.toList();
 }
 

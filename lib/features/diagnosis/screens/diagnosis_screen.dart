@@ -51,16 +51,11 @@ class DiagnosisScreen extends ConsumerWidget {
             premiumOnly: true,
             onTap: () => _premiumNotice(context),
           ),
-          DiagnosisMenuCard(
-            icon: Icons.shopping_cart_outlined,
-            title: '買い物前チェック',
-            subtitle: '購入予定と手持ちの相性をAI確認',
-            onTap: () => context.push(RouteNames.purchaseMemo),
-          ),
+          // Phase 5.21：買い物前チェックは購入予定メモに一本化（独立カードは廃止）
           DiagnosisMenuCard(
             icon: Icons.note_alt_outlined,
             title: '購入予定メモ',
-            subtitle: '欲しいものを記録して買いすぎ防止',
+            subtitle: '気になるアイテムを保存して、買う前に本当に必要か見直せます。',
             onTap: () => context.push(RouteNames.purchaseMemo),
           ),
           const SizedBox(height: 4),

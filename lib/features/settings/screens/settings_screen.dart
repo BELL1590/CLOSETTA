@@ -93,6 +93,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final tokens = ref.watch(designTokensProvider);
 
     return Scaffold(
+      backgroundColor: colors.background,
       appBar: AppBar(title: const Text('設定')),
       body: ListView(
         padding: EdgeInsets.all(tokens.screenPadding),

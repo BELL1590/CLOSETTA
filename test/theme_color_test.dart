@@ -32,9 +32,32 @@ void main() {
   });
 
   group('ColorTokens.forColor', () {
-    test('closettaPink と mint で primary が異なる', () {
+    final all = [
+      for (final c in AppThemeColor.values) ColorTokens.forColor(c),
+    ];
+
+    test('closettaPink と mint で primary・background が異なる', () {
       expect(ColorTokens.closettaPink.primary,
           isNot(ColorTokens.mint.primary));
+      expect(ColorTokens.closettaPink.background,
+          isNot(ColorTokens.mint.background));
+    });
+    test('closettaPink と lavender で primary が異なる', () {
+      expect(ColorTokens.closettaPink.primary,
+          isNot(ColorTokens.lavender.primary));
+    });
+    test('5色すべてで background / cardBackground / border が定義される', () {
+      for (final t in all) {
+        expect(t.background, isNotNull);
+        expect(t.cardBackground, isNotNull);
+        expect(t.border, isNotNull);
+      }
+    });
+    test('cardBackground は background 以上の明るさ（読みやすさ）', () {
+      for (final t in all) {
+        expect(t.cardBackground.computeLuminance(),
+            greaterThanOrEqualTo(t.background.computeLuminance()));
+      }
     });
     test('forColor が対応する値を返す', () {
       expect(ColorTokens.forColor(AppThemeColor.lavender),

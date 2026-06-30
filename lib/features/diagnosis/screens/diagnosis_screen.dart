@@ -21,7 +21,9 @@ class DiagnosisScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = ref.watch(colorTokensProvider);
     return Scaffold(
+      backgroundColor: colors.background,
       appBar: AppBar(title: const Text('診断')),
       body: ListView(
         padding: const EdgeInsets.all(16),

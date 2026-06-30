@@ -130,6 +130,7 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
     final visible = _visible(all);
 
     return Scaffold(
+      backgroundColor: colors.background,
       appBar: _selectionMode
           ? AppBar(
               leading: IconButton(

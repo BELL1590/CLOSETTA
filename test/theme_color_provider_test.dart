@@ -30,7 +30,23 @@ void main() {
         isNot(ColorTokens.closettaPink.primary));
   });
 
-  test('未知の themeColor は closettaPink 扱い', () async {
+  test('テーマカラーで background が変わる', () async {
+    final pink = ProviderContainer();
+    addTearDown(pink.dispose);
+    await pink.read(currentProfileProvider.future);
+
+    final mintC = ProviderContainer(overrides: [
+      currentProfileProvider.overrideWith(
+          (ref) async => const UserProfile(id: 'u', themeColor: 'mint')),
+    ]);
+    addTearDown(mintC.dispose);
+    await mintC.read(currentProfileProvider.future);
+
+    expect(pink.read(colorTokensProvider).background,
+        isNot(mintC.read(colorTokensProvider).background));
+  });
+
+  test('未知値は closettaPink の background になる', () async {
     final c = ProviderContainer(overrides: [
       currentProfileProvider.overrideWith(
           (ref) async => const UserProfile(id: 'u', themeColor: 'neon')),
@@ -39,5 +55,7 @@ void main() {
     await c.read(currentProfileProvider.future);
 
     expect(c.read(themeColorProvider), AppThemeColor.closettaPink);
+    expect(c.read(colorTokensProvider).background,
+        ColorTokens.closettaPink.background);
   });
 }

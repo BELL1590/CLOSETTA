@@ -128,6 +128,7 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
     final visible = _visible(all);
 
     return Scaffold(
+      backgroundColor: colors.background,
       appBar: _selectionMode
           ? AppBar(
               leading: IconButton(

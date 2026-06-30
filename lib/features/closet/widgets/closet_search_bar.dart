@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/providers.dart';
 
-/// クローゼットの検索バー（Phase 5.19）。
-/// 角丸・アイボリー背景・薄ベージュ枠線の柔らかい印象。
-/// コントローラは呼び出し側（画面State）が保持し、条件クリアで clear する。
-class ClosetSearchBar extends StatelessWidget {
+/// クローゼットの検索バー（Phase 5.19 / 5.24.2）。
+/// 角丸・テーマカラー追従。コントローラは呼び出し側が保持し、条件クリアで clear する。
+class ClosetSearchBar extends ConsumerWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
 
@@ -15,18 +15,21 @@ class ClosetSearchBar extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = ref.watch(colorTokensProvider);
     final hasText = controller.text.isNotEmpty;
     return TextField(
       controller: controller,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
+      style: TextStyle(color: colors.textMain),
       decoration: InputDecoration(
         hintText: 'アイテム名・色・ブランドで検索',
-        prefixIcon: const Icon(Icons.search, color: AppColors.textSub),
+        hintStyle: TextStyle(color: colors.textSubtle),
+        prefixIcon: Icon(Icons.search, color: colors.textSubtle),
         suffixIcon: hasText
             ? IconButton(
-                icon: const Icon(Icons.close, size: 18, color: AppColors.textSub),
+                icon: Icon(Icons.close, size: 18, color: colors.textSubtle),
                 tooltip: '検索をクリア',
                 onPressed: () {
                   controller.clear();
@@ -35,20 +38,20 @@ class ClosetSearchBar extends StatelessWidget {
               )
             : null,
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: colors.inputBackground,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: colors.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: colors.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: AppColors.primary),
+          borderSide: BorderSide(color: colors.primary),
         ),
       ),
     );

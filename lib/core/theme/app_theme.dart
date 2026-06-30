@@ -1,48 +1,53 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'color_tokens.dart';
 
-/// アプリ共通テーマ（やわらかい・丸角カード・余白多め）
+/// アプリ共通テーマ（やわらかい・丸角カード・余白多め）。
+/// Phase 5.24.2：ColorTokens から構築し、テーマカラーを全体へ反映する。
 class AppTheme {
-  static ThemeData get light {
+  /// 後方互換（CLOSETTAピンク）。
+  static ThemeData get light => fromTokens(ColorTokens.closettaPink);
+
+  static ThemeData fromTokens(ColorTokens c) {
     final base = ThemeData.light(useMaterial3: true);
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      primary: AppColors.primary,
-      surface: AppColors.surface,
+      seedColor: c.primary,
+      primary: c.primary,
+      surface: c.cardBackground,
       brightness: Brightness.light,
-    ).copyWith(secondary: AppColors.accent, error: AppColors.warning);
+    ).copyWith(secondary: c.accent, error: AppColors.warning);
 
     return base.copyWith(
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: AppColors.background,
-      primaryColor: AppColors.primary,
+      scaffoldBackgroundColor: c.background,
+      primaryColor: c.primary,
       textTheme: base.textTheme.apply(
-        bodyColor: AppColors.textMain,
-        displayColor: AppColors.textMain,
+        bodyColor: c.textMain,
+        displayColor: c.textMain,
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.textMain,
+      appBarTheme: AppBarTheme(
+        backgroundColor: c.background,
+        foregroundColor: c.textMain,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: AppColors.textMain,
+          color: c.textMain,
           fontSize: 20,
           fontWeight: FontWeight.w700,
         ),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.surface,
+        color: c.cardBackground,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: c.border),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: c.primary,
           foregroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size.fromHeight(52),
@@ -53,51 +58,55 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primaryDark,
+          foregroundColor: c.primaryDark,
           minimumSize: const Size.fromHeight(52),
-          side: const BorderSide(color: AppColors.primary),
+          side: BorderSide(color: c.primary),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: c.primaryDark),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: c.inputBackground,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: c.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: c.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: BorderSide(color: c.primary, width: 1.5),
         ),
       ),
       chipTheme: base.chipTheme.copyWith(
-        backgroundColor: AppColors.surface,
-        selectedColor: AppColors.accent,
-        side: const BorderSide(color: AppColors.border),
+        backgroundColor: c.surface,
+        selectedColor: c.selectedBackground,
+        side: BorderSide(color: c.border),
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        labelStyle: const TextStyle(color: AppColors.textMain),
+        labelStyle: TextStyle(color: c.textMain),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: AppColors.surface,
-        selectedItemColor: AppColors.primaryDark,
-        unselectedItemColor: AppColors.textSub,
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: c.surface,
+        selectedItemColor: c.primaryDark,
+        unselectedItemColor: c.textSubtle,
         type: BottomNavigationBarType.fixed,
         showUnselectedLabels: true,
         // 「クローゼット」が5タブでも1行に収まるようコンパクトに
-        selectedLabelStyle:
-            TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: -0.6),
-        unselectedLabelStyle: TextStyle(fontSize: 11, letterSpacing: -0.6),
+        selectedLabelStyle: const TextStyle(
+            fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: -0.6),
+        unselectedLabelStyle:
+            const TextStyle(fontSize: 11, letterSpacing: -0.6),
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.border, space: 1),
+      dividerTheme: DividerThemeData(color: c.border, space: 1),
     );
   }
 }

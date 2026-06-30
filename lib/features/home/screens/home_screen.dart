@@ -28,6 +28,7 @@ class HomeScreen extends ConsumerWidget {
     debugPrint('[home] weather state: $weatherAsync');
 
     return Scaffold(
+      backgroundColor: colors.background,
       appBar: AppBar(
         title: const Text('CLOSETTA'),
         // 右上に小さなAIクレジット残数チップのみ（CTA/誘導カードは出さない）

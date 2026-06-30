@@ -33,7 +33,8 @@ class PurchaseMemoCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accent = ref.watch(colorTokensProvider).primary;
+    final colors = ref.watch(colorTokensProvider);
+    final accent = colors.primary;
     final m = memo;
     final checked = m.checkedCount;
 
@@ -53,12 +54,10 @@ class PurchaseMemoCard extends ConsumerWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: selected
-              ? accent.withValues(alpha: 0.10)
-              : AppColors.surface,
+          color: selected ? colors.selectedBackground : colors.cardBackground,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? accent : AppColors.border,
+            color: selected ? colors.selectedBorder : colors.border,
             width: selected ? 2 : 1,
           ),
         ),

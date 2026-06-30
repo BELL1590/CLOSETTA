@@ -20,7 +20,8 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: color ?? AppColors.surface,
+      // color 未指定なら CardTheme（= テーマカラーの cardBackground）に従う。
+      color: color ?? Theme.of(context).cardTheme.color ?? AppColors.surface,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

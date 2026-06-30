@@ -25,7 +25,7 @@ class AiCreditChip extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: colors.background,
+            color: colors.selectedBackground,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: colors.border),
           ),

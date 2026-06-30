@@ -24,7 +24,7 @@ class WardrobeItemCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accent = ref.watch(colorTokensProvider).primary;
+    final colors = ref.watch(colorTokensProvider);
     return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -41,15 +41,16 @@ class WardrobeItemCard extends ConsumerWidget {
                   DecoratedBox(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: accent, width: 3),
-                      color: accent.withValues(alpha: 0.18),
+                      border:
+                          Border.all(color: colors.selectedBorder, width: 3),
+                      color: colors.selectedBackground.withValues(alpha: 0.65),
                     ),
                   ),
                 if (selectionMode)
                   Positioned(
                     top: 6,
                     right: 6,
-                    child: _checkBadge(selected, accent),
+                    child: _checkBadge(selected, colors.primary),
                   ),
               ],
             ),

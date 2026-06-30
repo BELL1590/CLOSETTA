@@ -35,6 +35,7 @@ import 'theme/app_design_theme.dart';
 import 'theme/app_theme_color.dart';
 import 'theme/color_tokens.dart';
 import 'theme/design_tokens.dart';
+import 'theme/theme_color_cache.dart';
 import '../shared/services/image_pick_service.dart';
 import '../shared/services/recent_image_preview_cache.dart';
 import '../shared/services/signed_url_cache_service.dart';
@@ -108,10 +109,21 @@ final designTokensProvider = Provider<DesignTokens>((ref) {
   return DesignTokens.forTheme(ref.watch(designThemeProvider));
 });
 
-/// テーマカラー（Phase 5.24.1）。currentProfile から取得。未設定/未知は closettaPink。
+/// テーマカラーの補助キャッシュ（Phase 5.25.1・SharedPreferences）。
+final themeColorCacheProvider =
+    Provider<ThemeColorCache>((_) => const ThemeColorCache());
+
+/// 起動直後（プロフィール取得前）に使う前回テーマカラー。main で seed する。
+final cachedThemeColorProvider =
+    StateProvider<AppThemeColor>((_) => AppThemeColor.closettaPink);
+
+/// テーマカラー（Phase 5.24.1 / 5.25.1）。
+/// 優先順位：1) users.theme_color（取得済み）→ 2) 前回色キャッシュ → 3) closettaPink。
 final themeColorProvider = Provider<AppThemeColor>((ref) {
   final profile = ref.watch(currentProfileProvider).valueOrNull;
-  return AppThemeColor.fromValue(profile?.themeColor);
+  if (profile != null) return AppThemeColor.fromValue(profile.themeColor);
+  // プロフィール未取得時は前回色（キャッシュ）で起動画面を表示する。
+  return ref.watch(cachedThemeColorProvider);
 });
 
 final colorTokensProvider = Provider<ColorTokens>((ref) {

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/app_theme_color.dart';
+import 'data/models/user_profile.dart';
 
 class ClosettaApp extends ConsumerWidget {
   const ClosettaApp({super.key});
@@ -11,6 +13,16 @@ class ClosettaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    // プロフィール取得後は users.theme_color を正としてキャッシュへ同期（Phase 5.25.1）。
+    ref.listen<AsyncValue<UserProfile?>>(currentProfileProvider, (_, next) {
+      next.whenData((u) {
+        if (u == null) return;
+        final c = AppThemeColor.fromValue(u.themeColor);
+        ref.read(cachedThemeColorProvider.notifier).state = c;
+        // 補助キャッシュ保存は fire-and-forget（失敗してもアプリを止めない）。
+        ref.read(themeColorCacheProvider).saveLastThemeColor(c);
+      });
+    });
     // テーマカラーを ThemeData 全体へ反映（Phase 5.24.2）。
     final colors = ref.watch(colorTokensProvider);
     return MaterialApp.router(

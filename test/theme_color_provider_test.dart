@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:closetta/core/providers.dart';
 import 'package:closetta/core/theme/app_theme_color.dart';
 import 'package:closetta/core/theme/color_tokens.dart';
@@ -44,6 +46,28 @@ void main() {
 
     expect(pink.read(colorTokensProvider).background,
         isNot(mintC.read(colorTokensProvider).background));
+  });
+
+  test('プロフィール未取得時はキャッシュ色を使う', () async {
+    final c = ProviderContainer(overrides: [
+      currentProfileProvider
+          .overrideWith((ref) => Completer<UserProfile?>().future),
+      cachedThemeColorProvider.overrideWith((ref) => AppThemeColor.lavender),
+    ]);
+    addTearDown(c.dispose);
+    // future は完了させない（取得前の状態）。
+    expect(c.read(themeColorProvider), AppThemeColor.lavender);
+  });
+
+  test('プロフィール取得後は users.theme_color を優先（キャッシュより上）', () async {
+    final c = ProviderContainer(overrides: [
+      currentProfileProvider
+          .overrideWith((ref) async => const UserProfile(id: 'u', themeColor: 'mint')),
+      cachedThemeColorProvider.overrideWith((ref) => AppThemeColor.lavender),
+    ]);
+    addTearDown(c.dispose);
+    await c.read(currentProfileProvider.future);
+    expect(c.read(themeColorProvider), AppThemeColor.mint);
   });
 
   test('未知値は closettaPink の background になる', () async {

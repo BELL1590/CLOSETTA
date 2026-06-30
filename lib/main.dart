@@ -21,6 +21,14 @@ Future<void> main() async {
   await SupabaseClientProvider.initialize();
 
   final container = ProviderContainer();
+  // 前回のテーマカラーを起動画面に反映（プロフィール取得前のフォールバック）。
+  try {
+    final last =
+        await container.read(themeColorCacheProvider).readLastThemeColor();
+    container.read(cachedThemeColorProvider.notifier).state = last;
+  } catch (_) {
+    // 補助キャッシュのため、失敗しても標準色で起動継続。
+  }
   container.read(analyticsServiceProvider).log(AppEvents.appOpen);
 
   runApp(

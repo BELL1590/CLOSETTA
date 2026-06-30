@@ -72,6 +72,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (selected == null || selected == current || !mounted) return;
     try {
       await ref.read(userRepositoryProvider).updateThemeColor(selected);
+      // 補助キャッシュも更新（次回起動の起動画面に反映）。即時反映用に state も更新。
+      // 保存は fire-and-forget（内部で try/catch 済み・失敗してもユーザー操作は成功扱い）。
+      ref.read(cachedThemeColorProvider.notifier).state = selected;
+      ref.read(themeColorCacheProvider).saveLastThemeColor(selected);
       ref.invalidate(currentProfileProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

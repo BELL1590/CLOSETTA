@@ -21,6 +21,8 @@ class UserProfile {
   final double? weatherLon;
   final String? weatherLocationSource;
   final String? municipalityCode;
+  // 見た目テーマ（Phase 5.24）。'standard' | 'compact' | 'soft'。未設定は standard。
+  final String designTheme;
 
   const UserProfile({
     required this.id,
@@ -42,6 +44,7 @@ class UserProfile {
     this.weatherLon,
     this.weatherLocationSource,
     this.municipalityCode,
+    this.designTheme = 'standard',
   });
 
   bool get isPremium => plan == 'premium';
@@ -59,6 +62,7 @@ class UserProfile {
     double? weatherLon,
     String? weatherLocationSource,
     String? municipalityCode,
+    String? designTheme,
   }) {
     return UserProfile(
       id: id,
@@ -81,6 +85,7 @@ class UserProfile {
       weatherLocationSource:
           weatherLocationSource ?? this.weatherLocationSource,
       municipalityCode: municipalityCode ?? this.municipalityCode,
+      designTheme: designTheme ?? this.designTheme,
     );
   }
 
@@ -108,6 +113,7 @@ class UserProfile {
       weatherLon: (map['weather_lon'] as num?)?.toDouble(),
       weatherLocationSource: map['weather_location_source'] as String?,
       municipalityCode: map['municipality_code'] as String?,
+      designTheme: (map['design_theme'] as String?) ?? 'standard',
     );
   }
 
@@ -130,5 +136,6 @@ class UserProfile {
         'city': city,
         'region_name': regionName,
         'weather_area': weatherArea,
+        'design_theme': designTheme,
       };
 }

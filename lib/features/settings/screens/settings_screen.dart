@@ -7,9 +7,11 @@ import '../../../config/env.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_design_theme.dart';
 import '../../../data/models/user_profile.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
+import '../widgets/design_theme_sheet.dart';
 import '../widgets/region_edit_sheet.dart';
 import '../widgets/usage_summary_card.dart';
 
@@ -65,14 +67,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _onEditDesign(AppDesignTheme current) async {
+    final selected = await showDesignThemeSheet(context, current: current);
+    if (selected == null || selected == current || !mounted) return;
+    try {
+      await ref.read(userRepositoryProvider).updateDesignTheme(selected);
+      ref.invalidate(currentProfileProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('デザインを変更しました')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('デザインの変更に失敗しました。もう一度お試しください。')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final userAsync = ref.watch(currentProfileProvider);
+    final designTheme = ref.watch(designThemeProvider);
+    final tokens = ref.watch(designTokensProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('設定')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(tokens.screenPadding),
         children: [
           userAsync.maybeWhen(
             data: (u) => AppCard(
@@ -107,6 +129,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           // 使用状況（Phase 5.17）
           const UsageSummaryCard(),
+          const SizedBox(height: 16),
+
+          // デザイン（Phase 5.24）
+          AppCard(
+            child: _tile(
+              Icons.palette_outlined,
+              'デザイン',
+              subtitle: '現在：${designTheme.label}',
+              onTap: () => _onEditDesign(designTheme),
+            ),
+          ),
           const SizedBox(height: 16),
 
           // 課金スタブ

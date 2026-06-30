@@ -122,6 +122,7 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
   @override
   Widget build(BuildContext context) {
     final itemsAsync = ref.watch(allItemsProvider);
+    final tokens = ref.watch(designTokensProvider);
     final all = itemsAsync.valueOrNull ?? const <WardrobeItem>[];
     final visible = _visible(all);
 
@@ -164,7 +165,8 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
         children: [
           // 検索バー
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            padding: EdgeInsets.fromLTRB(tokens.screenPadding, 8,
+                tokens.screenPadding, 4),
             child: ClosetSearchBar(
               controller: _searchController,
               onChanged: (q) => _onFilterChanged(() => _searchQuery = q),

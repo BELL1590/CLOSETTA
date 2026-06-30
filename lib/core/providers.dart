@@ -31,6 +31,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../domain/services/share_card_render_service.dart';
 import '../domain/services/usage_limit_service.dart';
 import '../domain/services/weather_service.dart';
+import 'theme/app_design_theme.dart';
+import 'theme/design_tokens.dart';
 import '../shared/services/image_pick_service.dart';
 import '../shared/services/recent_image_preview_cache.dart';
 import '../shared/services/signed_url_cache_service.dart';
@@ -92,6 +94,16 @@ final creditBalanceProvider = FutureProvider<CreditBalance>((ref) async {
 final todayWeatherProvider = FutureProvider<WeatherContext?>((ref) async {
   final user = await ref.watch(currentProfileProvider.future);
   return ref.read(weatherServiceProvider).todayWeather(user);
+});
+
+/// 見た目テーマ（Phase 5.24）。currentProfile から取得。未設定/未知は standard。
+final designThemeProvider = Provider<AppDesignTheme>((ref) {
+  final profile = ref.watch(currentProfileProvider).valueOrNull;
+  return AppDesignTheme.fromValue(profile?.designTheme);
+});
+
+final designTokensProvider = Provider<DesignTokens>((ref) {
+  return DesignTokens.forTheme(ref.watch(designThemeProvider));
 });
 
 /// クローゼットのカテゴリフィルタ

@@ -1,5 +1,6 @@
 import '../../config/env.dart';
 import '../../core/constants/weather_constants.dart';
+import '../../core/theme/app_design_theme.dart';
 import '../../shared/data/japan_municipalities.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
@@ -65,6 +66,19 @@ class UserRepository {
   Future<void> updateUserProfile(Map<String, dynamic> patch) async {
     if (Env.useMock) return;
     await _db.from('users').update(patch).eq('id', _uid);
+  }
+
+  /// 見た目テーマを更新（Phase 5.24）。本人のみ・updated_at も更新。
+  Future<void> updateDesignTheme(AppDesignTheme theme) async {
+    if (Env.useMock) {
+      MockData.instance.user =
+          MockData.instance.user.copyWith(designTheme: theme.value);
+      return;
+    }
+    await _db.from('users').update({
+      'design_theme': theme.value,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', _uid);
   }
 
   /// プラン切替（v1スタブ）

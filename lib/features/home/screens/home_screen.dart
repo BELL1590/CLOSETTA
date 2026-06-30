@@ -23,6 +23,7 @@ class HomeScreen extends ConsumerWidget {
     final weatherAsync = ref.watch(todayWeatherProvider);
     final itemsAsync = ref.watch(allItemsProvider);
     final userAsync = ref.watch(currentProfileProvider);
+    final tokens = ref.watch(designTokensProvider);
     debugPrint('[home] weather state: $weatherAsync');
 
     return Scaffold(
@@ -33,7 +34,8 @@ class HomeScreen extends ConsumerWidget {
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+          padding: EdgeInsets.fromLTRB(
+              tokens.screenPadding, 12, tokens.screenPadding, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -77,7 +79,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                         error: (_, __) => const WeatherUnavailableCard(),
                       ),
-                      const SizedBox(height: 14),
+                      SizedBox(height: tokens.sectionGap),
 
                       // 2. メインCTA
                       TodayOutfitCard(onTap: () {
@@ -86,7 +88,7 @@ class HomeScreen extends ConsumerWidget {
                             .log(AppEvents.aiOutfitButtonTapped);
                         context.push(RouteNames.aiOutfit);
                       }),
-                      const SizedBox(height: 14),
+                      SizedBox(height: tokens.sectionGap),
 
                       // 3. サマリーカード3つ
                       itemsAsync.when(
@@ -97,7 +99,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                         error: (_, __) => const SizedBox.shrink(),
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: tokens.sectionGap),
 
                       // 4. クイックアクション
                       const SectionTitle('クイックアクション'),

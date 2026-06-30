@@ -124,6 +124,7 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(purchaseMemosProvider);
+    final tokens = ref.watch(designTokensProvider);
     final all = async.valueOrNull ?? const <PurchaseMemo>[];
     final visible = _visible(all);
 
@@ -166,7 +167,8 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            padding: EdgeInsets.fromLTRB(
+                tokens.screenPadding, 8, tokens.screenPadding, 4),
             child: PurchaseMemoSearchBar(
               controller: _searchController,
               onChanged: (q) => _onFilterChanged(() => _query = q),

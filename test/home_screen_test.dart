@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:closetta/app.dart';
 import 'package:closetta/core/providers.dart';
+import 'package:closetta/data/models/credit_balance.dart';
 import 'package:closetta/data/models/weather_context.dart';
 import 'package:closetta/features/home/widgets/ad_banner_placeholder.dart';
 import 'package:closetta/features/home/widgets/ai_credit_chip.dart';
@@ -68,6 +69,32 @@ void main() {
     expect(find.textContaining('AIクレジット'), findsNothing);
     // CTA は重複しない
     expect(find.text('今日のコーデを作る'), findsOneWidget);
+  });
+
+  testWidgets('AIクレジット loading 時も常に表示（AI --回）', (tester) async {
+    await _pumpHome(tester, overrides: [
+      creditBalanceProvider
+          .overrideWith((ref) => Completer<CreditBalance>().future),
+    ]);
+
+    expect(find.byType(AiCreditChip), findsOneWidget);
+    expect(find.text('AI --回'), findsOneWidget);
+    // 他要素は壊れない
+    expect(find.byType(WeatherCard), findsOneWidget);
+    expect(find.byType(AdBannerPlaceholder), findsOneWidget);
+    expect(find.text('今日のコーデを作る'), findsOneWidget);
+  });
+
+  testWidgets('AIクレジット error 時も常に表示（AI --回・throwしない）',
+      (tester) async {
+    await _pumpHome(tester, overrides: [
+      creditBalanceProvider.overrideWith((ref) async => throw Exception('x')),
+    ]);
+
+    expect(find.byType(AiCreditChip), findsOneWidget);
+    expect(find.text('AI --回'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(WeatherCard), findsOneWidget);
   });
 
   testWidgets('天気取得失敗時もエラー表示カードが出る（WeatherCardは出ない）',

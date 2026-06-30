@@ -2,19 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/constants/plan_constants.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/purchase_memo.dart';
 import '../../../shared/widgets/app_empty_state.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../purchase_memo_filter_logic.dart';
 import '../widgets/purchase_memo_card.dart';
-import '../widgets/purchase_memo_status_selector.dart';
+import '../widgets/purchase_memo_filter_bar.dart';
+import '../widgets/purchase_memo_search_bar.dart';
 
-/// PurchaseMemoScreen（Phase 5.21 / 5.22）
-/// 診断タブの買い物機能は購入予定メモに一本化。
-/// ステータスは1行固定セグメントで絞り込み、複数選択・一括削除に対応。
+/// PurchaseMemoScreen（Phase 5.21〜5.23）
+/// 検索 + ステータス/カテゴリ/サブカテゴリ/優先度/チェック フィルター + 並び替え +
+/// 複数選択 + 一括削除。フィルターはすべてローカル（全件取得 → 画面内Stateで絞り込み）。
 class PurchaseMemoScreen extends ConsumerStatefulWidget {
   const PurchaseMemoScreen({super.key});
 
@@ -23,19 +24,66 @@ class PurchaseMemoScreen extends ConsumerStatefulWidget {
 }
 
 class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
-  String _status = PurchaseMemoStatus.keys.first; // 'considering'
+  // --- 検索・フィルター・並び替え（画面内State・永続化なし） ---
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+  String? _statusFilter; // null = すべて
+  String? _category; // null = すべて
+  String? _subcategory; // null = すべて
+  String? _priority; // null=すべて / kMemoPriorityUnset=未設定 / low/mid/high
+  PurchaseMemoCheckFilter _check = PurchaseMemoCheckFilter.all;
+  PurchaseMemoSort _sort = PurchaseMemoSort.newest;
 
+  // --- 複数選択・一括削除 ---
   bool _selectionMode = false;
   bool _deleting = false;
   final Set<String> _selected = {};
 
-  List<PurchaseMemo> _visible(List<PurchaseMemo> all) =>
-      all.where((m) => m.status == _status).toList();
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
-  void _onStatusChanged(String s) {
+  List<PurchaseMemo> _visible(List<PurchaseMemo> all) => applyMemoFilters(
+        items: all,
+        query: _query,
+        status: _statusFilter,
+        category: _category,
+        subcategory: _subcategory,
+        priority: _priority,
+        check: _check,
+        sort: _sort,
+      );
+
+  bool get _hasActiveFilters =>
+      _query.trim().isNotEmpty ||
+      _statusFilter != null ||
+      _category != null ||
+      _subcategory != null ||
+      _priority != null ||
+      _check != PurchaseMemoCheckFilter.all ||
+      _sort != PurchaseMemoSort.newest;
+
+  /// 検索条件を変えるときは選択状態を解除する（§10）。
+  void _onFilterChanged(VoidCallback apply) {
     setState(() {
-      _status = s;
-      // 絞り込みを変えたら選択は解除
+      apply();
+      _selected.clear();
+      _selectionMode = false;
+    });
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _searchController.clear();
+      _query = '';
+      _statusFilter = null;
+      _category = null;
+      _subcategory = null;
+      _priority = null;
+      _check = PurchaseMemoCheckFilter.all;
+      _sort = PurchaseMemoSort.newest;
       _selected.clear();
       _selectionMode = false;
     });
@@ -116,57 +164,113 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
             ),
       bottomNavigationBar: _selectionMode ? _deleteBar() : null,
       body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ステータスの1行固定セグメント（横スクロール・2段折り返しなし）
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-            child: PurchaseMemoStatusSelector(
-              selected: _status,
-              onChanged: _onStatusChanged,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: PurchaseMemoSearchBar(
+              controller: _searchController,
+              onChanged: (q) => _onFilterChanged(() => _query = q),
             ),
           ),
-          Expanded(
-            child: async.when(
-              loading: () => const AppLoading(),
-              error: (e, __) => Center(child: Text('読み込みに失敗しました\n$e')),
-              data: (_) {
-                if (visible.isEmpty) {
-                  return const AppEmptyState(
-                    icon: Icons.note_alt_outlined,
-                    title: 'このステータスのメモはありません',
-                    message: '気になるアイテムをメモしておくと、買いすぎ防止に役立ちます。',
-                  );
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                  itemCount: visible.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) {
-                    final m = visible[i];
-                    return PurchaseMemoCard(
-                      memo: m,
-                      selectionMode: _selectionMode,
-                      selected: _selected.contains(m.id),
-                      onTap: () {
-                        if (_selectionMode) {
-                          _toggle(m.id);
-                        } else {
-                          _onEdit(context, m);
-                        }
-                      },
-                      onLongPress:
-                          _selectionMode ? null : () => _enterSelection(m.id),
-                      onStatusChange: (s) => _changeStatus(m.id, s),
-                      onDelete: () => _confirmDeleteOne(m),
-                    );
-                  },
-                );
-              },
-            ),
+          PurchaseMemoFilterBar(
+            status: _statusFilter,
+            category: _category,
+            subcategory: _subcategory,
+            priority: _priority,
+            check: _check,
+            sort: _sort,
+            onStatus: (v) => _onFilterChanged(() => _statusFilter = v),
+            onCategory: (v) => _onFilterChanged(() {
+              _category = v;
+              _subcategory = null; // カテゴリ変更でサブカテゴリをリセット
+            }),
+            onSubcategory: (v) => _onFilterChanged(() => _subcategory = v),
+            onPriority: (v) => _onFilterChanged(() => _priority = v),
+            onCheck: (v) => _onFilterChanged(() => _check = v),
+            onSort: (v) => _onFilterChanged(() => _sort = v),
           ),
+          _toolbar(all.length, visible.length),
+          const Divider(height: 1),
+          Expanded(child: _content(async, all, visible)),
         ],
       ),
+    );
+  }
+
+  Widget _toolbar(int total, int shown) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 8, 2),
+      child: Row(
+        children: [
+          if (_hasActiveFilters)
+            Text('$total件中 $shown件を表示',
+                style: const TextStyle(fontSize: 12, color: AppColors.textSub))
+          else
+            Text('$total件',
+                style:
+                    const TextStyle(fontSize: 12, color: AppColors.textSub)),
+          const Spacer(),
+          if (_hasActiveFilters)
+            TextButton(
+              onPressed: _clearFilters,
+              child: const Text('条件をクリア'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _content(
+    AsyncValue<List<PurchaseMemo>> async,
+    List<PurchaseMemo> all,
+    List<PurchaseMemo> visible,
+  ) {
+    return async.when(
+      loading: () => const AppLoading(),
+      error: (e, __) => Center(child: Text('読み込みに失敗しました\n$e')),
+      data: (_) {
+        if (all.isEmpty) {
+          return const AppEmptyState(
+            icon: Icons.note_alt_outlined,
+            title: 'まだ購入予定のアイテムはありません',
+            message: '気になるアイテムをメモしておくと、買いすぎ防止に役立ちます。',
+          );
+        }
+        if (visible.isEmpty) {
+          return AppEmptyState(
+            icon: Icons.search_off,
+            title: '条件に合うメモが見つかりません',
+            message: '条件を変えて検索してみてください',
+            action: TextButton(
+              onPressed: _clearFilters,
+              child: const Text('条件をクリア'),
+            ),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+          itemCount: visible.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          itemBuilder: (_, i) {
+            final m = visible[i];
+            return PurchaseMemoCard(
+              memo: m,
+              selectionMode: _selectionMode,
+              selected: _selected.contains(m.id),
+              onTap: () {
+                if (_selectionMode) {
+                  _toggle(m.id);
+                } else {
+                  _onEdit(context, m);
+                }
+              },
+              onLongPress: _selectionMode ? null : () => _enterSelection(m.id),
+              onStatusChange: (s) => _changeStatus(m.id, s),
+              onDelete: () => _confirmDeleteOne(m),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -219,9 +323,8 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
     if (ok != true || !mounted) return;
 
     final all = ref.read(purchaseMemosProvider).valueOrNull ?? const [];
-    final targets = all
-        .where((m) => _selected.contains(m.id))
-        .toList(growable: false);
+    final targets =
+        all.where((m) => _selected.contains(m.id)).toList(growable: false);
     final ids = targets.map((m) => m.id).toList(growable: false);
 
     setState(() => _deleting = true);

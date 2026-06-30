@@ -89,10 +89,9 @@ void main() {
     await tester.tap(find.text('削除する'));
     await tester.pumpAndSettle();
 
-    // すべて削除 → 検討ステータスは空状態、選択モード解除
-    expect(find.text('このステータスのメモはありません'), findsOneWidget);
+    // すべて削除 → 登録0件の空状態、選択モード解除
+    expect(find.text('まだ購入予定のアイテムはありません'), findsOneWidget);
     expect(find.textContaining('件選択中'), findsNothing);
-    expect(MockData.instance.memos.where((m) => m.status == 'considering'),
-        isEmpty);
+    expect(MockData.instance.memos, isEmpty);
   });
 }

@@ -25,7 +25,6 @@ class HomeScreen extends ConsumerWidget {
     final userAsync = ref.watch(currentProfileProvider);
     final tokens = ref.watch(designTokensProvider);
     final colors = ref.watch(colorTokensProvider);
-    debugPrint('[home] weather state: $weatherAsync');
 
     return Scaffold(
       backgroundColor: colors.background,

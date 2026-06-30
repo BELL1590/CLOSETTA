@@ -20,9 +20,11 @@ import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_chip.dart';
+import '../../../shared/data/wardrobe_taxonomy.dart';
 import '../../../shared/widgets/app_text_field.dart';
 import '../widgets/category_selector.dart';
 import '../widgets/price_input_field.dart';
+import '../widgets/subcategory_selector.dart';
 import '../widgets/weather_tag_selector.dart';
 
 /// ItemFormScreen：服・小物の登録 / 編集
@@ -39,7 +41,6 @@ class ItemFormScreen extends ConsumerStatefulWidget {
 
 class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
   final _name = TextEditingController();
-  final _subCategory = TextEditingController();
   final _color = TextEditingController();
   final _pattern = TextEditingController();
   final _material = TextEditingController();
@@ -49,6 +50,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
   final _memo = TextEditingController();
 
   String _mainCategory = CategoryConstants.mainCategories.first;
+  String? _subCategory; // 選択式（未設定は null）
   final Set<String> _seasons = {};
   final Set<String> _scenes = {};
   String _condition = '新品';
@@ -76,7 +78,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     final it = widget.item ?? widget.prefill;
     if (it != null) {
       _name.text = it.itemName ?? '';
-      _subCategory.text = it.subCategory ?? '';
+      _subCategory = it.subCategory; // 未知の値も保持（編集で選び直せる）
       _color.text = it.color ?? '';
       _pattern.text = it.pattern ?? '';
       _material.text = it.material ?? '';
@@ -101,7 +103,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
   @override
   void dispose() {
     for (final c in [
-      _name, _subCategory, _color, _pattern, _material,
+      _name, _color, _pattern, _material,
       _brand, _price, _store, _memo,
     ]) {
       c.dispose();
@@ -273,7 +275,9 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         userId: '',
         itemName: _t(_name),
         mainCategory: _mainCategory,
-        subCategory: _t(_subCategory),
+        subCategory: (_subCategory != null && _subCategory!.trim().isEmpty)
+            ? null
+            : _subCategory,
         color: _t(_color),
         pattern: _t(_pattern),
         material: _t(_material),
@@ -445,9 +449,19 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
           const SizedBox(height: 12),
           CategorySelector(
               value: _mainCategory,
-              onChanged: (v) => setState(() => _mainCategory = v)),
+              onChanged: (v) => setState(() {
+                    _mainCategory = v;
+                    // 新カテゴリに属さないサブカテゴリはリセットする。
+                    if (!WardrobeTaxonomy.isKnownSubcategory(v, _subCategory)) {
+                      _subCategory = null;
+                    }
+                  })),
           const SizedBox(height: 12),
-          AppTextField(label: 'サブカテゴリ', controller: _subCategory, hint: '例: シャツ'),
+          SubcategorySelector(
+            mainCategory: _mainCategory,
+            value: _subCategory,
+            onChanged: (v) => setState(() => _subCategory = v),
+          ),
           const SizedBox(height: 12),
           AppTextField(label: '色', controller: _color, hint: '例: 白'),
           const SizedBox(height: 12),

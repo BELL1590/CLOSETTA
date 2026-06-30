@@ -1,19 +1,13 @@
-/// カテゴリ関連の定数
+import '../../shared/data/wardrobe_taxonomy.dart';
+
+/// カテゴリ関連の定数。
+/// 大カテゴリ・サブカテゴリ候補は WardrobeTaxonomy（Phase 5.19）を単一の出典とする。
 class CategoryConstants {
   // メインカテゴリ（ClosetScreen タブ / ItemForm）
-  static const List<String> mainCategories = [
-    'トップス',
-    'ボトムス',
-    'アウター',
-    '靴',
-    'バッグ',
-    '小物',
-    '雨具',
-    '防寒具',
-  ];
+  static List<String> get mainCategories => WardrobeTaxonomy.categoryValues;
 
   // クローゼットのフィルタタブ（先頭に「すべて」）
-  static const List<String> filterTabs = ['すべて', ...mainCategories];
+  static List<String> get filterTabs => ['すべて', ...mainCategories];
 
   // 「小物」として集計するカテゴリ（Home の小物数・仕様 §19.1）
   // 靴・バッグ・小物・雨具・防寒具を小物系として数える。
@@ -25,15 +19,7 @@ class CategoryConstants {
     '防寒具',
   ];
 
-  // カテゴリ別のサブカテゴリ候補（任意入力の補助）
-  static const Map<String, List<String>> subCategories = {
-    'トップス': ['Tシャツ', 'シャツ', 'ブラウス', 'ニット', 'カットソー'],
-    'ボトムス': ['パンツ', 'スカート', 'デニム', 'ショートパンツ'],
-    'アウター': ['ジャケット', 'コート', 'カーディガン', 'ブルゾン'],
-    '靴': ['スニーカー', 'パンプス', 'ブーツ', 'レインシューズ', 'サンダル'],
-    'バッグ': ['トート', 'ショルダー', 'リュック', 'ハンドバッグ'],
-    '小物': ['アクセサリー', '帽子', 'ベルト', 'ストール', '日傘'],
-    '雨具': ['折りたたみ傘', 'レインコート', 'レインシューズ'],
-    '防寒具': ['マフラー', '手袋', 'ニット帽', 'ヒートインナー'],
-  };
+  // カテゴリ別のサブカテゴリ候補（選択式・WardrobeTaxonomy 由来）
+  static Map<String, List<String>> get subCategories =>
+      WardrobeTaxonomy.subcategoryMap;
 }

@@ -8,10 +8,16 @@ import '../../../core/theme/app_colors.dart';
 import '../../../data/models/wardrobe_item.dart';
 import '../../../shared/widgets/app_empty_state.dart';
 import '../../../shared/widgets/app_loading.dart';
-import '../widgets/category_filter_bar.dart';
+import '../closet_filter_logic.dart';
+import '../widgets/closet_filter_bar.dart';
+import '../widgets/closet_search_bar.dart';
+import '../widgets/closet_sort_button.dart';
 import '../widgets/wardrobe_item_card.dart';
 
-/// ClosetScreen：カテゴリタブ + アイテム一覧 + 追加（30点制限）+ 複数選択/一括削除
+/// ClosetScreen（Phase 5.19）
+/// 検索 + カテゴリ/サブカテゴリ/シーズンフィルター + 並び替え + 複数選択/一括削除。
+/// フィルターはすべてローカル（全件取得 → 画面内Stateで絞り込み）。
+/// 30件制限は「全登録数」ベース（フィルター結果件数ではない）。
 class ClosetScreen extends ConsumerStatefulWidget {
   const ClosetScreen({super.key});
 
@@ -20,13 +26,68 @@ class ClosetScreen extends ConsumerStatefulWidget {
 }
 
 class _ClosetScreenState extends ConsumerState<ClosetScreen> {
+  // --- 検索・フィルター・並び替え（画面内State・永続化なし） ---
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _selectedCategory; // null = すべて
+  String? _selectedSubcategory; // null = すべて
+  String _selectedSeason = kClosetSeasonAll;
+  ClosetSort _selectedSort = ClosetSort.newest;
+
+  // --- 複数選択・一括削除 ---
   bool _selectionMode = false;
   bool _deleting = false;
   final Set<String> _selected = {};
 
-  List<WardrobeItem> get _visibleItems =>
-      ref.read(closetItemsProvider).valueOrNull ?? const [];
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
+  List<WardrobeItem> get _allItems =>
+      ref.read(allItemsProvider).valueOrNull ?? const [];
+
+  /// 現在のフィルター・並び替えを適用した「表示中」アイテム。
+  List<WardrobeItem> _visible(List<WardrobeItem> all) => applyClosetFilters(
+        items: all,
+        query: _searchQuery,
+        category: _selectedCategory,
+        subcategory: _selectedSubcategory,
+        season: _selectedSeason,
+        sort: _selectedSort,
+      );
+
+  bool get _hasActiveFilters =>
+      _searchQuery.trim().isNotEmpty ||
+      _selectedCategory != null ||
+      _selectedSubcategory != null ||
+      _selectedSeason != kClosetSeasonAll ||
+      _selectedSort != ClosetSort.newest;
+
+  /// 検索条件を変えるときは選択状態を解除する（§9）。
+  void _onFilterChanged(VoidCallback apply) {
+    setState(() {
+      apply();
+      _selected.clear();
+      _selectionMode = false;
+    });
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _searchController.clear();
+      _searchQuery = '';
+      _selectedCategory = null;
+      _selectedSubcategory = null;
+      _selectedSeason = kClosetSeasonAll;
+      _selectedSort = ClosetSort.newest;
+      _selected.clear();
+      _selectionMode = false;
+    });
+  }
+
+  // --- 選択モード ---
   void _enterSelection([String? itemId]) {
     setState(() {
       _selectionMode = true;
@@ -55,14 +116,15 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
     setState(() {
       _selected
         ..clear()
-        ..addAll(_visibleItems.map((e) => e.id));
+        ..addAll(_visible(_allItems).map((e) => e.id));
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final itemsAsync = ref.watch(closetItemsProvider);
-    final selectedCategory = ref.watch(selectedCategoryProvider);
+    final itemsAsync = ref.watch(allItemsProvider);
+    final all = itemsAsync.valueOrNull ?? const <WardrobeItem>[];
+    final visible = _visible(all);
 
     return Scaffold(
       appBar: _selectionMode
@@ -83,24 +145,12 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
           : AppBar(
               title: const Text('クローゼット'),
               actions: [
-                itemsAsync.maybeWhen(
-                  data: (items) => items.isEmpty
-                      ? const SizedBox.shrink()
-                      : TextButton(
-                          onPressed: () => _enterSelection(),
-                          child: const Text('選択'),
-                        ),
-                  orElse: () => const SizedBox.shrink(),
-                ),
+                if (all.isNotEmpty)
+                  TextButton(
+                    onPressed: () => _enterSelection(),
+                    child: const Text('選択'),
+                  ),
               ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(48),
-                child: CategoryFilterBar(
-                  selected: selectedCategory,
-                  onSelected: (v) =>
-                      ref.read(selectedCategoryProvider.notifier).state = v,
-                ),
-              ),
             ),
       floatingActionButton: _selectionMode
           ? null
@@ -111,51 +161,130 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
               label: const Text('追加', style: TextStyle(color: Colors.white)),
             ),
       bottomNavigationBar: _selectionMode ? _deleteBar() : null,
-      body: itemsAsync.when(
-        loading: () => const AppLoading(),
-        error: (e, __) => Center(child: Text('読み込みに失敗しました\n$e')),
-        data: (items) {
-          if (items.isEmpty) {
-            return AppEmptyState(
-              icon: Icons.checkroom,
-              title: 'まだ服が登録されていません',
-              message: 'まずはよく着る服を3点登録してみましょう。',
-              action: ElevatedButton.icon(
-                onPressed: () => _onAdd(context),
-                icon: const Icon(Icons.add),
-                label: const Text('服を登録する'),
-              ),
-            );
-          }
-          return GridView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.68,
+      body: Column(
+        children: [
+          // 検索バー
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: ClosetSearchBar(
+              controller: _searchController,
+              onChanged: (q) => _onFilterChanged(() => _searchQuery = q),
             ),
-            itemCount: items.length,
-            itemBuilder: (_, i) {
-              final item = items[i];
-              return WardrobeItemCard(
-                item: item,
-                selectionMode: _selectionMode,
-                selected: _selected.contains(item.id),
-                onTap: () {
-                  if (_selectionMode) {
-                    _toggle(item.id);
-                  } else {
-                    context.push(RouteNames.itemDetail, extra: item.id);
-                  }
-                },
-                onLongPress:
-                    _selectionMode ? null : () => _enterSelection(item.id),
-              );
-            },
-          );
-        },
+          ),
+          // カテゴリ / サブカテゴリ / シーズン
+          ClosetFilterBar(
+            selectedCategory: _selectedCategory,
+            selectedSubcategory: _selectedSubcategory,
+            selectedSeason: _selectedSeason,
+            onCategory: (c) => _onFilterChanged(() {
+              _selectedCategory = c;
+              _selectedSubcategory = null; // カテゴリ変更でサブカテゴリをリセット
+            }),
+            onSubcategory: (s) =>
+                _onFilterChanged(() => _selectedSubcategory = s),
+            onSeason: (s) => _onFilterChanged(() => _selectedSeason = s),
+          ),
+          // 並び替え + 件数 + 条件クリア
+          _toolbar(all.length, visible.length),
+          const Divider(height: 1),
+          Expanded(child: _content(itemsAsync, all, visible)),
+        ],
       ),
+    );
+  }
+
+  Widget _toolbar(int total, int shown) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 8, 2),
+      child: Row(
+        children: [
+          ClosetSortButton(
+            value: _selectedSort,
+            onChanged: (s) => _onFilterChanged(() => _selectedSort = s),
+          ),
+          const Spacer(),
+          if (_hasActiveFilters) ...[
+            Text('$total件中 $shown件を表示',
+                style:
+                    const TextStyle(fontSize: 12, color: AppColors.textSub)),
+            TextButton(
+              onPressed: _clearFilters,
+              child: const Text('条件をクリア'),
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text('$total件',
+                  style:
+                      const TextStyle(fontSize: 12, color: AppColors.textSub)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _content(
+    AsyncValue<List<WardrobeItem>> itemsAsync,
+    List<WardrobeItem> all,
+    List<WardrobeItem> visible,
+  ) {
+    return itemsAsync.when(
+      loading: () => const AppLoading(),
+      error: (e, _) => Center(child: Text('読み込みに失敗しました\n$e')),
+      data: (_) {
+        // 登録0件
+        if (all.isEmpty) {
+          return AppEmptyState(
+            icon: Icons.checkroom,
+            title: 'まだアイテムが登録されていません',
+            message: 'まずはよく着るアイテムを登録してみましょう。',
+            action: ElevatedButton.icon(
+              onPressed: () => _onAdd(context),
+              icon: const Icon(Icons.add),
+              label: const Text('アイテムを登録する'),
+            ),
+          );
+        }
+        // 検索・フィルター結果0件
+        if (visible.isEmpty) {
+          return AppEmptyState(
+            icon: Icons.search_off,
+            title: '条件に合うアイテムが見つかりません',
+            message: '条件を変えて検索してみてください',
+            action: TextButton(
+              onPressed: _clearFilters,
+              child: const Text('条件をクリア'),
+            ),
+          );
+        }
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.68,
+          ),
+          itemCount: visible.length,
+          itemBuilder: (_, i) {
+            final item = visible[i];
+            return WardrobeItemCard(
+              item: item,
+              selectionMode: _selectionMode,
+              selected: _selected.contains(item.id),
+              onTap: () {
+                if (_selectionMode) {
+                  _toggle(item.id);
+                } else {
+                  context.push(RouteNames.itemDetail, extra: item.id);
+                }
+              },
+              onLongPress:
+                  _selectionMode ? null : () => _enterSelection(item.id),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -207,8 +336,8 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
     );
     if (ok != true || !mounted) return;
 
-    // キャッシュ破棄に使うため、削除前に対象アイテムを保持
-    final targets = _visibleItems
+    // キャッシュ破棄に使うため、削除前に対象アイテムを保持（フィルター中でも可）
+    final targets = _visible(_allItems)
         .where((e) => _selected.contains(e.id))
         .toList(growable: false);
     final ids = targets.map((e) => e.id).toList(growable: false);
@@ -244,6 +373,7 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
   }
 
   Future<void> _onAdd(BuildContext context) async {
+    // 30件制限は「全登録数」で判定する（フィルター結果件数ではない・§11）。
     final count = await ref.read(wardrobeRepositoryProvider).countItems();
     final user = await ref.read(currentProfileProvider.future);
     final limit = ref.read(billingLimitServiceProvider);

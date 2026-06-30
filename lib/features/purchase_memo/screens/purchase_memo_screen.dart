@@ -16,34 +16,58 @@ import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_loading.dart';
 
-/// PurchaseMemoScreen：ステータスタブ + 買い物前チェック
-class PurchaseMemoScreen extends ConsumerWidget {
+/// PurchaseMemoScreen：ステータス選択（Wrap）+ 買い物前チェック
+/// Phase 5.20：横スクロールのタブをやめ、Wrap の ChoiceChip で1画面内に収める。
+class PurchaseMemoScreen extends ConsumerStatefulWidget {
   const PurchaseMemoScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    const statuses = PurchaseMemoStatus.labels;
-    return DefaultTabController(
-      length: statuses.length,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('購入予定メモ'),
-          bottom: TabBar(
-            isScrollable: true,
-            labelColor: AppColors.primaryDark,
-            indicatorColor: AppColors.primary,
-            tabs: statuses.values.map((s) => Tab(text: s)).toList(),
+  ConsumerState<PurchaseMemoScreen> createState() => _PurchaseMemoScreenState();
+}
+
+class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
+  String _status = PurchaseMemoStatus.keys.first; // 'considering'
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('購入予定メモ')),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.primary,
+        onPressed: () => _onAdd(context, ref),
+        icon: const Icon(Icons.add, color: Colors.white),
+        label: const Text('追加', style: TextStyle(color: Colors.white)),
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ステータス選択：横スクロールせず Wrap で自然に折り返す（左寄せ）。
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final e in PurchaseMemoStatus.labels.entries)
+                    ChoiceChip(
+                      label: Text(e.value),
+                      selected: _status == e.key,
+                      onSelected: (_) => setState(() => _status = e.key),
+                      labelPadding:
+                          const EdgeInsets.symmetric(horizontal: 8),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize:
+                          MaterialTapTargetSize.shrinkWrap,
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: AppColors.primary,
-          onPressed: () => _onAdd(context, ref),
-          icon: const Icon(Icons.add, color: Colors.white),
-          label: const Text('追加', style: TextStyle(color: Colors.white)),
-        ),
-        body: TabBarView(
-          children: statuses.keys.map((k) => _MemoList(status: k)).toList(),
-        ),
+          const Divider(height: 1),
+          Expanded(child: _MemoList(status: _status)),
+        ],
       ),
     );
   }

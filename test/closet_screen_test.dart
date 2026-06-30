@@ -1,28 +1,62 @@
 import 'package:closetta/core/providers.dart';
 import 'package:closetta/data/models/wardrobe_item.dart';
 import 'package:closetta/features/closet/screens/closet_screen.dart';
+import 'package:closetta/features/closet/widgets/closet_filter_bar.dart';
 import 'package:closetta/features/closet/widgets/closet_search_bar.dart';
-import 'package:closetta/features/closet/widgets/closet_sort_button.dart';
 import 'package:closetta/features/closet/widgets/wardrobe_item_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Phase 5.19：クローゼット検索・フィルター・空状態。データ層は mock（10件）。
+/// Phase 5.19/5.20：クローゼット検索・フィルター（プルダウン）・空状態。
+/// データ層は mock（10件）。
 Widget _app() => const ProviderScope(
       child: MaterialApp(home: ClosetScreen()),
     );
 
 void main() {
-  testWidgets('検索バー・並び替え・カテゴリチップが表示される', (tester) async {
+  testWidgets('検索バーとフィルター（カテゴリ/シーズン/並び替え）がプルダウンで表示される',
+      (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
     expect(find.byType(ClosetSearchBar), findsOneWidget);
-    expect(find.byType(ClosetSortButton), findsOneWidget);
-    expect(find.text('新しい順'), findsOneWidget); // 初期の並び替え
-    // カテゴリと「すべて」チップ
-    expect(find.text('トップス'), findsWidgets);
+    // Dropdown のラベル
+    expect(find.text('カテゴリ'), findsOneWidget);
+    expect(find.text('シーズン'), findsOneWidget);
+    expect(find.text('並び替え'), findsOneWidget);
+    // 初期の並び替え値
+    expect(find.text('新しい順'), findsOneWidget);
+    // カテゴリ「すべて」のときサブカテゴリは非表示
+    expect(find.text('サブカテゴリ'), findsNothing);
+  });
+
+  testWidgets('カテゴリを選ぶとサブカテゴリのプルダウンが現れる', (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(ClosetFilterBar.categoryKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('トップス').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('サブカテゴリ'), findsOneWidget);
+    // 絞り込み結果（トップスは m1 白ブラウス のみ）
+    expect(find.widgetWithText(WardrobeItemCard, '白ブラウス'), findsOneWidget);
+    expect(find.widgetWithText(WardrobeItemCard, '黒パンツ'), findsNothing);
+  });
+
+  testWidgets('並び替えプルダウンで名前順に変更できる', (tester) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(ClosetFilterBar.sortKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('名前順').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('名前順'), findsOneWidget);
+    expect(find.text('10件中 10件を表示'), findsOneWidget); // 並び替えも有効条件
   });
 
   testWidgets('アイテム名で検索すると絞り込まれ、件数が表示される', (tester) async {
@@ -50,7 +84,7 @@ void main() {
     expect(find.text('まだアイテムが登録されていません'), findsNothing);
   });
 
-  testWidgets('条件をクリアで全件に戻る', (tester) async {
+  testWidgets('条件をクリアで全件・初期状態に戻る', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
@@ -63,8 +97,9 @@ void main() {
 
     expect(find.widgetWithText(WardrobeItemCard, '白ブラウス'), findsOneWidget);
     expect(find.widgetWithText(WardrobeItemCard, '黒パンツ'), findsOneWidget);
-    // 条件なしなのでクリアボタンは消える
+    // 条件なしなのでクリアボタンは消え、並び替えは新しい順に戻る
     expect(find.text('条件をクリア'), findsNothing);
+    expect(find.text('新しい順'), findsOneWidget);
   });
 
   testWidgets('登録0件のときは登録を促す空状態が出る', (tester) async {

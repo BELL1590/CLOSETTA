@@ -11,7 +11,6 @@ import '../../../shared/widgets/app_loading.dart';
 import '../closet_filter_logic.dart';
 import '../widgets/closet_filter_bar.dart';
 import '../widgets/closet_search_bar.dart';
-import '../widgets/closet_sort_button.dart';
 import '../widgets/wardrobe_item_card.dart';
 
 /// ClosetScreen（Phase 5.19）
@@ -171,11 +170,12 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
               onChanged: (q) => _onFilterChanged(() => _searchQuery = q),
             ),
           ),
-          // カテゴリ / サブカテゴリ / シーズン
+          // カテゴリ / サブカテゴリ / シーズン / 並び替え（プルダウン）
           ClosetFilterBar(
             selectedCategory: _selectedCategory,
             selectedSubcategory: _selectedSubcategory,
             selectedSeason: _selectedSeason,
+            selectedSort: _selectedSort,
             onCategory: (c) => _onFilterChanged(() {
               _selectedCategory = c;
               _selectedSubcategory = null; // カテゴリ変更でサブカテゴリをリセット
@@ -183,8 +183,9 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
             onSubcategory: (s) =>
                 _onFilterChanged(() => _selectedSubcategory = s),
             onSeason: (s) => _onFilterChanged(() => _selectedSeason = s),
+            onSort: (s) => _onFilterChanged(() => _selectedSort = s),
           ),
-          // 並び替え + 件数 + 条件クリア
+          // 件数 + 条件クリア
           _toolbar(all.length, visible.length),
           const Divider(height: 1),
           Expanded(child: _content(itemsAsync, all, visible)),
@@ -195,28 +196,22 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
 
   Widget _toolbar(int total, int shown) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 8, 2),
+      padding: const EdgeInsets.fromLTRB(16, 2, 8, 2),
       child: Row(
         children: [
-          ClosetSortButton(
-            value: _selectedSort,
-            onChanged: (s) => _onFilterChanged(() => _selectedSort = s),
-          ),
-          const Spacer(),
-          if (_hasActiveFilters) ...[
+          if (_hasActiveFilters)
             Text('$total件中 $shown件を表示',
                 style:
+                    const TextStyle(fontSize: 12, color: AppColors.textSub))
+          else
+            Text('$total件',
+                style:
                     const TextStyle(fontSize: 12, color: AppColors.textSub)),
+          const Spacer(),
+          if (_hasActiveFilters)
             TextButton(
               onPressed: _clearFilters,
               child: const Text('条件をクリア'),
-            ),
-          ] else
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Text('$total件',
-                  style:
-                      const TextStyle(fontSize: 12, color: AppColors.textSub)),
             ),
         ],
       ),

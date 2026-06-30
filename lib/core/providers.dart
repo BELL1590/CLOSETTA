@@ -32,6 +32,8 @@ import '../domain/services/share_card_render_service.dart';
 import '../domain/services/usage_limit_service.dart';
 import '../domain/services/weather_service.dart';
 import 'theme/app_design_theme.dart';
+import 'theme/app_theme_color.dart';
+import 'theme/color_tokens.dart';
 import 'theme/design_tokens.dart';
 import '../shared/services/image_pick_service.dart';
 import '../shared/services/recent_image_preview_cache.dart';
@@ -104,6 +106,16 @@ final designThemeProvider = Provider<AppDesignTheme>((ref) {
 
 final designTokensProvider = Provider<DesignTokens>((ref) {
   return DesignTokens.forTheme(ref.watch(designThemeProvider));
+});
+
+/// テーマカラー（Phase 5.24.1）。currentProfile から取得。未設定/未知は closettaPink。
+final themeColorProvider = Provider<AppThemeColor>((ref) {
+  final profile = ref.watch(currentProfileProvider).valueOrNull;
+  return AppThemeColor.fromValue(profile?.themeColor);
+});
+
+final colorTokensProvider = Provider<ColorTokens>((ref) {
+  return ColorTokens.forColor(ref.watch(themeColorProvider));
 });
 
 /// クローゼットのカテゴリフィルタ

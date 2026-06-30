@@ -5,12 +5,13 @@ import '../../../shared/widgets/app_card.dart';
 /// 今日のAIコーデ提案への導線カード
 class TodayOutfitCard extends StatelessWidget {
   final VoidCallback onTap;
-  const TodayOutfitCard({super.key, required this.onTap});
+  final Color? color;
+  const TodayOutfitCard({super.key, required this.onTap, this.color});
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      color: AppColors.primary,
+      color: color ?? AppColors.primary,
       onTap: onTap,
       child: const Row(
         children: [

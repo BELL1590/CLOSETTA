@@ -1,6 +1,7 @@
 import '../../config/env.dart';
 import '../../core/constants/weather_constants.dart';
 import '../../core/theme/app_design_theme.dart';
+import '../../core/theme/app_theme_color.dart';
 import '../../shared/data/japan_municipalities.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
@@ -77,6 +78,19 @@ class UserRepository {
     }
     await _db.from('users').update({
       'design_theme': theme.value,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', _uid);
+  }
+
+  /// テーマカラーを更新（Phase 5.24.1）。本人のみ・updated_at も更新。
+  Future<void> updateThemeColor(AppThemeColor color) async {
+    if (Env.useMock) {
+      MockData.instance.user =
+          MockData.instance.user.copyWith(themeColor: color.value);
+      return;
+    }
+    await _db.from('users').update({
+      'theme_color': color.value,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', _uid);
   }

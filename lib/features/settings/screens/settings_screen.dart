@@ -7,12 +7,12 @@ import '../../../config/env.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_design_theme.dart';
+import '../../../core/theme/app_theme_color.dart';
 import '../../../data/models/user_profile.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
-import '../widgets/design_theme_sheet.dart';
 import '../widgets/region_edit_sheet.dart';
+import '../widgets/theme_color_sheet.dart';
 import '../widgets/usage_summary_card.dart';
 
 /// SettingsScreen
@@ -67,20 +67,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _onEditDesign(AppDesignTheme current) async {
-    final selected = await showDesignThemeSheet(context, current: current);
+  Future<void> _onEditThemeColor(AppThemeColor current) async {
+    final selected = await showThemeColorSheet(context, current: current);
     if (selected == null || selected == current || !mounted) return;
     try {
-      await ref.read(userRepositoryProvider).updateDesignTheme(selected);
+      await ref.read(userRepositoryProvider).updateThemeColor(selected);
       ref.invalidate(currentProfileProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('デザインを変更しました')),
+        const SnackBar(content: Text('テーマカラーを変更しました')),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('デザインの変更に失敗しました。もう一度お試しください。')),
+        const SnackBar(content: Text('テーマカラーの変更に失敗しました。もう一度お試しください。')),
       );
     }
   }
@@ -88,7 +88,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final userAsync = ref.watch(currentProfileProvider);
-    final designTheme = ref.watch(designThemeProvider);
+    final themeColor = ref.watch(themeColorProvider);
+    final colors = ref.watch(colorTokensProvider);
     final tokens = ref.watch(designTokensProvider);
 
     return Scaffold(
@@ -131,13 +132,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const UsageSummaryCard(),
           const SizedBox(height: 16),
 
-          // デザイン（Phase 5.24）
+          // テーマカラー（Phase 5.24.1）
           AppCard(
-            child: _tile(
-              Icons.palette_outlined,
-              'デザイン',
-              subtitle: '現在：${designTheme.label}',
-              onTap: () => _onEditDesign(designTheme),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.border),
+                ),
+              ),
+              title: const Text('テーマカラー'),
+              subtitle: Text('現在：${themeColor.label}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _onEditThemeColor(themeColor),
             ),
           ),
           const SizedBox(height: 16),

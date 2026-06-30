@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/plan_constants.dart';
+import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/purchase_memo.dart';
 import 'purchase_memo_image.dart';
 
-/// 購入予定メモ一覧カード（Phase 5.21 / 5.22）。
+/// 購入予定メモ一覧カード（Phase 5.21 / 5.22 / 5.24.1）。
 /// 画像サムネ + カテゴリ/サブカテゴリ + 主要情報 + 買う前チェック進捗。
-/// 複数選択モードに対応（選択中は淡いピンク背景＋枠線＋チェック）。
-class PurchaseMemoCard extends StatelessWidget {
+/// 複数選択モードに対応（選択中はテーマカラーの淡い背景＋枠線＋チェック）。
+class PurchaseMemoCard extends ConsumerWidget {
   final PurchaseMemo memo;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
@@ -30,7 +32,8 @@ class PurchaseMemoCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accent = ref.watch(colorTokensProvider).primary;
     final m = memo;
     final checked = m.checkedCount;
 
@@ -51,11 +54,11 @@ class PurchaseMemoCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: selected
-              ? AppColors.primary.withValues(alpha: 0.10)
+              ? accent.withValues(alpha: 0.10)
               : AppColors.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? AppColors.primary : AppColors.border,
+            color: selected ? accent : AppColors.border,
             width: selected ? 2 : 1,
           ),
         ),
@@ -115,18 +118,18 @@ class PurchaseMemoCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            _trailing(),
+            _trailing(accent),
           ],
         ),
       ),
     );
   }
 
-  Widget _trailing() {
+  Widget _trailing(Color accent) {
     if (selectionMode) {
       return Icon(
         selected ? Icons.check_circle : Icons.circle_outlined,
-        color: selected ? AppColors.primary : AppColors.textSub,
+        color: selected ? accent : AppColors.textSub,
       );
     }
     return PopupMenuButton<String>(

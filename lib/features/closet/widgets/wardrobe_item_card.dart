@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/wardrobe_item.dart';
 import '../../../shared/widgets/wardrobe_image.dart';
 
 /// クローゼット一覧のアイテムカード
-class WardrobeItemCard extends StatelessWidget {
+class WardrobeItemCard extends ConsumerWidget {
   final WardrobeItem item;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
@@ -21,7 +23,8 @@ class WardrobeItemCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accent = ref.watch(colorTokensProvider).primary;
     return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -38,15 +41,15 @@ class WardrobeItemCard extends StatelessWidget {
                   DecoratedBox(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.primary, width: 3),
-                      color: AppColors.primary.withValues(alpha: 0.18),
+                      border: Border.all(color: accent, width: 3),
+                      color: accent.withValues(alpha: 0.18),
                     ),
                   ),
                 if (selectionMode)
                   Positioned(
                     top: 6,
                     right: 6,
-                    child: _checkBadge(selected),
+                    child: _checkBadge(selected, accent),
                   ),
               ],
             ),
@@ -84,11 +87,11 @@ class WardrobeItemCard extends StatelessWidget {
     );
   }
 
-  Widget _checkBadge(bool selected) {
+  Widget _checkBadge(bool selected, Color accent) {
     return Container(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? AppColors.primary : Colors.white70,
+        color: selected ? accent : Colors.white70,
         border: Border.all(color: Colors.white, width: 1.5),
       ),
       padding: const EdgeInsets.all(2),

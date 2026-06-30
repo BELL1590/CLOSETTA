@@ -23,6 +23,8 @@ class UserProfile {
   final String? municipalityCode;
   // 見た目テーマ（Phase 5.24）。'standard' | 'compact' | 'soft'。未設定は standard。
   final String designTheme;
+  // テーマカラー（Phase 5.24.1）。未設定は closetta_pink。
+  final String themeColor;
 
   const UserProfile({
     required this.id,
@@ -45,6 +47,7 @@ class UserProfile {
     this.weatherLocationSource,
     this.municipalityCode,
     this.designTheme = 'standard',
+    this.themeColor = 'closetta_pink',
   });
 
   bool get isPremium => plan == 'premium';
@@ -63,6 +66,7 @@ class UserProfile {
     String? weatherLocationSource,
     String? municipalityCode,
     String? designTheme,
+    String? themeColor,
   }) {
     return UserProfile(
       id: id,
@@ -86,6 +90,7 @@ class UserProfile {
           weatherLocationSource ?? this.weatherLocationSource,
       municipalityCode: municipalityCode ?? this.municipalityCode,
       designTheme: designTheme ?? this.designTheme,
+      themeColor: themeColor ?? this.themeColor,
     );
   }
 
@@ -114,6 +119,7 @@ class UserProfile {
       weatherLocationSource: map['weather_location_source'] as String?,
       municipalityCode: map['municipality_code'] as String?,
       designTheme: (map['design_theme'] as String?) ?? 'standard',
+      themeColor: (map['theme_color'] as String?) ?? 'closetta_pink',
     );
   }
 
@@ -137,5 +143,6 @@ class UserProfile {
         'region_name': regionName,
         'weather_area': weatherArea,
         'design_theme': designTheme,
+        'theme_color': themeColor,
       };
 }

@@ -123,6 +123,7 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
   Widget build(BuildContext context) {
     final itemsAsync = ref.watch(allItemsProvider);
     final tokens = ref.watch(designTokensProvider);
+    final colors = ref.watch(colorTokensProvider);
     final all = itemsAsync.valueOrNull ?? const <WardrobeItem>[];
     final visible = _visible(all);
 
@@ -155,7 +156,7 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
       floatingActionButton: _selectionMode
           ? null
           : FloatingActionButton.extended(
-              backgroundColor: AppColors.primary,
+              backgroundColor: colors.primary,
               onPressed: () => _onAdd(context),
               icon: const Icon(Icons.add, color: Colors.white),
               label: const Text('追加', style: TextStyle(color: Colors.white)),

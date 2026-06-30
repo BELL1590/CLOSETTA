@@ -125,6 +125,7 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
   Widget build(BuildContext context) {
     final async = ref.watch(purchaseMemosProvider);
     final tokens = ref.watch(designTokensProvider);
+    final colors = ref.watch(colorTokensProvider);
     final all = async.valueOrNull ?? const <PurchaseMemo>[];
     final visible = _visible(all);
 
@@ -158,7 +159,7 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
       floatingActionButton: _selectionMode
           ? null
           : FloatingActionButton.extended(
-              backgroundColor: AppColors.primary,
+              backgroundColor: colors.primary,
               onPressed: () => _onAdd(context),
               icon: const Icon(Icons.add, color: Colors.white),
               label: const Text('メモを追加', style: TextStyle(color: Colors.white)),

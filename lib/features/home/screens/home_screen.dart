@@ -24,6 +24,7 @@ class HomeScreen extends ConsumerWidget {
     final itemsAsync = ref.watch(allItemsProvider);
     final userAsync = ref.watch(currentProfileProvider);
     final tokens = ref.watch(designTokensProvider);
+    final colors = ref.watch(colorTokensProvider);
     debugPrint('[home] weather state: $weatherAsync');
 
     return Scaffold(
@@ -82,12 +83,14 @@ class HomeScreen extends ConsumerWidget {
                       SizedBox(height: tokens.sectionGap),
 
                       // 2. メインCTA
-                      TodayOutfitCard(onTap: () {
-                        ref
-                            .read(analyticsServiceProvider)
-                            .log(AppEvents.aiOutfitButtonTapped);
-                        context.push(RouteNames.aiOutfit);
-                      }),
+                      TodayOutfitCard(
+                          color: colors.primary,
+                          onTap: () {
+                            ref
+                                .read(analyticsServiceProvider)
+                                .log(AppEvents.aiOutfitButtonTapped);
+                            context.push(RouteNames.aiOutfit);
+                          }),
                       SizedBox(height: tokens.sectionGap),
 
                       // 3. サマリーカード3つ

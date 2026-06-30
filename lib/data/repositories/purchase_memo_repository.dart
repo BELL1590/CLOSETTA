@@ -110,6 +110,47 @@ class PurchaseMemoRepository {
     }
   }
 
+  /// 複数メモの一括削除（Phase 5.22）。DB削除を優先し、Storage画像も一括削除する。
+  /// Storage削除に失敗してもユーザー操作は完了扱い（ログのみ）。削除件数を返す。
+  Future<int> bulkDeleteMemos(List<String> ids) async {
+    final clean =
+        ids.where((e) => e.isNotEmpty).toSet().toList(growable: false);
+    if (clean.isEmpty) return 0;
+    if (Env.useMock) {
+      for (final id in clean) {
+        MockData.instance.removeMemo(id);
+      }
+      return clean.length;
+    }
+
+    // 1) 画像 path を取得（無ければ固定パスにフォールバック）
+    final rows = await _db
+        .from('purchase_memos')
+        .select('id, image_storage_path, thumbnail_storage_path')
+        .inFilter('id', clean);
+    final paths = <String?>[];
+    for (final r in rows as List) {
+      final m = Map<String, dynamic>.from(r as Map);
+      final id = m['id'] as String;
+      paths.add((m['image_storage_path'] as String?) ??
+          _imageStorage.originalPath(_uid, id));
+      paths.add((m['thumbnail_storage_path'] as String?) ??
+          _imageStorage.thumbnailPath(_uid, id));
+    }
+
+    // 2) DB一括削除（失敗時は throw → UIでエラー表示）
+    await _db.from('purchase_memos').delete().inFilter('id', clean);
+
+    // 3) Storage一括削除（失敗してもログのみ・一部失敗で全体を止めない）
+    try {
+      await _imageStorage.deleteObjects(paths);
+    } catch (e, st) {
+      developer.log('メモ画像の一括Storage削除に失敗しました: ${clean.length}件',
+          name: 'PurchaseMemoRepository', error: e, stackTrace: st);
+    }
+    return clean.length;
+  }
+
   /// 画像だけ削除：DBの画像カラムを null/false にし、Storage画像も削除する。
   Future<void> removeMemoImage(String id) async {
     if (Env.useMock) {

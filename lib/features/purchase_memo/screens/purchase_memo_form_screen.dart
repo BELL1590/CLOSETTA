@@ -13,13 +13,16 @@ import '../../../core/utils/price_utils.dart';
 import '../../../data/models/purchase_memo.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/services/image_compression_service.dart';
+import '../../../shared/data/wardrobe_taxonomy.dart';
 import '../../../shared/services/image_pick_service.dart';
 import '../../../shared/services/wardrobe_image_storage_service.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../widgets/purchase_memo_category_selector.dart';
 import '../widgets/purchase_memo_checklist.dart';
 import '../widgets/purchase_memo_image.dart';
+import '../widgets/purchase_memo_subcategory_selector.dart';
 
 /// PurchaseMemoFormScreen（Phase 5.21）：購入予定メモの新規/編集。
 /// 画像1枚・優先度・商品URL・買う前チェックに対応。購入予定先は自由記述のみ。
@@ -35,7 +38,6 @@ class PurchaseMemoFormScreen extends ConsumerStatefulWidget {
 class _PurchaseMemoFormScreenState
     extends ConsumerState<PurchaseMemoFormScreen> {
   final _name = TextEditingController();
-  final _category = TextEditingController();
   final _color = TextEditingController();
   final _brand = TextEditingController();
   final _price = TextEditingController();
@@ -44,6 +46,8 @@ class _PurchaseMemoFormScreenState
   final _productUrl = TextEditingController();
   final _memo = TextEditingController();
 
+  String? _category; // 選択式（未設定は null）
+  String? _subCategory; // 選択式（未設定は null）
   String _priority = PurchaseMemoPriority.defaultValue;
   Map<String, bool> _check = {};
 
@@ -60,7 +64,8 @@ class _PurchaseMemoFormScreenState
     final m = widget.memo;
     if (m != null) {
       _name.text = m.itemName ?? '';
-      _category.text = m.category ?? '';
+      _category = m.category; // 未知の値も保持（編集で選び直せる）
+      _subCategory = m.subCategory;
       _color.text = m.color ?? '';
       _brand.text = m.brand ?? '';
       _price.text = m.expectedPrice?.toString() ?? '';
@@ -76,7 +81,7 @@ class _PurchaseMemoFormScreenState
   @override
   void dispose() {
     for (final c in [
-      _name, _category, _color, _brand, _price,
+      _name, _color, _brand, _price,
       _place, _want, _productUrl, _memo,
     ]) {
       c.dispose();
@@ -193,7 +198,8 @@ class _PurchaseMemoFormScreenState
         id: memoId,
         userId: '',
         itemName: _name.text.trim(),
-        category: _t(_category),
+        category: _category,
+        subCategory: _subCategory,
         color: _t(_color),
         brand: _t(_brand),
         expectedPrice: PriceUtils.parse(_price.text),
@@ -340,7 +346,26 @@ class _PurchaseMemoFormScreenState
 
           AppTextField(label: 'アイテム名', controller: _name, hint: '例: 黒のローファー'),
           const SizedBox(height: 12),
-          AppTextField(label: 'カテゴリ', controller: _category, hint: '例: 靴'),
+          // カテゴリ（選択式・WardrobeTaxonomy 流用）
+          PurchaseMemoCategorySelector(
+            value: _category,
+            onChanged: (v) => setState(() {
+              _category = v;
+              // 新カテゴリに属さないサブカテゴリはリセット
+              if (!WardrobeTaxonomy.isKnownSubcategory(v, _subCategory)) {
+                _subCategory = null;
+              }
+            }),
+          ),
+          if (_category != null &&
+              WardrobeTaxonomy.subcategoriesOf(_category).isNotEmpty) ...[
+            const SizedBox(height: 12),
+            PurchaseMemoSubcategorySelector(
+              category: _category,
+              value: _subCategory,
+              onChanged: (v) => setState(() => _subCategory = v),
+            ),
+          ],
           const SizedBox(height: 12),
           AppTextField(label: '色', controller: _color),
           const SizedBox(height: 12),

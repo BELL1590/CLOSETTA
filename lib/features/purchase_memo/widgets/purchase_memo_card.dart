@@ -4,111 +4,149 @@ import '../../../core/constants/plan_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/purchase_memo.dart';
-import '../../../shared/widgets/app_card.dart';
 import 'purchase_memo_image.dart';
 
-/// 購入予定メモ一覧カード（Phase 5.21）。画像サムネ + 主要情報 + 買う前チェック進捗。
+/// 購入予定メモ一覧カード（Phase 5.21 / 5.22）。
+/// 画像サムネ + カテゴリ/サブカテゴリ + 主要情報 + 買う前チェック進捗。
+/// 複数選択モードに対応（選択中は淡いピンク背景＋枠線＋チェック）。
 class PurchaseMemoCard extends StatelessWidget {
   final PurchaseMemo memo;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final ValueChanged<String> onStatusChange;
   final VoidCallback onDelete;
+  final bool selectionMode;
+  final bool selected;
 
   const PurchaseMemoCard({
     super.key,
     required this.memo,
     required this.onTap,
+    this.onLongPress,
     required this.onStatusChange,
     required this.onDelete,
+    this.selectionMode = false,
+    this.selected = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final m = memo;
     final checked = m.checkedCount;
-    final sub = [
-      if (m.brand != null && m.brand!.isNotEmpty) m.brand,
-      if (m.category != null && m.category!.isNotEmpty) m.category,
-      if (m.color != null && m.color!.isNotEmpty) m.color,
-    ].whereType<String>().join(' / ');
 
-    return AppCard(
+    // カテゴリ / サブカテゴリ を優先表示。無ければブランド/色をフォールバック。
+    final catLine = [m.category, m.subCategory]
+        .where((e) => e != null && e.isNotEmpty)
+        .join(' / ');
+    final fallback = [m.brand, m.color]
+        .where((e) => e != null && e.isNotEmpty)
+        .join(' / ');
+    final sub = catLine.isNotEmpty ? catLine : fallback;
+
+    return GestureDetector(
       onTap: onTap,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 画像サムネ（無ければプレースホルダー）
-          SizedBox(
-            width: 64,
-            height: 64,
-            child: PurchaseMemoImage(memo: m, preferThumbnail: true),
+      onLongPress: onLongPress,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primary.withValues(alpha: 0.10)
+              : AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.border,
+            width: selected ? 2 : 1,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(m.itemName ?? '名称未設定',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 15)),
-                    ),
-                    if (m.expectedPrice != null)
-                      Text(PriceUtils.yen(m.expectedPrice),
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryDark)),
-                  ],
-                ),
-                if (sub.isNotEmpty)
-                  Text(sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: AppColors.textSub, fontSize: 12)),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    _badge(PurchaseMemoStatus.labels[m.status] ?? m.status),
-                    if (m.priority != null &&
-                        PurchaseMemoPriority.labels.containsKey(m.priority)) ...[
-                      const SizedBox(width: 6),
-                      _badge('優先度 ${PurchaseMemoPriority.labels[m.priority]}'),
-                    ],
-                    const Spacer(),
-                    Text('チェック $checked/${PrePurchaseCheck.totalCount}',
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.textSub)),
-                  ],
-                ),
-              ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 64,
+              height: 64,
+              child: PurchaseMemoImage(memo: m, preferThumbnail: true),
             ),
-          ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_horiz, color: AppColors.textSub),
-            onSelected: (v) {
-              if (v == '__delete__') {
-                onDelete();
-              } else {
-                onStatusChange(v);
-              }
-            },
-            itemBuilder: (_) => [
-              for (final e in PurchaseMemoStatus.labels.entries)
-                PopupMenuItem(value: e.key, child: Text('「${e.value}」に変更')),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: '__delete__',
-                child: Text('削除', style: TextStyle(color: AppColors.warning)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(m.itemName ?? '名称未設定',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 15)),
+                      ),
+                      if (m.expectedPrice != null)
+                        Text(PriceUtils.yen(m.expectedPrice),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryDark)),
+                    ],
+                  ),
+                  if (sub.isNotEmpty)
+                    Text(sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: AppColors.textSub, fontSize: 12)),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      _badge(PurchaseMemoStatus.labels[m.status] ?? m.status),
+                      if (m.priority != null &&
+                          PurchaseMemoPriority.labels
+                              .containsKey(m.priority)) ...[
+                        const SizedBox(width: 6),
+                        _badge(
+                            '優先度 ${PurchaseMemoPriority.labels[m.priority]}'),
+                      ],
+                      const Spacer(),
+                      Text('チェック $checked/${PrePurchaseCheck.totalCount}',
+                          style: const TextStyle(
+                              fontSize: 11, color: AppColors.textSub)),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(width: 4),
+            _trailing(),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _trailing() {
+    if (selectionMode) {
+      return Icon(
+        selected ? Icons.check_circle : Icons.circle_outlined,
+        color: selected ? AppColors.primary : AppColors.textSub,
+      );
+    }
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.more_horiz, color: AppColors.textSub),
+      onSelected: (v) {
+        if (v == '__delete__') {
+          onDelete();
+        } else {
+          onStatusChange(v);
+        }
+      },
+      itemBuilder: (_) => [
+        for (final e in PurchaseMemoStatus.labels.entries)
+          PopupMenuItem(value: e.key, child: Text('「${e.value}」に変更')),
+        const PopupMenuDivider(),
+        const PopupMenuItem(
+          value: '__delete__',
+          child: Text('削除', style: TextStyle(color: AppColors.warning)),
+        ),
+      ],
     );
   }
 

@@ -42,6 +42,7 @@ class PurchaseMemo {
   final String? imageUrl;
   final String? itemName;
   final String? category;
+  final String? subCategory;
   final String? color;
   final String? brand;
   final int? expectedPrice;
@@ -74,6 +75,7 @@ class PurchaseMemo {
     this.imageUrl,
     this.itemName,
     this.category,
+    this.subCategory,
     this.color,
     this.brand,
     this.expectedPrice,
@@ -122,6 +124,7 @@ class PurchaseMemo {
         imageUrl: map['image_url'] as String?,
         itemName: map['item_name'] as String?,
         category: map['category'] as String?,
+        subCategory: map['sub_category'] as String?,
         color: map['color'] as String?,
         brand: map['brand'] as String?,
         expectedPrice: (map['expected_price'] as num?)?.toInt(),
@@ -162,6 +165,7 @@ class PurchaseMemo {
             ? '名称未設定'
             : itemName,
         'category': category,
+        'sub_category': subCategory,
         'color': color,
         'brand': brand,
         'expected_price': expectedPrice,
@@ -203,6 +207,7 @@ class PurchaseMemo {
     String? id,
     String? itemName,
     String? category,
+    String? subCategory,
     String? color,
     String? brand,
     int? expectedPrice,
@@ -231,6 +236,7 @@ class PurchaseMemo {
       imageUrl: imageUrl,
       itemName: itemName ?? this.itemName,
       category: category ?? this.category,
+      subCategory: subCategory ?? this.subCategory,
       color: color ?? this.color,
       brand: brand ?? this.brand,
       expectedPrice: expectedPrice ?? this.expectedPrice,
@@ -264,6 +270,7 @@ class PurchaseMemo {
       imageUrl: null,
       itemName: itemName,
       category: category,
+      subCategory: subCategory,
       color: color,
       brand: brand,
       expectedPrice: expectedPrice,

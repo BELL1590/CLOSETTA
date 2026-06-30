@@ -26,6 +26,19 @@ void main() {
       expect(m.checkedCount, 2);
     });
 
+    test('カテゴリ・サブカテゴリを fromMap/toInsertMap で往復できる', () {
+      final m = PurchaseMemo.fromMap({
+        'id': 'c1',
+        'user_id': 'u',
+        'item_name': '黒のローファー',
+        'category': '靴',
+        'sub_category': 'ローファー',
+      });
+      expect(m.category, '靴');
+      expect(m.subCategory, 'ローファー');
+      expect(m.toInsertMap()['sub_category'], 'ローファー');
+    });
+
     test('画像なしは hasImage=false', () {
       const m = PurchaseMemo(id: 'a', userId: 'u', itemName: 'x');
       expect(m.hasImage, isFalse);

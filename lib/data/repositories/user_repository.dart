@@ -40,6 +40,60 @@ class UserRepository {
     await createCreditBalanceIfNeeded();
   }
 
+  /// ログイン方式に依らない public.users の作成/更新の共通化（Phase 5.26）。
+  /// auth.user.id を id とし、新規なら既定値で作成。既存は壊さず、
+  /// display_name / avatar_url が空のときだけ provider metadata で補完する。
+  Future<void> ensureCurrentUserProfile() async {
+    if (Env.useMock) return;
+    final user = SupabaseClientProvider.currentUser;
+    if (user == null) return;
+
+    final meta = user.userMetadata ?? const <String, dynamic>{};
+    final metaName = (meta['full_name'] ?? meta['name'] ?? meta['display_name'])
+        as String?;
+    final metaAvatar = (meta['avatar_url'] ?? meta['picture']) as String?;
+
+    final existing =
+        await _db.from('users').select().eq('id', user.id).maybeSingle();
+
+    if (existing == null) {
+      // 新規：既定値で作成（DBデフォルトがある列も明示しておく）。
+      await _db.from('users').insert({
+        'id': user.id,
+        'email': user.email,
+        'display_name': (metaName != null && metaName.isNotEmpty)
+            ? metaName
+            : null,
+        'avatar_url': (metaAvatar != null && metaAvatar.isNotEmpty)
+            ? metaAvatar
+            : null,
+        'plan': 'free',
+        'onboarding_completed': false,
+        'theme_color': 'closetta_pink',
+        'design_theme': 'standard',
+      });
+      await createCreditBalanceIfNeeded();
+      return;
+    }
+
+    // 既存：上書きしすぎない。空の display_name / avatar_url のみ補完。
+    final patch = <String, dynamic>{};
+    if (((existing['display_name'] as String?) ?? '').isEmpty &&
+        metaName != null &&
+        metaName.isNotEmpty) {
+      patch['display_name'] = metaName;
+    }
+    if (((existing['avatar_url'] as String?) ?? '').isEmpty &&
+        metaAvatar != null &&
+        metaAvatar.isNotEmpty) {
+      patch['avatar_url'] = metaAvatar;
+    }
+    if (patch.isNotEmpty) {
+      await _db.from('users').update(patch).eq('id', user.id);
+    }
+    await createCreditBalanceIfNeeded();
+  }
+
   /// user_credit_balances 行が無ければ作成
   Future<void> createCreditBalanceIfNeeded() async {
     if (Env.useMock) return;

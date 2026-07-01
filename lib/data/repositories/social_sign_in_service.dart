@@ -1,0 +1,117 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+
+import '../../config/env.dart';
+
+/// ネイティブ SNS サインインで取得したトークン束（Phase 5.26）。
+/// idToken 等の秘密情報はログに出さないこと。
+class GoogleSignInTokens {
+  final String idToken;
+  final String? accessToken;
+  const GoogleSignInTokens({required this.idToken, this.accessToken});
+}
+
+class AppleSignInTokens {
+  final String idToken;
+  final String rawNonce;
+  final String? displayName;
+  const AppleSignInTokens({
+    required this.idToken,
+    required this.rawNonce,
+    this.displayName,
+  });
+}
+
+/// ネイティブ sign-in を抽象化（テスト時は差し替え可能）。
+/// キャンセル時は null を返す（エラーにしない）。失敗時は例外を投げる。
+abstract class SocialSignInService {
+  Future<GoogleSignInTokens?> signInWithGoogle();
+  Future<AppleSignInTokens?> signInWithApple();
+  Future<void> signOut();
+}
+
+/// 実装（google_sign_in / sign_in_with_apple / crypto を使用）。
+class DefaultSocialSignInService implements SocialSignInService {
+  const DefaultSocialSignInService();
+
+  GoogleSignIn _google() => GoogleSignIn(
+        scopes: const ['email'],
+        serverClientId: Env.googleServerClientId.isEmpty
+            ? null
+            : Env.googleServerClientId,
+      );
+
+  @override
+  Future<GoogleSignInTokens?> signInWithGoogle() async {
+    final account = await _google().signIn();
+    if (account == null) return null; // キャンセル
+    final auth = await account.authentication;
+    final idToken = auth.idToken;
+    if (idToken == null) {
+      throw const SocialSignInException(
+          'google', 'idToken を取得できませんでした（Client ID 設定を確認）');
+    }
+    return GoogleSignInTokens(idToken: idToken, accessToken: auth.accessToken);
+  }
+
+  @override
+  Future<AppleSignInTokens?> signInWithApple() async {
+    final rawNonce = _generateNonce();
+    final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
+    try {
+      final credential = await SignInWithApple.getAppleIDCredential(
+        scopes: const [
+          AppleIDAuthorizationScopes.email,
+          AppleIDAuthorizationScopes.fullName,
+        ],
+        nonce: hashedNonce,
+      );
+      final idToken = credential.identityToken;
+      if (idToken == null) {
+        throw const SocialSignInException(
+            'apple', 'identityToken を取得できませんでした');
+      }
+      final name = [credential.givenName, credential.familyName]
+          .where((e) => e != null && e.isNotEmpty)
+          .join(' ');
+      return AppleSignInTokens(
+        idToken: idToken,
+        rawNonce: rawNonce,
+        displayName: name.isEmpty ? null : name,
+      );
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code == AuthorizationErrorCode.canceled) return null; // キャンセル
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    try {
+      await _google().signOut();
+    } catch (_) {
+      // Apple はアプリ側サインアウト不要。Google 失敗も致命的ではない。
+    }
+  }
+
+  static String _generateNonce([int length = 32]) {
+    const chars =
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-._';
+    final rand = Random.secure();
+    return List.generate(length, (_) => chars[rand.nextInt(chars.length)])
+        .join();
+  }
+}
+
+/// SNS サインインの失敗（idToken 等の秘密情報は含めない）。
+class SocialSignInException implements Exception {
+  final String provider;
+  final String message;
+  const SocialSignInException(this.provider, this.message);
+  @override
+  String toString() => 'SocialSignInException($provider): $message';
+}

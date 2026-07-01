@@ -5,9 +5,11 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../data/repositories/auth_repository.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../widgets/social_login_buttons.dart';
 
 /// AuthScreen：メール登録 / ログイン
 class AuthScreen extends ConsumerStatefulWidget {
@@ -22,7 +24,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _password = TextEditingController();
   bool _isLogin = true;
   bool _loading = false;
+  bool _socialLoading = false;
   String? _error;
+
+  bool get _busy => _loading || _socialLoading;
 
   @override
   void dispose() {
@@ -64,6 +69,29 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     }
   }
 
+  Future<void> _social(Future<SocialSignInResult> Function() run) async {
+    setState(() {
+      _socialLoading = true;
+      _error = null;
+    });
+    try {
+      final result = await run();
+      if (result == SocialSignInResult.success) {
+        // ログイン方式に依らず public.users を整える（共通化）。
+        await ref.read(userRepositoryProvider).ensureCurrentUserProfile();
+        await ref.read(authControllerProvider.notifier).refresh();
+      }
+      // cancelled / notConfigured は不要なエラーを出さない。
+    } catch (e) {
+      if (mounted) {
+        setState(() =>
+            _error = 'ログインに失敗しました。時間をおいてもう一度お試しください。');
+      }
+    } finally {
+      if (mounted) setState(() => _socialLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -84,6 +112,28 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 Text(_isLogin ? 'おかえりなさい' : 'はじめましょう',
                     textAlign: TextAlign.center, style: AppTextStyles.sub),
                 const SizedBox(height: 32),
+                // SNSログイン（Platform 別：iOS は Apple + Google、Android は Google）
+                SocialLoginButtons(
+                  loading: _socialLoading,
+                  onGoogle: () => _social(
+                      () => ref.read(authRepositoryProvider).signInWithGoogle()),
+                  onApple: () => _social(
+                      () => ref.read(authRepositoryProvider).signInWithApple()),
+                ),
+                const SizedBox(height: 20),
+                const Row(
+                  children: [
+                    Expanded(child: Divider()),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('または メールでログイン',
+                          style: TextStyle(
+                              color: AppColors.textSub, fontSize: 12)),
+                    ),
+                    Expanded(child: Divider()),
+                  ],
+                ),
+                const SizedBox(height: 20),
                 AppTextField(
                   label: 'メールアドレス',
                   controller: _email,
@@ -106,11 +156,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 AppButton(
                   label: _isLogin ? 'ログイン' : '新規登録',
                   loading: _loading,
-                  onPressed: _submit,
+                  onPressed: _busy ? null : _submit,
                 ),
                 const SizedBox(height: 12),
                 TextButton(
-                  onPressed: _loading
+                  onPressed: _busy
                       ? null
                       : () => setState(() {
                             _isLogin = !_isLogin;

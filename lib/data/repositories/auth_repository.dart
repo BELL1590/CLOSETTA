@@ -1,10 +1,25 @@
+import 'dart:developer' as developer;
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/env.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
+import 'social_sign_in_service.dart';
+
+/// SNS サインインの結果（Phase 5.26）。
+enum SocialSignInResult {
+  success,
+  cancelled,
+  notConfigured, // Supabase 未設定（dev/test）
+}
 
 /// 認証（Supabase Auth）。**Supabase の currentSession を正とする。**
 /// モックの自動ログインはしない（dev/test は USE_MOCK_AUTH か Provider override）。
 class AuthRepository {
+  final SocialSignInService _social;
+
+  AuthRepository([SocialSignInService? social])
+      : _social = social ?? const DefaultSocialSignInService();
+
   /// Supabase が未設定なら常に未ログイン（Home へ逃がさない）。
   bool get isLoggedIn =>
       Env.isSupabaseConfigured && SupabaseClientProvider.isLoggedIn;
@@ -37,7 +52,50 @@ class AuthRepository {
     await SupabaseClientProvider.auth.resetPasswordForEmail(email);
   }
 
+  /// Google ネイティブ sign-in → Supabase signInWithIdToken(provider: google)。
+  /// キャンセルは cancelled（エラーにしない）。失敗は例外を投げる。
+  Future<SocialSignInResult> signInWithGoogle() async {
+    final tokens = await _social.signInWithGoogle();
+    if (tokens == null) return SocialSignInResult.cancelled;
+    if (!Env.isSupabaseConfigured) return SocialSignInResult.notConfigured;
+    try {
+      await SupabaseClientProvider.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: tokens.idToken,
+        accessToken: tokens.accessToken,
+      );
+      return SocialSignInResult.success;
+    } catch (e, st) {
+      // 秘密情報（idToken 等）はログに出さない。
+      developer.log('Googleログインに失敗しました',
+          name: 'AuthRepository', error: e, stackTrace: st);
+      rethrow;
+    }
+  }
+
+  /// Apple ネイティブ sign-in → Supabase signInWithIdToken(provider: apple)。
+  /// キャンセルは cancelled（エラーにしない）。失敗は例外を投げる。
+  Future<SocialSignInResult> signInWithApple() async {
+    final tokens = await _social.signInWithApple();
+    if (tokens == null) return SocialSignInResult.cancelled;
+    if (!Env.isSupabaseConfigured) return SocialSignInResult.notConfigured;
+    try {
+      await SupabaseClientProvider.auth.signInWithIdToken(
+        provider: OAuthProvider.apple,
+        idToken: tokens.idToken,
+        nonce: tokens.rawNonce,
+      );
+      return SocialSignInResult.success;
+    } catch (e, st) {
+      developer.log('Appleログインに失敗しました',
+          name: 'AuthRepository', error: e, stackTrace: st);
+      rethrow;
+    }
+  }
+
   Future<void> signOut() async {
+    // ネイティブ側（Google）もベストエフォートでサインアウト。
+    await _social.signOut();
     if (!Env.isSupabaseConfigured) return;
     await SupabaseClientProvider.auth.signOut();
   }

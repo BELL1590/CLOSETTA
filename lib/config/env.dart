@@ -52,4 +52,14 @@ class Env {
 
   /// 開発ビルドか（APP_ENV != production）。開発専用UIの出し分けに使う。
   static bool get isDev => appEnv != 'production';
+
+  /// Google native sign-in 用の Web Client ID（idToken 取得に必要）。
+  /// 秘密ではない（Client Secret は置かない）。Dashboard/Google Cloud で管理。
+  static String get googleServerClientId {
+    final v = _dotenv('GOOGLE_SERVER_CLIENT_ID');
+    return v.isNotEmpty
+        ? v
+        : const String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID',
+            defaultValue: '');
+  }
 }

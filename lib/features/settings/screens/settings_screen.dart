@@ -46,14 +46,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       city: u?.city,
     );
     if (result == null || !mounted) return;
+    final repo = ref.read(userRepositoryProvider);
     try {
-      await ref.read(userRepositoryProvider).updateRegion(
-            prefecture: result.prefecture,
-            city: result.city,
-          );
+      await repo.updateRegion(
+        prefecture: result.prefecture,
+        city: result.city,
+      );
+      // await 後に UI/ref を触る前に必ず mounted を確認する。
+      if (!mounted) return;
       // 現在のユーザー情報を再取得 → Settings表示・天気などへ反映
       ref.invalidate(currentProfileProvider);
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('地域を更新しました')),
       );
@@ -70,14 +72,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _onEditThemeColor(AppThemeColor current) async {
     final selected = await showThemeColorSheet(context, current: current);
     if (selected == null || selected == current || !mounted) return;
+    // await 前に必要な repository / notifier / cache を退避する。
+    final repo = ref.read(userRepositoryProvider);
+    final cacheNotifier = ref.read(cachedThemeColorProvider.notifier);
+    final cache = ref.read(themeColorCacheProvider);
     try {
-      await ref.read(userRepositoryProvider).updateThemeColor(selected);
-      // 補助キャッシュも更新（次回起動の起動画面に反映）。即時反映用に state も更新。
-      // 保存は fire-and-forget（内部で try/catch 済み・失敗してもユーザー操作は成功扱い）。
-      ref.read(cachedThemeColorProvider.notifier).state = selected;
-      ref.read(themeColorCacheProvider).saveLastThemeColor(selected);
-      ref.invalidate(currentProfileProvider);
+      await repo.updateThemeColor(selected);
+      // 退避済みの notifier / cache を使う（await 後に ref は触らない）。
+      // これらは root container 上のオブジェクトで、画面 dispose 後も安全。
+      cacheNotifier.state = selected;
+      cache.saveLastThemeColor(selected); // fire-and-forget（内部 try/catch 済み）
       if (!mounted) return;
+      ref.invalidate(currentProfileProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('テーマカラーを変更しました')),
       );
@@ -179,9 +185,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           subtitle: const Text('課金連携前の動作確認用'),
                           value: u?.isPremium ?? false,
                           onChanged: (v) async {
-                            await ref
-                                .read(userRepositoryProvider)
-                                .updatePlanMock(v ? 'premium' : 'free');
+                            final repo = ref.read(userRepositoryProvider);
+                            await repo.updatePlanMock(v ? 'premium' : 'free');
+                            if (!mounted) return;
                             ref.invalidate(currentProfileProvider);
                           },
                         ),
@@ -218,9 +224,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     subtitle: const Text('天気に合わせたコーデ提案'),
                     value: u?.weatherEnabled ?? true,
                     onChanged: (v) async {
-                      await ref
-                          .read(userRepositoryProvider)
-                          .updateUserProfile({'weather_enabled': v});
+                      final repo = ref.read(userRepositoryProvider);
+                      await repo.updateUserProfile({'weather_enabled': v});
+                      if (!mounted) return;
                       ref.invalidate(currentProfileProvider);
                     },
                   ),
@@ -261,9 +267,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           OutlinedButton.icon(
             onPressed: () async {
-              await ref.read(authRepositoryProvider).signOut();
-              // 認証状態を再判定 → redirect が AuthScreen へ戻す
-              await ref.read(authControllerProvider.notifier).refresh();
+              // await 後は Router が AuthScreen へ遷移し、この画面は dispose される。
+              // 必要な repository / notifier は await 前に退避し、以後 ref は使わない。
+              final auth = ref.read(authRepositoryProvider);
+              final authController = ref.read(authControllerProvider.notifier);
+              await auth.signOut();
+              // 退避済み notifier で認証状態を再判定（ref は触らない）。
+              await authController.refresh();
             },
             icon: const Icon(Icons.logout),
             label: const Text('ログアウト'),

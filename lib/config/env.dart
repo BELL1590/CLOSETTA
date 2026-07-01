@@ -54,12 +54,17 @@ class Env {
   static bool get isDev => appEnv != 'production';
 
   /// Google native sign-in 用の Web Client ID（idToken 取得に必要）。
-  /// 秘密ではない（Client Secret は置かない）。Dashboard/Google Cloud で管理。
+  /// これは公開情報の Client ID（Client Secret ではない）。GCP の「ウェブ アプリケーション」
+  /// タイプの OAuth Client ID を使う（Android Client ID ではない）。
+  /// 優先度: .env → --dart-define → 既定値。
+  static const String _googleServerClientIdDefault =
+      '108132844198-mnrnatpm82umban52jullm0rltbsf47t.apps.googleusercontent.com';
+
   static String get googleServerClientId {
     final v = _dotenv('GOOGLE_SERVER_CLIENT_ID');
-    return v.isNotEmpty
-        ? v
-        : const String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID',
-            defaultValue: '');
+    if (v.isNotEmpty) return v;
+    const fromDefine =
+        String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID', defaultValue: '');
+    return fromDefine.isNotEmpty ? fromDefine : _googleServerClientIdDefault;
   }
 }

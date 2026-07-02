@@ -77,7 +77,10 @@ class DesignTokens {
         return compact;
       case AppDesignTheme.soft:
         return soft;
+      // スキン（洋裁室/手帳）は余白・密度を standard と共有し、装飾のみ変える。
       case AppDesignTheme.standard:
+      case AppDesignTheme.atelier:
+      case AppDesignTheme.notebook:
         return standard;
     }
   }

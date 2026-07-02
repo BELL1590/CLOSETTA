@@ -7,10 +7,12 @@ import '../../../config/env.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_design_theme.dart';
 import '../../../core/theme/app_theme_color.dart';
 import '../../../data/models/user_profile.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
+import '../widgets/design_skin_sheet.dart';
 import '../widgets/region_edit_sheet.dart';
 import '../widgets/theme_color_sheet.dart';
 import '../widgets/usage_summary_card.dart';
@@ -96,6 +98,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _onEditDesignSkin(AppDesignTheme current) async {
+    final selected = await showDesignSkinSheet(context, current: current);
+    if (selected == null || selected == current || !mounted) return;
+    // await 前に repository を退避（await 後に ref は触らない）。
+    final repo = ref.read(userRepositoryProvider);
+    try {
+      await repo.updateDesignTheme(selected);
+      if (!mounted) return;
+      ref.invalidate(currentProfileProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('デザインを変更しました')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('デザインの変更に失敗しました。もう一度お試しください。')),
+      );
+    }
+  }
+
   /// 退会・アカウント削除（Phase 5.28）。2段階確認 → Edge Function → signOut。
   Future<void> _onDeleteAccount() async {
     if (_deletingAccount) return;
@@ -153,6 +175,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final userAsync = ref.watch(currentProfileProvider);
     final themeColor = ref.watch(themeColorProvider);
+    final designSkin = ref.watch(designThemeProvider);
     final colors = ref.watch(colorTokensProvider);
     final tokens = ref.watch(designTokensProvider);
 
@@ -214,6 +237,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               subtitle: Text('現在：${themeColor.label}'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _onEditThemeColor(themeColor),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // デザイン（Phase 5.29：スタンダード / 洋裁室 / クローゼット手帳）
+          AppCard(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading:
+                  const Icon(Icons.palette_outlined, color: AppColors.primaryDark),
+              title: const Text('デザイン'),
+              subtitle: Text('現在：${designSkin.label}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _onEditDesignSkin(designSkin),
             ),
           ),
           const SizedBox(height: 16),

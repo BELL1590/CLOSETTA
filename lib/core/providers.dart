@@ -126,8 +126,12 @@ final themeColorProvider = Provider<AppThemeColor>((ref) {
   return ref.watch(cachedThemeColorProvider);
 });
 
+/// テーマカラー × デザインスキン（Phase 5.29）の最終カラートークン。
 final colorTokensProvider = Provider<ColorTokens>((ref) {
-  return ColorTokens.forColor(ref.watch(themeColorProvider));
+  return ColorTokens.forTheme(
+    ref.watch(themeColorProvider),
+    ref.watch(designThemeProvider),
+  );
 });
 
 /// クローゼットのカテゴリフィルタ

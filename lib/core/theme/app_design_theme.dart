@@ -1,11 +1,16 @@
-/// アプリ全体の見た目（密度・余白・角丸・文字サイズ）テーマ（Phase 5.24）。
-/// 画面構成そのものは変えず、DesignTokens の差分で見た目を切り替える。
+/// アプリ全体の見た目テーマ（Phase 5.24 / 5.29）。
+/// - standard: 現行のくすみパステル×丸角
+/// - atelier: 案A「洋裁室」— 生成り×ステッチ枠×下げ札（明朝見出し）
+/// - notebook: 案C「クローゼット手帳」— 紙×インク太枠×シール調カード×蛍光マーカー
+/// compact / soft はレイアウト密度テーマの旧値（UI からは選択不可・互換のため温存）。
 enum AppDesignTheme {
   standard,
   compact,
-  soft;
+  soft,
+  atelier,
+  notebook;
 
-  /// DB 保存値（'standard' | 'compact' | 'soft'）。
+  /// DB 保存値。
   String get value => name;
 
   String get label {
@@ -16,6 +21,10 @@ enum AppDesignTheme {
         return 'コンパクト';
       case AppDesignTheme.soft:
         return 'ふんわり';
+      case AppDesignTheme.atelier:
+        return '洋裁室';
+      case AppDesignTheme.notebook:
+        return 'クローゼット手帳';
     }
   }
 
@@ -27,8 +36,19 @@ enum AppDesignTheme {
         return '余白を抑えて、一覧を見やすくします';
       case AppDesignTheme.soft:
         return '余白と丸みを増やした、やわらかいデザイン';
+      case AppDesignTheme.atelier:
+        return '生成りの布とステッチ、下げ札。お針子の道具箱のような佇まい';
+      case AppDesignTheme.notebook:
+        return '紙の手帳にシールを貼るように。インクの枠と蛍光マーカー';
     }
   }
+
+  /// Settings の「デザイン」で選択できるスキン（compact/soft は出さない）。
+  static const List<AppDesignTheme> selectable = [
+    AppDesignTheme.standard,
+    AppDesignTheme.atelier,
+    AppDesignTheme.notebook,
+  ];
 
   /// DB値・null・未知値から安全に変換する（未設定/未知は standard）。
   static AppDesignTheme fromValue(String? value) {
@@ -37,9 +57,74 @@ enum AppDesignTheme {
         return AppDesignTheme.compact;
       case 'soft':
         return AppDesignTheme.soft;
+      case 'atelier':
+        return AppDesignTheme.atelier;
+      case 'notebook':
+        return AppDesignTheme.notebook;
       case 'standard':
       default:
         return AppDesignTheme.standard;
     }
   }
+
+  // ---- スキンの見た目パラメータ（Phase 5.29） ----
+  // レイアウト・余白は DesignTokens（standard）を共有し、装飾だけを切り替える。
+
+  /// カードの角丸。
+  double get cardRadius {
+    switch (this) {
+      case AppDesignTheme.atelier:
+        return 3;
+      case AppDesignTheme.notebook:
+        return 6;
+      default:
+        return 20;
+    }
+  }
+
+  /// カード枠線の太さ。
+  double get cardBorderWidth => this == AppDesignTheme.notebook ? 1.5 : 1;
+
+  /// チップ・入力欄の角丸。
+  double get chipRadius {
+    switch (this) {
+      case AppDesignTheme.atelier:
+        return 4;
+      case AppDesignTheme.notebook:
+        return 6;
+      default:
+        return 20;
+    }
+  }
+
+  double get inputRadius {
+    switch (this) {
+      case AppDesignTheme.atelier:
+        return 4;
+      case AppDesignTheme.notebook:
+        return 6;
+      default:
+        return 14;
+    }
+  }
+
+  /// 洋裁室：カード内側に躾糸のステッチ（破線）を描く。
+  bool get hasStitch => this == AppDesignTheme.atelier;
+
+  /// 手帳：シール調のオフセット硬影＋インク太枠。
+  bool get hasHardShadow => this == AppDesignTheme.notebook;
+
+  /// 手帳：カード枠をインク色（textMain）にする。
+  bool get inkBorder => this == AppDesignTheme.notebook;
+
+  /// 洋裁室：見出し・ロゴを明朝にする。
+  bool get serifDisplay => this == AppDesignTheme.atelier;
+
+  /// 明朝のフォールバックスタック。
+  static const List<String> serifFallback = [
+    'Hiragino Mincho ProN',
+    'Yu Mincho',
+    'Noto Serif JP',
+    'serif',
+  ];
 }

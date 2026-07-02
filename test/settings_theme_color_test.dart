@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Phase 5.24.1：Settings のテーマカラー選択（デザイン選択は非表示）。
+/// Phase 5.24.1 / 5.29：Settings のテーマカラー選択とデザイン（スキン）選択。
 Widget _app() => const ProviderScope(
       child: MaterialApp(home: SettingsScreen()),
     );
@@ -24,7 +24,7 @@ void main() {
         MockData.instance.user.copyWith(themeColor: 'closetta_pink');
   });
 
-  testWidgets('テーマカラー項目と現在のカラー名が表示される（デザイン選択は無い）',
+  testWidgets('テーマカラー項目と現在のカラー名が表示される（デザイン項目もある）',
       (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
@@ -32,8 +32,10 @@ void main() {
     await _scrollTo(tester, find.text('テーマカラー'));
     expect(find.text('テーマカラー'), findsOneWidget);
     expect(find.text('現在：CLOSETTAピンク'), findsOneWidget);
-    // 旧デザイン選択は出さない
-    expect(find.text('デザイン'), findsNothing);
+    // Phase 5.29：デザイン（スキン）選択タイル
+    await _scrollTo(tester, find.text('デザイン'));
+    expect(find.text('デザイン'), findsOneWidget);
+    expect(find.text('現在：スタンダード'), findsOneWidget);
   });
 
   testWidgets('タップでカラー選択シートが開き、5色が表示される', (tester) async {

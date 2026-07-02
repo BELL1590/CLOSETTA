@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_design_theme.dart';
 import 'app_theme_color.dart';
 
 /// テーマカラーごとの配色（Phase 5.24.1 / 5.24.2）。
@@ -143,6 +144,60 @@ class ColorTokens {
         return mint;
       case AppThemeColor.lavender:
         return lavender;
+    }
+  }
+
+  // ---- デザインスキン合成（Phase 5.29） ----
+  // スキンは「地の色（背景・カード・枠・文字）」を持ち、
+  // アクセント（primary系）はテーマカラー選択に従う。
+  // 洋裁室＝「糸の色替え」、手帳＝「インクの色替え」という位置づけ。
+
+  /// 案A 洋裁室：生成りの布・ステッチ色の枠・スミ茶の文字。
+  ColorTokens _atelier() => ColorTokens(
+        primary: primary,
+        primaryLight: primaryLight,
+        primaryDark: primaryDark,
+        accent: accent,
+        background: const Color(0xFFF7F4EC), // 生成り
+        cardBackground: const Color(0xFFFFFFFF),
+        surface: const Color(0xFFFFFFFF),
+        surfaceSoft: const Color(0xFFF1EBDD),
+        inputBackground: const Color(0xFFFFFDF8),
+        border: const Color(0xFFC9BFAF), // ステッチ
+        selectedBorder: primary,
+        selectedBackground: selectedBackground,
+        textMain: const Color(0xFF3A322A), // スミ茶
+        textSubtle: const Color(0xFF8A8172),
+      );
+
+  /// 案C 手帳：紙・インクの太枠・蛍光マーカーの選択色。
+  ColorTokens _notebook() => ColorTokens(
+        primary: primary,
+        primaryLight: primaryLight,
+        primaryDark: primaryDark,
+        accent: accent,
+        background: const Color(0xFFFCFBF4), // 紙
+        cardBackground: const Color(0xFFFFFFFF),
+        surface: const Color(0xFFFFFFFF),
+        surfaceSoft: const Color(0xFFF6F3E7),
+        inputBackground: const Color(0xFFFFFFFF),
+        border: const Color(0xFF33302B), // インク
+        selectedBorder: const Color(0xFF33302B),
+        selectedBackground: const Color(0xFFF6E7A0), // 蛍光マーカー
+        textMain: const Color(0xFF33302B),
+        textSubtle: const Color(0xFF7D776B),
+      );
+
+  /// テーマカラー × スキン の最終トークン。
+  static ColorTokens forTheme(AppThemeColor color, AppDesignTheme skin) {
+    final base = forColor(color);
+    switch (skin) {
+      case AppDesignTheme.atelier:
+        return base._atelier();
+      case AppDesignTheme.notebook:
+        return base._notebook();
+      default:
+        return base;
     }
   }
 }

@@ -13,6 +13,10 @@ void main() {
       expect(AppDesignTheme.fromValue('compact'), AppDesignTheme.compact);
       expect(AppDesignTheme.fromValue('soft'), AppDesignTheme.soft);
     });
+    test('atelier / notebook を変換（Phase 5.29）', () {
+      expect(AppDesignTheme.fromValue('atelier'), AppDesignTheme.atelier);
+      expect(AppDesignTheme.fromValue('notebook'), AppDesignTheme.notebook);
+    });
     test('null・未知値は standard', () {
       expect(AppDesignTheme.fromValue(null), AppDesignTheme.standard);
       expect(AppDesignTheme.fromValue('unknown'), AppDesignTheme.standard);
@@ -22,7 +26,18 @@ void main() {
       expect(AppDesignTheme.standard.label, 'スタンダード');
       expect(AppDesignTheme.compact.label, 'コンパクト');
       expect(AppDesignTheme.soft.label, 'ふんわり');
+      expect(AppDesignTheme.atelier.label, '洋裁室');
+      expect(AppDesignTheme.notebook.label, 'クローゼット手帳');
       expect(AppDesignTheme.compact.value, 'compact');
+      expect(AppDesignTheme.atelier.value, 'atelier');
+      expect(AppDesignTheme.notebook.value, 'notebook');
+    });
+    test('selectable は standard / atelier / notebook のみ', () {
+      expect(AppDesignTheme.selectable, [
+        AppDesignTheme.standard,
+        AppDesignTheme.atelier,
+        AppDesignTheme.notebook,
+      ]);
     });
   });
 
@@ -42,6 +57,12 @@ void main() {
           same(DesignTokens.compact));
       expect(DesignTokens.forTheme(AppDesignTheme.soft),
           same(DesignTokens.soft));
+    });
+    test('スキン（atelier/notebook）は standard の余白を共有する', () {
+      expect(DesignTokens.forTheme(AppDesignTheme.atelier),
+          same(DesignTokens.standard));
+      expect(DesignTokens.forTheme(AppDesignTheme.notebook),
+          same(DesignTokens.standard));
     });
   });
 

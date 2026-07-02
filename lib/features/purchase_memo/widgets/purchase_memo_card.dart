@@ -34,6 +34,7 @@ class PurchaseMemoCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = ref.watch(colorTokensProvider);
+    final skin = ref.watch(designThemeProvider);
     final accent = colors.primary;
     final m = memo;
     final checked = m.checkedCount;
@@ -55,11 +56,20 @@ class PurchaseMemoCard extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: selected ? colors.selectedBackground : colors.cardBackground,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(skin.cardRadius),
           border: Border.all(
             color: selected ? colors.selectedBorder : colors.border,
-            width: selected ? 2 : 1,
+            width: selected ? 2 : skin.cardBorderWidth,
           ),
+          boxShadow: skin.hasHardShadow
+              ? [
+                  BoxShadow(
+                    color: colors.textMain.withValues(alpha: 0.16),
+                    offset: const Offset(3, 3),
+                    blurRadius: 0,
+                  ),
+                ]
+              : null,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

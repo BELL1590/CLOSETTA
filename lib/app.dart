@@ -23,12 +23,13 @@ class ClosettaApp extends ConsumerWidget {
         ref.read(themeColorCacheProvider).saveLastThemeColor(c);
       });
     });
-    // テーマカラーを ThemeData 全体へ反映（Phase 5.24.2）。
+    // テーマカラー×デザインスキンを ThemeData 全体へ反映（Phase 5.24.2 / 5.29）。
     final colors = ref.watch(colorTokensProvider);
+    final skin = ref.watch(designThemeProvider);
     return MaterialApp.router(
       title: 'CLOSETTA',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.fromTokens(colors),
+      theme: AppTheme.fromTokens(colors, skin),
       routerConfig: router,
     );
   }

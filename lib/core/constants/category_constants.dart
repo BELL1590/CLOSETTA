@@ -19,7 +19,4 @@ class CategoryConstants {
     '防寒具',
   ];
 
-  // カテゴリ別のサブカテゴリ候補（選択式・WardrobeTaxonomy 由来）
-  static Map<String, List<String>> get subCategories =>
-      WardrobeTaxonomy.subcategoryMap;
 }

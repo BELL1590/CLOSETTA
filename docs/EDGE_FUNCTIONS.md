@@ -34,9 +34,10 @@ top_categories / underused_items / cost_comment / advice。
 入力 `{ purchase_memo_id }`。色・カテゴリで手持ちと比較し、similarity/compatibility/
 recommendation を返す。purchase_check_results に保存。
 
-### weather-fetch（認証必須）
-入力 `{ location_id }`。3時間以内のキャッシュを再利用。なければ
-`WEATHER_PROVIDER=open-meteo` で取得、既定は mock。weather_forecasts に保存。
+### get-weather（認証必須・Phase 5.15/5.16 で weather-fetch を置換）
+入力 `{ user_id, lat, lon }`（body または URL query の両対応）。WeatherAPI.com で取得し
+weather_cache にキャッシュ。**単一ファイル実装（`_shared` を import しない・Dashboard デプロイ用）**。
+旧 weather-fetch は廃止済み（リポジトリから削除）。
 
 ### share-card-text（認証必須）
 入力 `{ card_type, source_id }`。投稿文＋ハッシュタグを生成（mock-first）。
@@ -70,6 +71,6 @@ recommendation を返す。purchase_check_results に保存。
 
 ```bash
 supabase functions deploy ai-outfit ai-diagnosis ai-shopping-check \
-  weather-fetch share-card-text log-event
+  get-weather share-card-text log-event
 ```
 `log-event` のみ `verify_jwt=false`（config.toml）。

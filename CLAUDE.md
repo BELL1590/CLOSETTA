@@ -52,9 +52,11 @@
 - `lib/data/` models / repositories / datasources(supabase, mock)
 - `lib/domain/services/` ビジネスロジック（AIコーデ・天気・課金制限・クレジット・計測）
 - `lib/features/` 画面（各 `screens/` と `widgets/`）
-- `lib/shared/widgets/` 共通UI部品
-- `supabase/migrations/` スキーマ・RLS・Storage
-- `supabase/functions/` Edge Functions
+- `lib/shared/widgets/` 共通UI部品 / `lib/shared/data/` マスタ（カテゴリ taxonomy・市区町村）
+- `lib/core/theme/` ColorTokens（テーマカラー5色）・DesignTokens・テーマ構築
+- `supabase/migrations/` スキーマ・RLS・Storage（**連番追加・冪等に書く**）
+- `supabase/functions/` Edge Functions（Dashboard デプロイ関数は単一ファイル）
+- `.claude/skills/` 開発スキル（CLOSETTA固有 + vendored Matt Pocock skills。`README.md` 参照）
 
 ## モックモード
 

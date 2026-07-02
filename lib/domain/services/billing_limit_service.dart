@@ -12,17 +12,11 @@ class BillingLimitService {
     return currentCount >= PlanLimits.freeWardrobeItems;
   }
 
-  /// 購入予定メモの月次上限に達しているか
-  bool isPurchaseMemoLimitReached(UserProfile? user, int countThisMonth) {
-    if (user?.isPremium ?? false) return false;
-    return countThisMonth >= PlanLimits.freePurchaseMemoPerMonth;
-  }
+  // 購入予定メモの上限は月次から総数へ変更済み（Phase 5.21）。
+  // 判定は UsageLimitService.blockedReasonForNewMemo（Free 20 / Premium 200）を使う。
 
   String get wardrobeLimitMessage =>
       '無料プランの登録上限（${PlanLimits.freeWardrobeItems}点）に達しました。';
-
-  String get purchaseMemoLimitMessage =>
-      '無料プランの購入予定メモ（月${PlanLimits.freePurchaseMemoPerMonth}件）を使い切りました。';
 
   /// AIコーデの1日の上限（表示用）
   int aiOutfitDailyLimit(UserProfile? user) =>

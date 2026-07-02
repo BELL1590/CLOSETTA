@@ -12,9 +12,21 @@ description: CLOSETTAのSupabaseスキーマ変更・RLSポリシー・Storage�
 - `0001_initial_schema.sql` … テーブル・トリガ・集計関数
 - `0002_rls_policies.sql` … RLS有効化・ポリシー・新規ユーザー初期化トリガ
 - `0003_storage_buckets.sql` … Storageバケットとポリシー
+- `0004`〜`0013` … 機能追加分（画像カラム / weather_cache / usage / 購入予定メモ画像・
+  サブカテゴリ / design_theme / theme_color）。**最新の連番は `ls supabase/migrations/` で確認**。
 
-新規変更は**既存ファイルを編集せず、連番の新ファイル**（例 `0004_*.sql`）を追加する。
+新規変更は**既存ファイルを編集せず、連番の新ファイル**を追加する。
 本番適用済みのマイグレーションは書き換えない。
+
+## 冪等性の規約（このリポジトリの実運用・0005以降で必須）
+
+Dashboard の SQL Editor から単体適用しても安全なように、**全文を冪等に**書く。
+
+- 列追加: `add column if not exists`
+- テーブル: `create table if not exists`
+- ポリシー: `drop policy if exists "..." → create policy "..."`（張り直し）
+- 制約: `drop constraint if exists → add constraint`
+- バケット: `insert into storage.buckets ... on conflict (id) do update`
 
 ## テーブル追加の定型
 

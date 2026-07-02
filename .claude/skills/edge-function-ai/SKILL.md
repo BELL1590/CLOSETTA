@@ -14,6 +14,14 @@ Flutter から直接 AI を呼ばず、Edge Functions 側で安全に呼ぶた�
 - AIプロバイダは `_shared/ai_router.ts` の `getAiProvider()` で抽象化
   （`AI_PROVIDER=openai|gemini|mock` で切替。キー未設定は mock）
 
+## デプロイ規約（Phase 5.16 以降）
+
+本番は **Supabase Web Dashboard から単一ファイルで Deploy** する運用。
+Dashboard デプロイ対象の関数（例: `get-weather`）は **`../_shared` を import しない**
+単一ファイルで書く（共通処理は関数内に複製）。CLI デプロイ前提の関数のみ `_shared` を使ってよい。
+また Flutter 側からの呼び出しは body が空になる環境があるため、
+**body と URL query の両方から入力を読む**（`nullIfBlank(body ?? query)` パターン）。
+
 ## 絶対ルール
 
 1. **AI APIキーは Edge Functions の環境変数のみ**。アプリに埋め込まない。

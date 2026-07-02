@@ -5,6 +5,24 @@ description: Flutterスマホアプリ開発で、既存構成を壊さずに画
 
 # Flutter App Development Skill
 
+## このリポジトリ固有の前提（CLOSETTA）
+
+- 状態管理は **Riverpod**（`lib/core/providers.dart` に集約）。ルーティングは **go_router**
+  （`lib/core/router/`、認証分岐は `authControllerProvider` の redirect）。
+- `SUPABASE_URL` 未設定なら**モックモード**（`Env.useMock` → `MockData`）。UI確認・テストはこれで動く。
+- 色は `colorTokensProvider`（テーマカラー5色）、余白等は `designTokensProvider` を参照。
+  `AppColors` 直書きを増やさない。
+- 制限系は `UsageLimitService`（Free 30点 / メモ20件）。新規のみブロック、編集・削除は許可。
+- 非同期コールバックでは **await 前に repository/notifier を退避**し、await 後の
+  `ref` / UI 操作は `mounted` を確認する（"Cannot use ref after disposed" 対策）。
+
+### テストの既知の罠
+
+- `Image.file` の描画待ちは widget tester がハングする → 描画アサートは避ける
+- ローディング中インジケータがある画面は `pumpAndSettle` でなく**離散 pump**
+- 長い ListView は `scrollUntilVisible` + `ensureVisible` で対象を出してから操作
+- `MockData` はプロセス内共有 → テストごとに**一意な名前**を使うか tearDown で復元
+
 ## 基本方針
 
 - 既存のディレクトリ構成・命名規則・状態管理方式を最初に確認する

@@ -21,17 +21,8 @@ void main() {
     });
   });
 
-  group('購入予定メモ月次上限', () {
-    test('Free 5件到達で制限', () {
-      expect(
-        svc.isPurchaseMemoLimitReached(_free, PlanLimits.freePurchaseMemoPerMonth),
-        isTrue,
-      );
-    });
-    test('Premium は無制限', () {
-      expect(svc.isPurchaseMemoLimitReached(_premium, 100), isFalse);
-    });
-  });
+  // 購入予定メモの上限は UsageLimitService（総数 Free20/Premium200）へ移行済み。
+  // → test/purchase_memo_limit_test.dart で検証。
 
   group('AIコーデ日次上限', () {
     test('Free は 1', () {

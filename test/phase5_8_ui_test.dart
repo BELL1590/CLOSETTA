@@ -2,7 +2,6 @@ import 'package:closetta/app.dart';
 import 'package:closetta/core/providers.dart';
 import 'package:closetta/features/closet/screens/closet_screen.dart';
 import 'package:closetta/features/home/screens/home_screen.dart';
-import 'package:closetta/features/home/widgets/credit_balance_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,8 +58,7 @@ void main() {
 
     // 右上（AppBar）のクレジット表示は残す
     expect(find.byType(AppBar), findsOneWidget);
-    // 本文の重複クレジットカードは削除済み
-    expect(find.byType(CreditBalanceCard), findsNothing);
+    // 本文の重複クレジットカードは削除済み（widget自体も撤去済み）
     expect(find.text('AIクレジット残高'), findsNothing);
   });
 }

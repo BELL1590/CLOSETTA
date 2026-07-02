@@ -10,7 +10,7 @@ verify_jwt = true
 [functions.ai-shopping-check]
 verify_jwt = true
 
-[functions.weather-fetch]
+[functions.get-weather]
 verify_jwt = true
 
 [functions.share-card-text]

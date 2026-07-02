@@ -51,7 +51,7 @@ class PlanLimits {
   static const int freeDiagnosisPerMonth = 1; // 簡易診断
   static const int freeShoppingCheckPerMonth = 1; // 買い物前チェック
   static const int freeShareCardPerMonth = 3; // SNS共有カード
-  static const int freePurchaseMemoPerMonth = 5; // 購入予定メモ
+  // 購入予定メモは月次でなく総数制限（UsageLimits.freeMaxPurchaseMemos = 20）へ移行済み
 
   // Premium
   static const int premiumAiOutfitPerDay = 10; // AIコーデ提案

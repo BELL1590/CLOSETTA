@@ -40,18 +40,6 @@ class PurchaseMemoRepository {
     return PurchaseMemo.fromMap(Map<String, dynamic>.from(row));
   }
 
-  Future<int> countThisMonth() async {
-    if (Env.useMock) return MockData.instance.memos.length;
-    final now = DateTime.now();
-    final start = DateTime(now.year, now.month, 1);
-    final rows = await _db
-        .from('purchase_memos')
-        .select('id')
-        .eq('user_id', _uid)
-        .gte('created_at', start.toIso8601String());
-    return (rows as List).length;
-  }
-
   /// 全件数（全ステータス対象・件数制限の判定に使う・Phase 5.21）。
   Future<int> countMemos() async {
     if (Env.useMock) return MockData.instance.memos.length;

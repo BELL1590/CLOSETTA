@@ -38,7 +38,7 @@ lib/
   shared/widgets/  app_button app_card app_text_field ほか共通UI
 supabase/
   migrations/    0001_initial_schema / 0002_rls_policies / 0003_storage_buckets
-  functions/     ai-outfit ai-diagnosis ai-shopping-check weather-fetch
+  functions/     ai-outfit ai-diagnosis ai-shopping-check get-weather
                  share-card-text log-event
 docs/            開発仕様・タスク・API・DBスキーマ
 ```
@@ -78,7 +78,7 @@ supabase db push
 
 # Edge Functions デプロイ
 supabase functions deploy ai-outfit ai-diagnosis ai-shopping-check \
-  weather-fetch get-weather share-card-text log-event
+  get-weather share-card-text log-event
 
 # Edge Functions のシークレット（AI_PROVIDER=mock のまま動作可）
 supabase secrets set AI_PROVIDER=mock
@@ -214,7 +214,7 @@ Supabase 側：
 ```bash
 supabase db push        # 0001-0004 適用
 supabase functions deploy ai-outfit ai-diagnosis ai-shopping-check \
-  weather-fetch share-card-text log-event
+  get-weather share-card-text log-event
 supabase secrets set AI_PROVIDER=mock WEATHER_PROVIDER=mock
 ```
 

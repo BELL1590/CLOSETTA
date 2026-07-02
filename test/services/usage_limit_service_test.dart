@@ -24,20 +24,24 @@ UsageSummary summary({
 void main() {
   final svc = UsageLimitService();
 
-  group('limitsFor', () {
-    test('Free は 30件 / 300MB', () {
-      final l = svc.limitsFor(isPremium: false, plan: 'free');
+  group('limitsFor（Phase 5.28：plan を正として一本化）', () {
+    test('plan=free は 30件 / メモ20件', () {
+      final l = svc.limitsFor(plan: 'free');
       expect(l.maxItems, 30);
-      expect(l.maxStorageBytes, 300 * 1024 * 1024);
+      expect(l.maxPurchaseMemos, 20);
     });
-    test('Premium は 1000件 / 5GB', () {
-      final l = svc.limitsFor(isPremium: true, plan: 'free');
+    test('plan=premium は 1000件 / メモ200件', () {
+      final l = svc.limitsFor(plan: 'premium');
       expect(l.maxItems, 1000);
-      expect(l.maxStorageBytes, 5 * 1024 * 1024 * 1024);
+      expect(l.maxPurchaseMemos, 200);
     });
-    test('plan == premium でも Premium 扱い', () {
-      final l = svc.limitsFor(isPremium: false, plan: 'premium');
-      expect(l.maxItems, 1000);
+    test('plan=null / 未知値は Free 扱い', () {
+      expect(svc.limitsFor(plan: null).maxItems, 30);
+      expect(svc.limitsFor(plan: 'unknown').maxItems, 30);
+    });
+    test('is_premium 相当のフラグでは判定しない（plan=free なら Free）', () {
+      // Phase 5.28：limitsFor は plan のみを見る（is_premium 引数は廃止）
+      expect(svc.limitsFor(plan: 'free').maxItems, 30);
     });
   });
 

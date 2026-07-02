@@ -13,6 +13,12 @@ verify_jwt = true
 [functions.get-weather]
 verify_jwt = true
 
+[functions.grant-reward-credit]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
+
 [functions.share-card-text]
 verify_jwt = true
 

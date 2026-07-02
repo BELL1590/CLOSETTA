@@ -94,9 +94,10 @@ class AuthRepository {
   }
 
   Future<void> signOut() async {
+    // mock / Supabase 未設定（テスト含む）ではネイティブ SDK に触れない。
+    if (!Env.isSupabaseConfigured) return;
     // ネイティブ側（Google）もベストエフォートでサインアウト。
     await _social.signOut();
-    if (!Env.isSupabaseConfigured) return;
     await SupabaseClientProvider.auth.signOut();
   }
 }

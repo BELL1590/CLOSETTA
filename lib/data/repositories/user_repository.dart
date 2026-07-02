@@ -136,13 +136,25 @@ class UserRepository {
     }).eq('id', _uid);
   }
 
-  /// プラン切替（v1スタブ）
+  /// プラン切替スタブ（mock モード専用・Phase 5.28 で本番経路から排除）。
+  /// 本番 plan 更新はストア課金 Webhook（service_role）のみ。
+  /// クライアント JWT からの plan 変更は DB トリガでも拒否される（0014）。
   Future<void> updatePlanMock(String plan) async {
     if (Env.useMock) {
       MockData.instance.user = MockData.instance.user.copyWith(plan: plan);
       return;
     }
-    await _db.from('users').update({'plan': plan}).eq('id', _uid);
+    throw UnsupportedError(
+        'plan はクライアントから変更できません（課金Webhook側で更新）');
+  }
+
+  /// 退会・アカウント削除（Phase 5.28）。
+  /// Edge Function delete-account が JWT の本人を対象に
+  /// Storage 画像 → public テーブル → auth user の順で削除する。
+  /// クライアントから user_id は渡さない。
+  Future<void> requestAccountDeletion() async {
+    if (Env.useMock) return; // mock は削除対象なし（呼び出し側で signOut のみ）
+    await _db.functions.invoke('delete-account', body: const {});
   }
 
   Future<void> saveOnboarding({

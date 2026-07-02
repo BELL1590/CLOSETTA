@@ -44,8 +44,8 @@ class PurchaseMemoStatus {
 
 /// Free / Premium の制限値（クライアント側のゲーティング用。サーバーと同値）
 class PlanLimits {
+  // 件数系（服・小物30/1000、購入予定メモ20/200）は UsageLimits に一本化済み（Phase 5.28）。
   // Free
-  static const int freeWardrobeItems = 30; // 服・小物登録
   static const int freeAiOutfitPerDay = 1; // AIコーデ提案
   static const int freeRewardPerDay = 3; // リワード広告追加
   static const int freeDiagnosisPerMonth = 1; // 簡易診断

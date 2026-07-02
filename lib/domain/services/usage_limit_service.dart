@@ -1,13 +1,13 @@
 import '../../data/models/usage_limits.dart';
 import '../../data/models/usage_summary.dart';
 
-/// Free/Premium の登録アイテム数の上限判定（Phase 5.17）。
+/// Free/Premium の上限判定（Phase 5.17 / 5.28 で一本化）。
 /// 画像容量による制限は廃止し、件数のみで判定する。
-/// 課金は未実装。Premium 判定は is_premium / plan == 'premium'。
+/// **Premium 判定は plan == 'premium' を正とする（is_premium は使わない）。**
+/// クローゼット・購入予定メモの上限ゲートはすべて本サービスを通すこと。
 class UsageLimitService {
-  UsageLimits limitsFor({required bool isPremium, required String? plan}) {
-    final premium = isPremium || plan == 'premium';
-    return premium ? UsageLimits.premium : UsageLimits.free;
+  UsageLimits limitsFor({required String? plan}) {
+    return plan == 'premium' ? UsageLimits.premium : UsageLimits.free;
   }
 
   /// 新規アイテムを追加できるか（item count 上限）。
@@ -18,7 +18,9 @@ class UsageLimitService {
   /// 新規登録をブロックする理由（無ければ null）。
   String? blockedReasonForNewItem(UsageSummary summary) {
     if (canAddItem(summary)) return null;
-    return '無料プランの登録上限に達しています。不要なアイテムを削除してください。';
+    return summary.isPremium
+        ? 'プランの登録上限（${summary.maxItems}点）に達しています。不要なアイテムを削除してください。'
+        : '無料プランの登録上限（${summary.maxItems}点）に達しています。不要なアイテムを削除してください。';
   }
 
   /// 使用状況カードの状態メッセージ（登録件数ベース）。

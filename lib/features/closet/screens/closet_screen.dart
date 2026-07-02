@@ -377,15 +377,15 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
 
   Future<void> _onAdd(BuildContext context) async {
     // await 前に依存を退避（await 後は ref を触らない）
-    final repo = ref.read(wardrobeRepositoryProvider);
-    final limit = ref.read(billingLimitServiceProvider);
+    final limitSvc = ref.read(usageLimitServiceProvider);
     final container = ProviderScope.containerOf(context, listen: false);
+    // 上限判定は UsageLimitService に一本化（Phase 5.28）。
     // 30件制限は「全登録数」で判定する（フィルター結果件数ではない・§11）。
-    final count = await repo.countItems();
-    final user = await container.read(currentProfileProvider.future);
+    final summary = await container.read(usageSummaryProvider.future);
     if (!context.mounted) return;
-    if (limit.isWardrobeLimitReached(user, count)) {
-      context.push(RouteNames.paywall, extra: limit.wardrobeLimitMessage);
+    final reason = limitSvc.blockedReasonForNewItem(summary);
+    if (reason != null) {
+      context.push(RouteNames.paywall, extra: reason);
       return;
     }
     await context.push(RouteNames.itemForm);

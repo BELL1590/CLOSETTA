@@ -13,15 +13,14 @@ class UsageRepository {
   Future<UsageSummary> fetchUsageSummary() async {
     if (Env.useMock) return MockData.instance.usageSummary;
 
-    // プラン（is_premium / plan）
+    // プラン判定は plan を正とする（Phase 5.28 で一本化。is_premium は参照しない）
     final userRow = await _db
         .from('users')
-        .select('plan, is_premium')
+        .select('plan')
         .eq('id', _uid)
         .maybeSingle();
     final plan = (userRow?['plan'] as String?) ?? 'free';
-    final isPremium =
-        ((userRow?['is_premium'] as bool?) ?? false) || plan == 'premium';
+    final isPremium = plan == 'premium';
 
     // アイテム・画像・容量（DB側の保存済みバイト情報で集計）
     final rows = await _db

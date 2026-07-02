@@ -19,16 +19,12 @@ class RewardUnlockService {
     _analyticsRepo.logAdEvent(placement: placement, eventType: 'started');
   }
 
-  /// 視聴成功時の解放処理。reward_credits を+1し各種ログを保存。
+  /// 視聴成功時の解放処理。reward_credits を+1（Edge Function 経由・Phase 5.28）。
+  /// feature_usage_logs はサーバー側（RPC）が記録する（クライアントは書けない）。
   Future<void> onAdCompleted(String placement) async {
     _analyticsRepo.logAdEvent(placement: placement, eventType: 'completed');
     _analytics.log(AppEvents.rewardAdCompleted, properties: {'placement': placement});
     await _credit.grantReward();
-    await _analyticsRepo.logFeatureUsage(
-      featureName: 'reward_unlock',
-      creditSource: 'reward_ad',
-      apiProvider: 'admob_mock',
-    );
   }
 
   /// 視聴失敗（任意）

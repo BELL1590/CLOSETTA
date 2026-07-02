@@ -9,20 +9,8 @@ const _premium = UserProfile(id: 'u', plan: 'premium');
 void main() {
   final svc = BillingLimitService();
 
-  group('クローゼット登録上限', () {
-    test('Free 30点未満は未到達', () {
-      expect(svc.isWardrobeLimitReached(_free, 29), isFalse);
-    });
-    test('Free 30点到達で制限', () {
-      expect(svc.isWardrobeLimitReached(_free, 30), isTrue);
-    });
-    test('Premium は無制限', () {
-      expect(svc.isWardrobeLimitReached(_premium, 1000), isFalse);
-    });
-  });
-
-  // 購入予定メモの上限は UsageLimitService（総数 Free20/Premium200）へ移行済み。
-  // → test/purchase_memo_limit_test.dart で検証。
+  // クローゼット・購入予定メモの件数上限は UsageLimitService に一本化済み（Phase 5.28）。
+  // → test/services/usage_limit_service_test.dart / test/purchase_memo_limit_test.dart で検証。
 
   group('AIコーデ日次上限', () {
     test('Free は 1', () {

@@ -25,6 +25,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _notificationsOn = false; // 通知はUIのみ（FCMは後フェーズ）
+  bool _deletingAccount = false; // 退会処理中（二重押し防止）
 
   void _placeholder(String label) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -92,6 +93,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('テーマカラーの変更に失敗しました。もう一度お試しください。')),
       );
+    }
+  }
+
+  /// 退会・アカウント削除（Phase 5.28）。2段階確認 → Edge Function → signOut。
+  Future<void> _onDeleteAccount() async {
+    if (_deletingAccount) return;
+    // await 前に依存を退避（削除後は Router 遷移で dispose されうる）
+    final userRepo = ref.read(userRepositoryProvider);
+    final auth = ref.read(authRepositoryProvider);
+    final authController = ref.read(authControllerProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+
+    // 1段階目：説明と確認
+    final step1 = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('アカウントを削除しますか？'),
+        content: const Text(
+            '登録した服、購入予定メモ、画像、利用履歴はすべて削除されます。\n'
+            'この操作は取り消せません。'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('キャンセル')),
+          TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('続ける',
+                  style: TextStyle(color: AppColors.warning))),
+        ],
+      ),
+    );
+    if (step1 != true || !mounted) return;
+
+    // 2段階目：「削除」の入力を要求
+    final step2 = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _DeleteConfirmDialog(),
+    );
+    if (step2 != true || !mounted) return;
+
+    setState(() => _deletingAccount = true);
+    try {
+      // Edge Function が JWT 本人の Storage/DB/auth user を削除する
+      await userRepo.requestAccountDeletion();
+      // ローカルセッションを破棄 → Router がログイン画面へ（以後 ref は触らない）
+      await auth.signOut();
+      await authController.refresh();
+    } catch (_) {
+      if (!mounted) return;
+      messenger.showSnackBar(const SnackBar(
+          content: Text('アカウントを削除できませんでした。通信状態を確認してもう一度お試しください。')));
+    } finally {
+      if (mounted) setState(() => _deletingAccount = false);
     }
   }
 
@@ -170,8 +224,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 _tile(Icons.workspace_premium_outlined, 'Premiumにアップグレード',
                     onTap: () => context.push(RouteNames.paywall)),
-                // Premium 切替スタブは debug ビルドのみ表示（本番では非表示）
-                if (kDebugMode)
+                // Premium 切替スタブは debug かつ mock モードのみ（Phase 5.28）。
+                // 本番の plan 更新はストア課金 Webhook 側のみ（クライアント変更はDBが拒否）。
+                if (kDebugMode && Env.useMock)
                   userAsync.maybeWhen(
                     data: (u) => Column(
                       children: [
@@ -278,6 +333,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             icon: const Icon(Icons.logout),
             label: const Text('ログアウト'),
           ),
+          const SizedBox(height: 12),
+
+          // 退会（Phase 5.28）。2段階確認・削除中は無効化。
+          TextButton.icon(
+            onPressed: _deletingAccount ? null : _onDeleteAccount,
+            style: TextButton.styleFrom(foregroundColor: AppColors.warning),
+            icon: _deletingAccount
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.delete_forever_outlined),
+            label: Text(_deletingAccount ? '削除中...' : 'アカウントを削除'),
+          ),
           if (Env.useMock) ...[
             const SizedBox(height: 12),
             const Center(
@@ -301,6 +371,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ? Text(trailing, style: const TextStyle(color: AppColors.textSub))
           : (onTap != null ? const Icon(Icons.chevron_right) : null),
       onTap: onTap,
+    );
+  }
+}
+
+/// 退会2段階目：「削除」と入力して確定する Dialog（Phase 5.28）。
+/// controller のライフサイクルを自身で管理する（閉じアニメーション中の dispose 事故防止）。
+class _DeleteConfirmDialog extends StatefulWidget {
+  const _DeleteConfirmDialog();
+
+  @override
+  State<_DeleteConfirmDialog> createState() => _DeleteConfirmDialogState();
+}
+
+class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('本当に削除しますか？'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('削除するには「削除」と入力してください。'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            decoration: const InputDecoration(hintText: '削除'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('キャンセル')),
+        TextButton(
+            onPressed: () =>
+                Navigator.of(context).pop(_controller.text.trim() == '削除'),
+            child: const Text('アカウントを削除',
+                style: TextStyle(color: AppColors.warning))),
+      ],
     );
   }
 }

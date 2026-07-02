@@ -176,22 +176,24 @@ final memoSignedUrlProvider =
 });
 
 /// 購入予定メモ系の再読込（追加/削除後に使用状況も更新する）。
-void invalidatePurchaseMemos(WidgetRef ref) {
-  ref.invalidate(purchaseMemosProvider);
-  ref.invalidate(usageSummaryProvider);
+/// dispose 安全にするため ProviderContainer を受け取る（Phase 5.27）。
+/// 画面側は await 前に `ProviderScope.containerOf(context, listen: false)` で退避する。
+void invalidatePurchaseMemos(ProviderContainer container) {
+  container.invalidate(purchaseMemosProvider);
+  container.invalidate(usageSummaryProvider);
 }
 
-/// メモ画像のキャッシュ（signed URL）を破棄する。
+/// メモ画像のキャッシュ（signed URL）を破棄する（dispose 安全・container 経由）。
 void evictMemoImageCache(
-  WidgetRef ref, {
+  ProviderContainer container, {
   String? imageStoragePath,
   String? thumbnailStoragePath,
 }) {
-  final cache = ref.read(memoSignedUrlCacheServiceProvider);
+  final cache = container.read(memoSignedUrlCacheServiceProvider);
   for (final path in [imageStoragePath, thumbnailStoragePath]) {
     if (path == null || path.isEmpty) continue;
     cache.invalidate(path);
-    ref.invalidate(memoSignedUrlProvider(path));
+    container.invalidate(memoSignedUrlProvider(path));
     CachedNetworkImage.evictFromCache('', cacheKey: path);
   }
 }
@@ -204,29 +206,30 @@ final usageSummaryProvider = FutureProvider<UsageSummary>((ref) async {
 });
 
 /// 全データ再読込のヘルパ。登録/削除後に使用状況も更新する。
-void invalidateWardrobe(WidgetRef ref) {
-  ref.invalidate(closetItemsProvider);
-  ref.invalidate(allItemsProvider);
-  ref.invalidate(usageSummaryProvider);
+/// dispose 安全にするため ProviderContainer を受け取る（Phase 5.27）。
+void invalidateWardrobe(ProviderContainer container) {
+  container.invalidate(closetItemsProvider);
+  container.invalidate(allItemsProvider);
+  container.invalidate(usageSummaryProvider);
 }
 
 /// 画像のキャッシュ（signed URL / 画像バイト / 一時プレビュー）を破棄する。
-/// アイテム削除・画像削除・画像変更/再upload 後に呼ぶ。
+/// アイテム削除・画像削除・画像変更/再upload 後に呼ぶ（dispose 安全・container 経由）。
 void evictWardrobeImageCache(
-  WidgetRef ref, {
+  ProviderContainer container, {
   String? imageStoragePath,
   String? thumbnailStoragePath,
   String? itemId,
 }) {
-  final cache = ref.read(signedUrlCacheServiceProvider);
+  final cache = container.read(signedUrlCacheServiceProvider);
   for (final path in [imageStoragePath, thumbnailStoragePath]) {
     if (path == null || path.isEmpty) continue;
     cache.invalidate(path);
-    ref.invalidate(wardrobeSignedUrlProvider(path));
+    container.invalidate(wardrobeSignedUrlProvider(path));
     // CachedNetworkImage は cacheKey=storagePath。古い画像バイトを破棄する。
     CachedNetworkImage.evictFromCache('', cacheKey: path);
   }
   if (itemId != null && itemId.isNotEmpty) {
-    ref.read(recentImagePreviewCacheProvider).remove(itemId);
+    container.read(recentImagePreviewCacheProvider).remove(itemId);
   }
 }

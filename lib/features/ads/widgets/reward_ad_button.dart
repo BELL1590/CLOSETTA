@@ -56,10 +56,13 @@ class _RewardAdButtonState extends ConsumerState<RewardAdButton> {
       return;
     }
 
+    if (!mounted) return;
+    // await 前に container を退避（dispose 後も安全・Phase 5.27）
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _loading = true);
     try {
       await reward.onAdCompleted(widget.placement);
-      ref.invalidate(creditBalanceProvider);
+      container.invalidate(creditBalanceProvider);
       widget.onRewarded?.call();
     } finally {
       if (mounted) setState(() => _loading = false);

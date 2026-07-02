@@ -65,12 +65,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return;
     }
     setState(() => _saving = true);
+    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
     final userRepo = ref.read(userRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
+    final authController = ref.read(authControllerProvider.notifier);
+    final container = ProviderScope.containerOf(context, listen: false);
     final city = _city;
     try {
-      // public.users が無ければ作成（Dashboard作成/旧ユーザー対応）
-      await userRepo.createUserProfileIfNeeded();
+      // public.users が無ければ作成（Dashboard作成/旧ユーザー対応・初期化は一本化）
+      await userRepo.ensureCurrentUserProfile();
       await userRepo.saveOnboarding(
         usagePurposes: _purposes.toList(),
         stylePreferences: _styles.toList(),
@@ -82,9 +85,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       // public.users に地域を保存し onboarding_completed=true
       await userRepo.saveRegionAndComplete(prefecture: _prefecture!, city: city);
       analytics.log(AppEvents.onboardingCompleted);
-      ref.invalidate(currentProfileProvider);
-      // 認証状態を再判定 → redirect が Home へ遷移させる
-      await ref.read(authControllerProvider.notifier).refresh();
+      container.invalidate(currentProfileProvider);
+      // 認証状態を再判定 → redirect が Home へ遷移させる（この後 ref は触らない）
+      await authController.refresh();
     } catch (e, st) {
       // 詳細はログに、ユーザーには分かりやすく。Home へは逃がさない。
       debugPrint('[onboarding] 地域保存に失敗: $e\n$st');

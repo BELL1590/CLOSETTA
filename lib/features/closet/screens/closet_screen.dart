@@ -317,6 +317,10 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
   Future<void> _onBulkDelete() async {
     final count = _selected.length;
     if (count == 0) return;
+    // await 前に依存を退避（container は root スコープなので dispose 後も安全）
+    final repo = ref.read(wardrobeRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -343,26 +347,26 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
 
     setState(() => _deleting = true);
     try {
-      final result =
-          await ref.read(wardrobeRepositoryProvider).bulkDeleteItems(ids);
+      final result = await repo.bulkDeleteItems(ids);
 
       // signed URL / 画像バイト / 一時プレビューのキャッシュを破棄
+      // （container 経由なので画面 dispose 後も安全に実行できる）
       for (final t in targets) {
-        evictWardrobeImageCache(ref,
+        evictWardrobeImageCache(container,
             imageStoragePath: t.imageStoragePath,
             thumbnailStoragePath: t.thumbnailStoragePath,
             itemId: t.id);
       }
-      invalidateWardrobe(ref);
+      invalidateWardrobe(container);
 
       if (!mounted) return;
       _exitSelection();
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(content: Text('${result.deletedCount}件を削除しました')),
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(
             content: Text('削除できませんでした。通信状態を確認してもう一度お試しください。')),
       );
@@ -372,16 +376,19 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
   }
 
   Future<void> _onAdd(BuildContext context) async {
-    // 30件制限は「全登録数」で判定する（フィルター結果件数ではない・§11）。
-    final count = await ref.read(wardrobeRepositoryProvider).countItems();
-    final user = await ref.read(currentProfileProvider.future);
+    // await 前に依存を退避（await 後は ref を触らない）
+    final repo = ref.read(wardrobeRepositoryProvider);
     final limit = ref.read(billingLimitServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    // 30件制限は「全登録数」で判定する（フィルター結果件数ではない・§11）。
+    final count = await repo.countItems();
+    final user = await container.read(currentProfileProvider.future);
     if (!context.mounted) return;
     if (limit.isWardrobeLimitReached(user, count)) {
       context.push(RouteNames.paywall, extra: limit.wardrobeLimitMessage);
       return;
     }
     await context.push(RouteNames.itemForm);
-    invalidateWardrobe(ref);
+    invalidateWardrobe(container);
   }
 }

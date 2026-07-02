@@ -69,8 +69,8 @@ class AuthController extends Notifier<AppAuthState> {
     }
     try {
       final userRepo = ref.read(userRepositoryProvider);
-      // users 行が無ければ作成（トリガ未適用環境のフォールバック）
-      await userRepo.createUserProfileIfNeeded();
+      // users 行が無ければ作成・補完（初期化はログイン方式に依らず一本化・Phase 5.27）
+      await userRepo.ensureCurrentUserProfile();
       final profile = await userRepo.fetchCurrentProfile();
       state = Authenticated(
         userId: auth.currentUserId ?? '',

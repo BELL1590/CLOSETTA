@@ -108,10 +108,12 @@ class _OutfitTile extends ConsumerWidget {
               color: AppColors.primary,
             ),
             onPressed: () async {
-              await ref
-                  .read(outfitRepositoryProvider)
-                  .toggleFavorite(outfit.id, !outfit.favorite);
-              ref.invalidate(outfitsProvider(aiGenerated));
+              // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
+              final repo = ref.read(outfitRepositoryProvider);
+              final container =
+                  ProviderScope.containerOf(context, listen: false);
+              await repo.toggleFavorite(outfit.id, !outfit.favorite);
+              container.invalidate(outfitsProvider(aiGenerated));
             },
           ),
         ],

@@ -146,8 +146,10 @@ class _PurchaseMemoFormScreenState
   }
 
   Future<void> _pick(ImagePickSource source) async {
+    final picker = ref.read(imagePickServiceProvider);
     try {
-      final picked = await ref.read(imagePickServiceProvider).pick(source);
+      final picked = await picker.pick(source);
+      if (!mounted) return;
       if (picked != null) {
         setState(() {
           _pickedImage = File(picked.path);
@@ -179,13 +181,16 @@ class _PurchaseMemoFormScreenState
       return;
     }
     setState(() => _saving = true);
+    // await 前に依存を退避（container は root スコープなので dispose 後も安全）
     final repo = ref.read(purchaseMemoRepositoryProvider);
+    final analytics = ref.read(analyticsServiceProvider);
+    final limitSvc = ref.read(usageLimitServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       // 新規のみ件数制限（編集は止めない）。mock では行わない。
       if (!_isEdit && !Env.useMock) {
-        final summary = await ref.read(usageSummaryProvider.future);
-        final reason =
-            ref.read(usageLimitServiceProvider).blockedReasonForNewMemo(summary);
+        final summary = await container.read(usageSummaryProvider.future);
+        final reason = limitSvc.blockedReasonForNewMemo(summary);
         if (reason != null) {
           _showSnack(reason);
           return;
@@ -244,7 +249,7 @@ class _PurchaseMemoFormScreenState
             imageMimeType: saved.mimeType,
             imageCompressed: saved.compressed,
           );
-          evictMemoImageCache(ref,
+          evictMemoImageCache(container,
               imageStoragePath: saved.storagePath,
               thumbnailStoragePath: saved.thumbnailStoragePath);
         } on WardrobeImageUploadException {
@@ -258,7 +263,7 @@ class _PurchaseMemoFormScreenState
       if (_isEdit && _imageCleared) {
         await repo.removeMemoImage(memoId);
         memo = memo.clearImageFields();
-        evictMemoImageCache(ref,
+        evictMemoImageCache(container,
             imageStoragePath: widget.memo!.imageStoragePath,
             thumbnailStoragePath: widget.memo!.thumbnailStoragePath);
       }
@@ -267,9 +272,9 @@ class _PurchaseMemoFormScreenState
         await repo.updateMemo(memoId, memo);
       } else {
         await repo.createMemo(memo);
-        ref.read(analyticsServiceProvider).log(AppEvents.purchaseMemoAdded);
+        analytics.log(AppEvents.purchaseMemoAdded);
       }
-      invalidatePurchaseMemos(ref);
+      invalidatePurchaseMemos(container);
 
       if (!mounted) return;
       if (imageFailed) {

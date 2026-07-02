@@ -121,9 +121,12 @@ class ItemDetailScreen extends ConsumerWidget {
                       label: '編集',
                       icon: Icons.edit_outlined,
                       onPressed: () async {
+                        // await 前に container を退避（dispose 後も安全）
+                        final container =
+                            ProviderScope.containerOf(context, listen: false);
                         await context.push(RouteNames.itemForm, extra: item);
-                        ref.invalidate(itemDetailProvider(itemId));
-                        invalidateWardrobe(ref);
+                        container.invalidate(itemDetailProvider(itemId));
+                        invalidateWardrobe(container);
                       },
                     ),
                   ),
@@ -145,15 +148,17 @@ class ItemDetailScreen extends ConsumerWidget {
   }
 
   Future<void> _onMenu(BuildContext context, WidgetRef ref, String action) async {
+    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
     final repo = ref.read(wardrobeRepositoryProvider);
     final current = ref.read(itemDetailProvider(itemId)).valueOrNull;
+    final container = ProviderScope.containerOf(context, listen: false);
     if (action == 'archive') {
       await repo.archiveItem(itemId);
-      evictWardrobeImageCache(ref,
+      evictWardrobeImageCache(container,
           imageStoragePath: current?.imageStoragePath,
           thumbnailStoragePath: current?.thumbnailStoragePath,
           itemId: itemId);
-      invalidateWardrobe(ref);
+      invalidateWardrobe(container);
       if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('アーカイブしました')));
@@ -179,11 +184,11 @@ class ItemDetailScreen extends ConsumerWidget {
       );
       if (ok == true) {
         await repo.deleteItem(itemId);
-        evictWardrobeImageCache(ref,
+        evictWardrobeImageCache(container,
             imageStoragePath: current?.imageStoragePath,
             thumbnailStoragePath: current?.thumbnailStoragePath,
             itemId: itemId);
-        invalidateWardrobe(ref);
+        invalidateWardrobe(container);
         if (context.mounted) {
           ScaffoldMessenger.of(context)
               .showSnackBar(const SnackBar(content: Text('削除しました')));

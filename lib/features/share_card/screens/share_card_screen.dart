@@ -46,11 +46,14 @@ class _ShareCardScreenState extends ConsumerState<ShareCardScreen> {
 
   Future<void> _generateText() async {
     setState(() => _generating = true);
+    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
+    final repo = ref.read(shareCardRepositoryProvider);
     try {
-      final res = await ref.read(shareCardRepositoryProvider).generateText(
-            cardType: _cardType,
-            sourceId: widget.sourceId,
-          );
+      final res = await repo.generateText(
+        cardType: _cardType,
+        sourceId: widget.sourceId,
+      );
+      if (!mounted) return;
       setState(() {
         if (res.text.isNotEmpty) _text = res.text;
         if (res.hashtags.isNotEmpty) _hashtags = res.hashtags;
@@ -68,19 +71,22 @@ class _ShareCardScreenState extends ConsumerState<ShareCardScreen> {
   }
 
   Future<void> _shareImage() async {
+    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
+    final render = ref.read(shareCardRenderServiceProvider);
+    final analytics = ref.read(analyticsServiceProvider);
+    final repo = ref.read(shareCardRepositoryProvider);
     try {
-      final render = ref.read(shareCardRenderServiceProvider);
       final file = await render.renderToFile(_shot);
-      ref.read(analyticsServiceProvider).log(AppEvents.shareCardCreated,
+      analytics.log(AppEvents.shareCardCreated,
           properties: {'card_type': _cardType});
       // share_cards に保存（画像生成は Phase3 ではモック）
       try {
-        await ref.read(shareCardRepositoryProvider).createShareCard(
-              cardType: _cardType,
-              sourceId: widget.sourceId,
-              generatedText: _text,
-              hashtags: _hashtags,
-            );
+        await repo.createShareCard(
+          cardType: _cardType,
+          sourceId: widget.sourceId,
+          generatedText: _text,
+          hashtags: _hashtags,
+        );
       } catch (_) {
         // 保存失敗は共有自体を妨げない
       }

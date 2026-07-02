@@ -23,22 +23,9 @@ class UserRepository {
   /// 別名（Phase3 命名）
   Future<UserProfile?> getCurrentUserProfile() => fetchCurrentProfile();
 
-  /// public.users 行が無ければ作成（handle_new_user トリガ未適用環境のフォールバック）
-  Future<void> createUserProfileIfNeeded() async {
-    if (Env.useMock) return;
-    final user = SupabaseClientProvider.currentUser;
-    if (user == null) return;
-    final existing =
-        await _db.from('users').select('id').eq('id', user.id).maybeSingle();
-    if (existing != null) return;
-    await _db.from('users').insert({
-      'id': user.id,
-      'email': user.email,
-      'plan': 'free',
-      'onboarding_completed': false,
-    });
-    await createCreditBalanceIfNeeded();
-  }
+  /// 旧API（Phase 5.27 で一本化）。ensureCurrentUserProfile を使うこと。
+  @Deprecated('ensureCurrentUserProfile を使う（初期値・metadata補完を含む共通初期化）')
+  Future<void> createUserProfileIfNeeded() => ensureCurrentUserProfile();
 
   /// ログイン方式に依らない public.users の作成/更新の共通化（Phase 5.26）。
   /// auth.user.id を id とし、新規なら既定値で作成。既存は壊さず、

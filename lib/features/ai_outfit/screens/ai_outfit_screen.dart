@@ -39,16 +39,21 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       _result = null;
       _savedOutfitId = null;
     });
+    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
     final analytics = ref.read(analyticsServiceProvider);
+    final outfitService = ref.read(aiOutfitServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
     analytics.log(AppEvents.aiOutfitButtonTapped, properties: {'scene': _scene});
     try {
-      final raw = await ref.read(aiOutfitServiceProvider).generate(
-            scene: _scene,
-            mood: _mood,
-            weatherEnabled: _weatherEnabled,
-          );
+      final raw = await outfitService.generate(
+        scene: _scene,
+        mood: _mood,
+        weatherEnabled: _weatherEnabled,
+      );
+      if (!mounted) return;
       // 出力検証：登録外item_id除外・禁止表現/URL/EC・score範囲（§21.4）
-      final owned = await ref.read(allItemsProvider.future);
+      final owned = await container.read(allItemsProvider.future);
+      if (!mounted) return;
       final result = AiOutputValidator.filterOwnedItems(raw, owned);
       final validation = AiOutputValidator.validateOutfit(result, owned);
       if (!validation.isValid) {
@@ -72,12 +77,15 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
 
   Future<void> _save() async {
     if (_result == null) return;
+    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
+    final outfitRepo = ref.read(outfitRepositoryProvider);
+    final analytics = ref.read(analyticsServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
-      final id = await ref
-          .read(outfitRepositoryProvider)
-          .saveAiOutfit(_result!, scene: _scene);
-      ref.read(analyticsServiceProvider).log(AppEvents.aiOutfitSaved);
-      ref.invalidate(outfitsProvider(true));
+      final id = await outfitRepo.saveAiOutfit(_result!, scene: _scene);
+      analytics.log(AppEvents.aiOutfitSaved);
+      container.invalidate(outfitsProvider(true));
+      if (!mounted) return;
       setState(() => _savedOutfitId = id);
       if (mounted) {
         final itemIds = _result!.items.map((e) => e.itemId).toList();

@@ -308,6 +308,10 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
   Future<void> _onBulkDelete() async {
     final count = _selected.length;
     if (count == 0) return;
+    // await 前に依存を退避（container は root スコープなので dispose 後も安全）
+    final repo = ref.read(purchaseMemoRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -326,28 +330,28 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
     );
     if (ok != true || !mounted) return;
 
-    final all = ref.read(purchaseMemosProvider).valueOrNull ?? const [];
+    final all = container.read(purchaseMemosProvider).valueOrNull ??
+        const <PurchaseMemo>[];
     final targets =
         all.where((m) => _selected.contains(m.id)).toList(growable: false);
     final ids = targets.map((m) => m.id).toList(growable: false);
 
     setState(() => _deleting = true);
     try {
-      final deleted =
-          await ref.read(purchaseMemoRepositoryProvider).bulkDeleteMemos(ids);
+      final deleted = await repo.bulkDeleteMemos(ids);
+      // container 経由なので画面 dispose 後も安全に実行できる
       for (final t in targets) {
-        evictMemoImageCache(ref,
+        evictMemoImageCache(container,
             imageStoragePath: t.imageStoragePath,
             thumbnailStoragePath: t.thumbnailStoragePath);
       }
-      invalidatePurchaseMemos(ref);
+      invalidatePurchaseMemos(container);
       if (!mounted) return;
       _exitSelection();
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$deleted件を削除しました')));
+      messenger.showSnackBar(SnackBar(content: Text('$deleted件を削除しました')));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      messenger.showSnackBar(const SnackBar(
           content: Text('削除できませんでした。通信状態を確認してもう一度お試しください。')));
     } finally {
       if (mounted) setState(() => _deleting = false);
@@ -355,9 +359,11 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
   }
 
   Future<void> _onAdd(BuildContext context) async {
-    // 件数制限（Free 20 / Premium 200）。全登録数で判定し、編集は止めない。
-    final summary = await ref.read(usageSummaryProvider.future);
+    // await 前に依存を退避（await 後は ref を触らない）
     final svc = ref.read(usageLimitServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    // 件数制限（Free 20 / Premium 200）。全登録数で判定し、編集は止めない。
+    final summary = await container.read(usageSummaryProvider.future);
     if (!context.mounted) return;
     final reason = svc.blockedReasonForNewMemo(summary);
     if (reason != null) {
@@ -366,20 +372,27 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
       return;
     }
     await context.push(RouteNames.purchaseMemoForm);
-    invalidatePurchaseMemos(ref);
+    invalidatePurchaseMemos(container);
   }
 
   Future<void> _onEdit(BuildContext context, PurchaseMemo memo) async {
+    final container = ProviderScope.containerOf(context, listen: false);
     await context.push(RouteNames.purchaseMemoForm, extra: {'memo': memo});
-    invalidatePurchaseMemos(ref);
+    invalidatePurchaseMemos(container);
   }
 
   Future<void> _changeStatus(String id, String status) async {
-    await ref.read(purchaseMemoRepositoryProvider).updateStatus(id, status);
-    invalidatePurchaseMemos(ref);
+    final repo = ref.read(purchaseMemoRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    await repo.updateStatus(id, status);
+    invalidatePurchaseMemos(container);
   }
 
   Future<void> _confirmDeleteOne(PurchaseMemo memo) async {
+    // await 前に依存を退避
+    final repo = ref.read(purchaseMemoRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -398,18 +411,18 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
     );
     if (ok != true || !mounted) return;
     try {
-      await ref.read(purchaseMemoRepositoryProvider).deleteMemo(memo.id);
-      evictMemoImageCache(ref,
+      await repo.deleteMemo(memo.id);
+      // container 経由なので画面 dispose 後も安全に実行できる
+      evictMemoImageCache(container,
           imageStoragePath: memo.imageStoragePath,
           thumbnailStoragePath: memo.thumbnailStoragePath);
-      invalidatePurchaseMemos(ref);
+      invalidatePurchaseMemos(container);
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('メモを削除しました')));
+        messenger.showSnackBar(const SnackBar(content: Text('メモを削除しました')));
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        messenger.showSnackBar(const SnackBar(
             content: Text('削除できませんでした。通信状態を確認してもう一度お試しください。')));
       }
     }

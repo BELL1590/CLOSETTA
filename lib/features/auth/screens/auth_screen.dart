@@ -47,10 +47,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       _loading = true;
       _error = null;
     });
+    // await 前に依存を退避（refresh 後は Router 遷移で dispose されうる）
     final auth = ref.read(authRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
+    final userRepo = ref.read(userRepositoryProvider);
+    final authController = ref.read(authControllerProvider.notifier);
     try {
-      final userRepo = ref.read(userRepositoryProvider);
       if (_isLogin) {
         await auth.signInWithEmail(email, password);
       } else {
@@ -58,10 +60,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         await auth.signUpWithEmail(email, password);
         analytics.log(AppEvents.signupCompleted);
       }
-      // users 行が無ければ作成（トリガ未適用環境のフォールバック）
-      await userRepo.createUserProfileIfNeeded();
+      // users 行が無ければ作成・補完（ログイン方式に依らず一本化・Phase 5.27）
+      await userRepo.ensureCurrentUserProfile();
       // 認証状態を再判定 → Router の redirect が Onboarding/Home へ遷移させる
-      await ref.read(authControllerProvider.notifier).refresh();
+      await authController.refresh();
     } catch (e) {
       if (mounted) setState(() => _error = humanizeError(e));
     } finally {
@@ -74,12 +76,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       _socialLoading = true;
       _error = null;
     });
+    // await 前に依存を退避（refresh 後は Router 遷移で dispose されうる）
+    final userRepo = ref.read(userRepositoryProvider);
+    final authController = ref.read(authControllerProvider.notifier);
     try {
       final result = await run();
       if (result == SocialSignInResult.success) {
         // ログイン方式に依らず public.users を整える（共通化）。
-        await ref.read(userRepositoryProvider).ensureCurrentUserProfile();
-        await ref.read(authControllerProvider.notifier).refresh();
+        await userRepo.ensureCurrentUserProfile();
+        await authController.refresh();
       }
       // cancelled / notConfigured は不要なエラーを出さない。
     } catch (e) {

@@ -171,8 +171,10 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 
   /// 取得元から画像を取得する。キャンセルは無視、失敗はわかりやすく通知。
   Future<void> _pick(ImagePickSource source) async {
+    final picker = ref.read(imagePickServiceProvider);
     try {
-      final picked = await ref.read(imagePickServiceProvider).pick(source);
+      final picked = await picker.pick(source);
+      if (!mounted) return;
       if (picked != null) {
         setState(() {
           _pickedImage = File(picked.path);
@@ -228,9 +230,12 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
   /// Free上限チェック（登録件数のみ）。OK なら true、ブロック時は理由を表示して false。
   /// 取得失敗時は安全側で false（登録を止める）。
   Future<bool> _checkUsageLimits() async {
+    // await 前に依存を退避（await 後は ref を触らない）
+    final limitSvc = ref.read(usageLimitServiceProvider);
+    final summaryFuture = ref.read(usageSummaryProvider.future);
     final UsageSummary summary;
     try {
-      summary = await ref.read(usageSummaryProvider.future);
+      summary = await summaryFuture;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -238,7 +243,6 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       }
       return false;
     }
-    final limitSvc = ref.read(usageLimitServiceProvider);
 
     // 新規登録時のみ item count を判定（編集は止めない。画像容量では止めない）
     if (!_isEdit) {
@@ -259,8 +263,10 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
+    // await 前に依存を退避（container は root スコープなので dispose 後も安全）
     final repo = ref.read(wardrobeRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       // 使用状況チェック（Free登録件数）。mock では行わない。
       if (!Env.useMock && !await _checkUsageLimits()) {
@@ -330,10 +336,11 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
           imageCompressed: saved.compressed,
         );
         // 即時表示用の一時プレビュー登録 + 固定pathへのupsert対策でキャッシュ破棄
-        ref
+        // （await 後のため container 経由で dispose 安全に）
+        container
             .read(recentImagePreviewCacheProvider)
             .put(itemId, _pickedImage!.path);
-        evictWardrobeImageCache(ref,
+        evictWardrobeImageCache(container,
             imageStoragePath: saved.storagePath,
             thumbnailStoragePath: saved.thumbnailStoragePath);
       }
@@ -341,7 +348,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       // 画像削除を選んでいる場合は、先に旧画像を削除（古い path を参照するため）
       if (_isEdit && _imageCleared) {
         await repo.removeItemImage(itemId);
-        evictWardrobeImageCache(ref,
+        evictWardrobeImageCache(container,
             imageStoragePath: widget.item!.imageStoragePath,
             thumbnailStoragePath: widget.item!.thumbnailStoragePath,
             itemId: itemId);
@@ -365,7 +372,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         if (count == 10) analytics.log(AppEvents.itemAdded10);
       }
 
-      invalidateWardrobe(ref);
+      invalidateWardrobe(container);
       if (mounted) context.pop();
     } catch (e) {
       if (mounted) {

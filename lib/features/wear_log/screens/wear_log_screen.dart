@@ -53,16 +53,20 @@ class _WearLogScreenState extends ConsumerState<WearLogScreen> {
       return;
     }
     setState(() => _saving = true);
+    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
+    final repo = ref.read(wardrobeRepositoryProvider);
+    final analytics = ref.read(analyticsServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
-      await ref.read(wardrobeRepositoryProvider).addWearLog(
-            wornDate: _date,
-            outfitId: widget.outfitId,
-            itemIds: _selected.toList(),
-            memo: _memo.text.trim().isEmpty ? null : _memo.text.trim(),
-          );
-      ref.read(analyticsServiceProvider).log(AppEvents.wearLogAdded,
+      await repo.addWearLog(
+        wornDate: _date,
+        outfitId: widget.outfitId,
+        itemIds: _selected.toList(),
+        memo: _memo.text.trim().isEmpty ? null : _memo.text.trim(),
+      );
+      analytics.log(AppEvents.wearLogAdded,
           properties: {'item_count': _selected.length});
-      invalidateWardrobe(ref);
+      invalidateWardrobe(container);
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('着用記録を保存しました')));

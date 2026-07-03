@@ -477,10 +477,23 @@ class _DeleteConfirmDialog extends StatefulWidget {
 }
 
 class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
+  // 必ず空文字で初期化する（placeholder と入力値を混同させない）。
   final _controller = TextEditingController();
+
+  bool get _matched => _controller.text.trim() == '削除';
+
+  @override
+  void initState() {
+    super.initState();
+    // 入力変化で削除ボタンの有効/無効を更新する。
+    _controller.addListener(_onChanged);
+  }
+
+  void _onChanged() => setState(() {});
 
   @override
   void dispose() {
+    _controller.removeListener(_onChanged);
     _controller.dispose();
     super.dispose();
   }
@@ -491,12 +504,14 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
       title: const Text('本当に削除しますか？'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('削除するには「削除」と入力してください。'),
+          const Text('確認のため、下の入力欄に「削除」と入力してください'),
           const SizedBox(height: 12),
           TextField(
             controller: _controller,
-            decoration: const InputDecoration(hintText: '削除'),
+            autofocus: false,
+            decoration: const InputDecoration(hintText: 'ここに入力'),
           ),
         ],
       ),
@@ -505,8 +520,9 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('キャンセル')),
         TextButton(
-            onPressed: () =>
-                Navigator.of(context).pop(_controller.text.trim() == '削除'),
+            // 入力が完全に「削除」と一致するまで押せない。
+            onPressed:
+                _matched ? () => Navigator.of(context).pop(true) : null,
             child: const Text('アカウントを削除',
                 style: TextStyle(color: AppColors.warning))),
       ],

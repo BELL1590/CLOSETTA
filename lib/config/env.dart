@@ -67,4 +67,18 @@ class Env {
         String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID', defaultValue: '');
     return fromDefine.isNotEmpty ? fromDefine : _googleServerClientIdDefault;
   }
+
+  /// メール確認・パスワード再設定リンクの戻り先（Deep Link）。
+  /// 既定は Deep Link スキーム（closetta://auth-callback）。localhost には戻さない。
+  /// Supabase Dashboard の Site URL / Redirect URLs にも同値を登録すること。
+  /// 優先度: .env → --dart-define → 既定値。
+  static const String _authRedirectUrlDefault = 'closetta://auth-callback';
+
+  static String get authRedirectUrl {
+    final v = _dotenv('AUTH_REDIRECT_URL');
+    if (v.isNotEmpty) return v;
+    const fromDefine =
+        String.fromEnvironment('AUTH_REDIRECT_URL', defaultValue: '');
+    return fromDefine.isNotEmpty ? fromDefine : _authRedirectUrlDefault;
+  }
 }

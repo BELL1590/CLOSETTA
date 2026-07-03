@@ -44,12 +44,21 @@ class AuthRepository {
 
   Future<void> signUpWithEmail(String email, String password) async {
     if (!Env.isSupabaseConfigured) return;
-    await SupabaseClientProvider.auth.signUp(email: email, password: password);
+    // メール確認リンクの戻り先を Deep Link に固定（localhost:3000 へ飛ばさない）。
+    await SupabaseClientProvider.auth.signUp(
+      email: email,
+      password: password,
+      emailRedirectTo: Env.authRedirectUrl,
+    );
   }
 
   Future<void> sendPasswordReset(String email) async {
     if (!Env.isSupabaseConfigured) return;
-    await SupabaseClientProvider.auth.resetPasswordForEmail(email);
+    // 再設定リンクの戻り先も同じ Deep Link に固定する。
+    await SupabaseClientProvider.auth.resetPasswordForEmail(
+      email,
+      redirectTo: Env.authRedirectUrl,
+    );
   }
 
   /// Google ネイティブ sign-in → Supabase signInWithIdToken(provider: google)。

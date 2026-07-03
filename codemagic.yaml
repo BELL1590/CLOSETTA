@@ -1,0 +1,107 @@
+# =============================================================
+# CLOSETTA iOS クラウドビルド / TestFlight 配信（Phase 5.29）
+#
+# 雛形。Apple Developer Program が Active になり、App Store Connect API Key /
+# Bundle ID 登録が済んでから有効化する。未取得値は Codemagic の
+# Environment variables / Secrets（暗号化）で注入し、リポジトリには置かない。
+#
+# 必要な Codemagic 設定（Secrets 前提・リポジトリに書かない）:
+#   - App Store Connect API Key を Codemagic の Team/App 統合に登録
+#     （Integrations → App Store Connect）。下の integrations.app_store_connect
+#      にその「名前」を書く。
+#   - グループ appstore_credentials に以下を入れる:
+#       APP_STORE_CONNECT_ISSUER_ID
+#       APP_STORE_CONNECT_KEY_IDENTIFIER
+#       APP_STORE_CONNECT_PRIVATE_KEY   (.p8 の中身。ファイルはコミットしない)
+#       IOS_GOOGLE_REVERSED_CLIENT_ID   (Google iOS OAuth 作成後。未取得なら空でOK)
+#   - グループ supabase に以下を入れる（実機で本番挙動を見る場合）:
+#       SUPABASE_URL
+#       SUPABASE_ANON_KEY
+#       GOOGLE_SERVER_CLIENT_ID         (Web Client ID。未設定なら既定値を使用)
+#
+# 参照: https://docs.codemagic.io/yaml-quick-start/building-a-flutter-app/
+# =============================================================
+
+workflows:
+  ios-testflight:
+    name: CLOSETTA iOS TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      # Codemagic の Integrations に登録した App Store Connect API Key の「名前」。
+      app_store_connect: CLOSETTA_ASC_API_KEY
+    environment:
+      groups:
+        - appstore_credentials
+        - supabase
+      vars:
+        BUNDLE_ID: "jp.closetta.app"
+        # App Store Connect の Apple ID（New App 作成後に採番される数値）。
+        APP_STORE_APPLE_ID: 0000000000 # TODO: App 作成後に差し替え
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Flutter パッケージ取得
+        script: flutter pub get
+
+      - name: 静的解析
+        script: flutter analyze
+
+      - name: テスト
+        script: flutter test
+
+      # Google iOS OAuth の REVERSED_CLIENT_ID を Info.plist に注入（任意）。
+      # 値が未設定（Google iOS Client 未作成）ならスキップしてビルドを止めない。
+      - name: Google REVERSED_CLIENT_ID を Info.plist に注入（任意）
+        script: |
+          set -e
+          if [ -n "$IOS_GOOGLE_REVERSED_CLIENT_ID" ]; then
+            /usr/libexec/PlistBuddy -c \
+              "Add :CFBundleURLTypes:1 dict" ios/Runner/Info.plist || true
+            /usr/libexec/PlistBuddy -c \
+              "Add :CFBundleURLTypes:1:CFBundleTypeRole string Editor" ios/Runner/Info.plist
+            /usr/libexec/PlistBuddy -c \
+              "Add :CFBundleURLTypes:1:CFBundleURLSchemes array" ios/Runner/Info.plist
+            /usr/libexec/PlistBuddy -c \
+              "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $IOS_GOOGLE_REVERSED_CLIENT_ID" ios/Runner/Info.plist
+            echo "injected REVERSED_CLIENT_ID"
+          else
+            echo "IOS_GOOGLE_REVERSED_CLIENT_ID 未設定のためスキップ"
+          fi
+
+      - name: 署名設定（App Store Connect API Key で自動生成）
+        script: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - name: IPA ビルド
+        script: |
+          set -e
+          flutter build ipa --release \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID" \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - flutter_drive.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        # TestFlight の内部テスターへ自動配布する場合はグループ名を指定。
+        # beta_groups:
+        #   - CLOSETTA Internal
+      email:
+        recipients:
+          - bell19990102@gmail.com
+        notify:
+          success: true
+          failure: true

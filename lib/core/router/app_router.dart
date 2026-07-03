@@ -23,6 +23,7 @@ import '../../features/diagnosis/screens/diagnosis_result_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
 import '../../features/share_card/screens/share_card_screen.dart';
+import '../../features/admin/screens/admin_dashboard_screen.dart';
 import '../../features/billing/screens/paywall_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
 import '../../shared/widgets/app_bottom_navigation.dart';
@@ -182,6 +183,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       path: RouteNames.paywall,
       parentNavigatorKey: _rootKey,
       builder: (_, state) => PaywallScreen(reason: state.extra as String?),
+    ),
+    // 管理者専用（Phase 5.29）。画面側で adminStatusProvider を確認し、
+    // 非管理者には集計を出さず設定へ戻す（本防御は Edge Function の 403）。
+    GoRoute(
+      path: RouteNames.adminDashboard,
+      parentNavigatorKey: _rootKey,
+      builder: (_, __) => const AdminDashboardScreen(),
     ),
     ],
   );

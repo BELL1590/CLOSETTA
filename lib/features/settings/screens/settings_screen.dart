@@ -11,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_design_theme.dart';
 import '../../../core/theme/app_theme_color.dart';
 import '../../../data/models/user_profile.dart';
+import '../../admin/providers/admin_providers.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
 import '../widgets/design_skin_sheet.dart';
@@ -411,6 +412,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 16),
+
+          // 管理者メニュー（Phase 5.29）。管理者のみ表示（一般ユーザーは完全非表示）。
+          // 判定は DB の is_admin() RPC（クライアントから付与不可）。
+          ...ref.watch(adminStatusProvider).maybeWhen(
+                data: (isAdmin) => isAdmin
+                    ? [
+                        AppCard(
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(
+                                Icons.admin_panel_settings_outlined,
+                                color: AppColors.primaryDark),
+                            title: const Text('管理者メニュー'),
+                            subtitle: const Text('管理ダッシュボード（閲覧のみ）'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () =>
+                                context.push(RouteNames.adminDashboard),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ]
+                    : const <Widget>[],
+                orElse: () => const <Widget>[],
+              ),
 
           OutlinedButton.icon(
             onPressed: () async {

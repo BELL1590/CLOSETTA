@@ -23,4 +23,7 @@ class RouteNames {
   static const String purchaseMemoForm = '/purchase-memo-form';
   static const String shareCard = '/share-card';
   static const String paywall = '/paywall';
+
+  // 管理者専用（Phase 5.29・Settings からのみ遷移）
+  static const String adminDashboard = '/settings/admin';
 }

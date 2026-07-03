@@ -91,6 +91,19 @@ functions: grant-reward-credit / delete-account
   （単一ファイル・_shared import なし・Dashboard デプロイ可・Verify JWT ON）
 ```
 
+## Phase 5.29 での追補
+
+- **クライアントから `user_credit_balances` を書く経路を撤去**：
+  `ensureCurrentUserProfile` が行っていた残高行の insert
+  （`createCreditBalanceIfNeeded`）は 0014 の RLS で失敗し、
+  新規ユーザーのログイン/サインアップ全体を落としていたため削除。
+  残高行はサーバー側（`grant_reward_credit` の upsert 等）が必要時に作成し、
+  行が無い間の読み取りは `CreditBalance()`（0）を返す。RLS は緩めていない。
+- **管理者機能を追加**（詳細は `docs/admin_dashboard.md`）：
+  `admin_users`（クライアント書き込みポリシーなし）＋ `is_admin()` RPC ＋
+  `admin-dashboard-summary` Edge Function（サーバー側 admin 確認・service_role 集計）。
+  課金系 RLS / trigger には変更なし。
+
 ## Known Issues / 将来対応
 
 - `users.is_premium` 列は互換のため残置（判定には未使用）。課金実装時に削除判断。

@@ -31,6 +31,12 @@ class UserRepository {
   /// ログイン方式に依らない public.users の作成/更新の共通化（Phase 5.26）。
   /// auth.user.id を id とし、新規なら既定値で作成。既存は壊さず、
   /// display_name / avatar_url が空のときだけ provider metadata で補完する。
+  ///
+  /// 責務は public.users のプロフィール初期化のみ（Phase 5.29）。
+  /// user_credit_balances はクライアントから書かない（0014 で owner insert 剥奪
+  /// 済み。ここで insert すると RLS で失敗しログイン/サインアップ全体が落ちる）。
+  /// 残高行はサーバー側（grant_reward_credit RPC 等）が必要時に作成し、
+  /// 読み取りは行が無くても CreditBalance() を初期値として返す。
   Future<void> ensureCurrentUserProfile() async {
     if (Env.useMock) return;
     final user = SupabaseClientProvider.currentUser;
@@ -62,7 +68,6 @@ class UserRepository {
           'theme_color': 'closetta_pink',
           'design_theme': 'standard',
         });
-        await createCreditBalanceIfNeeded();
         return;
       }
 
@@ -81,24 +86,11 @@ class UserRepository {
       if (patch.isNotEmpty) {
         await _db.from('users').update(patch).eq('id', user.id);
       }
-      await createCreditBalanceIfNeeded();
     } catch (e, st) {
-      // RLS / トリガ / user_credit_balances 由来の失敗を握りつぶさず出す。
+      // RLS / トリガ由来の失敗を握りつぶさず出す。
       logAuthError('[auth] ensure profile failed:', e, st);
       rethrow;
     }
-  }
-
-  /// user_credit_balances 行が無ければ作成
-  Future<void> createCreditBalanceIfNeeded() async {
-    if (Env.useMock) return;
-    final existing = await _db
-        .from('user_credit_balances')
-        .select('user_id')
-        .eq('user_id', _uid)
-        .maybeSingle();
-    if (existing != null) return;
-    await _db.from('user_credit_balances').insert({'user_id': _uid});
   }
 
   Future<CreditBalance> getCreditBalance() async {

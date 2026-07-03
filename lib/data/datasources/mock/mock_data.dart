@@ -29,6 +29,9 @@ class MockData {
 
   CreditBalance credit = const CreditBalance(subscriptionCredits: 5);
 
+  /// 管理者フラグ（Phase 5.29・モック/テスト用）。既定は一般ユーザー。
+  bool isAdmin = false;
+
   // --- 天気（埼玉県 さいたま市＝県庁所在地）---
   WeatherForecast weather = const WeatherForecast(
     areaLabel: 'さいたま市',

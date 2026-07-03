@@ -1,7 +1,6 @@
-import 'dart:developer' as developer;
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/env.dart';
+import '../../core/utils/auth_error_log.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
 import 'social_sign_in_service.dart';
 
@@ -38,18 +37,29 @@ class AuthRepository {
 
   Future<void> signInWithEmail(String email, String password) async {
     if (!Env.isSupabaseConfigured) return;
-    await SupabaseClientProvider.auth
-        .signInWithPassword(email: email, password: password);
+    try {
+      await SupabaseClientProvider.auth
+          .signInWithPassword(email: email, password: password);
+    } catch (e, st) {
+      // password はログに出さない（例外オブジェクトのみ整形）。
+      logAuthError('[auth] sign in failed:', e, st);
+      rethrow;
+    }
   }
 
   Future<void> signUpWithEmail(String email, String password) async {
     if (!Env.isSupabaseConfigured) return;
-    // メール確認リンクの戻り先を Deep Link に固定（localhost:3000 へ飛ばさない）。
-    await SupabaseClientProvider.auth.signUp(
-      email: email,
-      password: password,
-      emailRedirectTo: Env.authRedirectUrl,
-    );
+    try {
+      // メール確認リンクの戻り先を Deep Link に固定（localhost:3000 へ飛ばさない）。
+      await SupabaseClientProvider.auth.signUp(
+        email: email,
+        password: password,
+        emailRedirectTo: Env.authRedirectUrl,
+      );
+    } catch (e, st) {
+      logAuthError('[auth] sign up failed:', e, st);
+      rethrow;
+    }
   }
 
   Future<void> sendPasswordReset(String email) async {
@@ -75,9 +85,8 @@ class AuthRepository {
       );
       return SocialSignInResult.success;
     } catch (e, st) {
-      // 秘密情報（idToken 等）はログに出さない。
-      developer.log('Googleログインに失敗しました',
-          name: 'AuthRepository', error: e, stackTrace: st);
+      // 秘密情報（idToken / accessToken 等）はログに出さない。
+      logAuthError('[auth] sign in with google failed:', e, st);
       rethrow;
     }
   }
@@ -96,8 +105,8 @@ class AuthRepository {
       );
       return SocialSignInResult.success;
     } catch (e, st) {
-      developer.log('Appleログインに失敗しました',
-          name: 'AuthRepository', error: e, stackTrace: st);
+      // 秘密情報（idToken / nonce 等）はログに出さない。
+      logAuthError('[auth] sign in with apple failed:', e, st);
       rethrow;
     }
   }

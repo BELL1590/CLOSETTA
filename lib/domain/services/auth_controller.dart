@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 
 import '../../config/env.dart';
 import '../../core/providers.dart';
+import '../../core/utils/auth_error_log.dart';
 
 /// アプリの認証状態（起動導線の真実）。
 sealed class AppAuthState {
@@ -76,8 +77,9 @@ class AuthController extends Notifier<AppAuthState> {
         userId: auth.currentUserId ?? '',
         onboardingCompleted: profile?.onboardingCompleted ?? false,
       );
-    } catch (_) {
-      // 例外で Home に逃がさない
+    } catch (e, st) {
+      // 例外で Home に逃がさない（原因は握りつぶさずログに出す）。
+      logAuthError('[auth] resolve failed:', e, st);
       state = const Unauthenticated();
     }
   }

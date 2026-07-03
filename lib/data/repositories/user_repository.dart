@@ -2,6 +2,7 @@ import '../../config/env.dart';
 import '../../core/constants/weather_constants.dart';
 import '../../core/theme/app_design_theme.dart';
 import '../../core/theme/app_theme_color.dart';
+import '../../core/utils/auth_error_log.dart';
 import '../../shared/data/japan_municipalities.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
@@ -35,50 +36,57 @@ class UserRepository {
     final user = SupabaseClientProvider.currentUser;
     if (user == null) return;
 
-    final meta = user.userMetadata ?? const <String, dynamic>{};
-    final metaName = (meta['full_name'] ?? meta['name'] ?? meta['display_name'])
-        as String?;
-    final metaAvatar = (meta['avatar_url'] ?? meta['picture']) as String?;
+    try {
+      final meta = user.userMetadata ?? const <String, dynamic>{};
+      final metaName =
+          (meta['full_name'] ?? meta['name'] ?? meta['display_name'])
+              as String?;
+      final metaAvatar = (meta['avatar_url'] ?? meta['picture']) as String?;
 
-    final existing =
-        await _db.from('users').select().eq('id', user.id).maybeSingle();
+      final existing =
+          await _db.from('users').select().eq('id', user.id).maybeSingle();
 
-    if (existing == null) {
-      // 新規：既定値で作成（DBデフォルトがある列も明示しておく）。
-      await _db.from('users').insert({
-        'id': user.id,
-        'email': user.email,
-        'display_name': (metaName != null && metaName.isNotEmpty)
-            ? metaName
-            : null,
-        'avatar_url': (metaAvatar != null && metaAvatar.isNotEmpty)
-            ? metaAvatar
-            : null,
-        'plan': 'free',
-        'onboarding_completed': false,
-        'theme_color': 'closetta_pink',
-        'design_theme': 'standard',
-      });
+      if (existing == null) {
+        // 新規：既定値で作成（DBデフォルトがある列も明示しておく）。
+        await _db.from('users').insert({
+          'id': user.id,
+          'email': user.email,
+          'display_name': (metaName != null && metaName.isNotEmpty)
+              ? metaName
+              : null,
+          'avatar_url': (metaAvatar != null && metaAvatar.isNotEmpty)
+              ? metaAvatar
+              : null,
+          'plan': 'free',
+          'onboarding_completed': false,
+          'theme_color': 'closetta_pink',
+          'design_theme': 'standard',
+        });
+        await createCreditBalanceIfNeeded();
+        return;
+      }
+
+      // 既存：上書きしすぎない。空の display_name / avatar_url のみ補完。
+      final patch = <String, dynamic>{};
+      if (((existing['display_name'] as String?) ?? '').isEmpty &&
+          metaName != null &&
+          metaName.isNotEmpty) {
+        patch['display_name'] = metaName;
+      }
+      if (((existing['avatar_url'] as String?) ?? '').isEmpty &&
+          metaAvatar != null &&
+          metaAvatar.isNotEmpty) {
+        patch['avatar_url'] = metaAvatar;
+      }
+      if (patch.isNotEmpty) {
+        await _db.from('users').update(patch).eq('id', user.id);
+      }
       await createCreditBalanceIfNeeded();
-      return;
+    } catch (e, st) {
+      // RLS / トリガ / user_credit_balances 由来の失敗を握りつぶさず出す。
+      logAuthError('[auth] ensure profile failed:', e, st);
+      rethrow;
     }
-
-    // 既存：上書きしすぎない。空の display_name / avatar_url のみ補完。
-    final patch = <String, dynamic>{};
-    if (((existing['display_name'] as String?) ?? '').isEmpty &&
-        metaName != null &&
-        metaName.isNotEmpty) {
-      patch['display_name'] = metaName;
-    }
-    if (((existing['avatar_url'] as String?) ?? '').isEmpty &&
-        metaAvatar != null &&
-        metaAvatar.isNotEmpty) {
-      patch['avatar_url'] = metaAvatar;
-    }
-    if (patch.isNotEmpty) {
-      await _db.from('users').update(patch).eq('id', user.id);
-    }
-    await createCreditBalanceIfNeeded();
   }
 
   /// user_credit_balances 行が無ければ作成
@@ -154,7 +162,12 @@ class UserRepository {
   /// クライアントから user_id は渡さない。
   Future<void> requestAccountDeletion() async {
     if (Env.useMock) return; // mock は削除対象なし（呼び出し側で signOut のみ）
-    await _db.functions.invoke('delete-account', body: const {});
+    try {
+      await _db.functions.invoke('delete-account', body: const {});
+    } catch (e, st) {
+      logAuthError('[account] delete failed:', e, st);
+      rethrow;
+    }
   }
 
   Future<void> saveOnboarding({

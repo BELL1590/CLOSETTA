@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/auth_error_log.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../domain/services/analytics_service.dart';
@@ -64,7 +65,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       await userRepo.ensureCurrentUserProfile();
       // 認証状態を再判定 → Router の redirect が Onboarding/Home へ遷移させる
       await authController.refresh();
-    } catch (e) {
+    } catch (e, st) {
+      // 原因調査用ログ（SnackBar/表示文言は従来どおり humanizeError のまま）。
+      logAuthError(
+          _isLogin ? '[auth] sign in failed:' : '[auth] sign up failed:',
+          e,
+          st);
       if (mounted) setState(() => _error = humanizeError(e));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -87,7 +93,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         await authController.refresh();
       }
       // cancelled / notConfigured は不要なエラーを出さない。
-    } catch (e) {
+    } catch (e, st) {
+      // 原因調査用ログ（秘密情報は logAuthError 側で扱わない）。
+      logAuthError('[auth] social sign in failed:', e, st);
       if (mounted) {
         setState(() =>
             _error = 'ログインに失敗しました。時間をおいてもう一度お試しください。');

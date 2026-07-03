@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/env.dart';
+import '../../../core/errors/app_error.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
@@ -28,6 +29,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _notificationsOn = false; // 通知はUIのみ（FCMは後フェーズ）
   bool _deletingAccount = false; // 退会処理中（二重押し防止）
+  bool _grantingReward = false; // リワード付与テスト中（二重押し防止）
 
   void _placeholder(String label) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -164,10 +166,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await authController.refresh();
     } catch (_) {
       if (!mounted) return;
-      messenger.showSnackBar(const SnackBar(
-          content: Text('アカウントを削除できませんでした。通信状態を確認してもう一度お試しください。')));
+      messenger.showSnackBar(
+          const SnackBar(content: Text('アカウント削除に失敗しました')));
     } finally {
       if (mounted) setState(() => _deletingAccount = false);
+    }
+  }
+
+  /// 開発用：リワード付与テスト（Phase 5.28）。kDebugMode && !Env.useMock のみ表示。
+  /// grant-reward-credit Edge Function を呼び、成功時に残高・使用状況を再取得する。
+  Future<void> _onGrantRewardTest() async {
+    if (_grantingReward) return;
+    // await 前に依存を退避（await 後に dispose 済み ref は触らない）。
+    final billing = ref.read(billingRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _grantingReward = true);
+    try {
+      await billing.grantRewardCredit();
+      // 退避済み container で残高・使用状況を再取得（root container・dispose 後も安全）。
+      container.invalidate(creditBalanceProvider);
+      container.invalidate(usageSummaryProvider);
+      if (!mounted) return;
+      messenger.showSnackBar(
+          const SnackBar(content: Text('AIクレジットを1回分付与しました')));
+    } on LimitReachedError {
+      if (!mounted) return;
+      messenger
+          .showSnackBar(const SnackBar(content: Text('本日の上限に達しました')));
+    } catch (_) {
+      if (!mounted) return;
+      messenger
+          .showSnackBar(const SnackBar(content: Text('リワード付与に失敗しました')));
+    } finally {
+      if (mounted) setState(() => _grantingReward = false);
     }
   }
 
@@ -291,6 +323,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 16),
+
+          // 開発用：リワード付与テスト（Phase 5.28）。
+          // 実 Supabase 上での grant-reward-credit 動作確認用。mock では出さない。
+          if (kDebugMode && !Env.useMock) ...[
+            AppCard(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.card_giftcard_outlined,
+                    color: AppColors.primaryDark),
+                title: const Text('開発用：リワード付与テスト'),
+                subtitle: const Text('AIクレジットを1回分付与（Edge Function）'),
+                trailing: _grantingReward
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.chevron_right),
+                onTap: _grantingReward ? null : _onGrantRewardTest,
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
 
           // 環境設定
           AppCard(

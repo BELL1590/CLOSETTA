@@ -32,6 +32,23 @@ class AuthRequiredError extends AppError {
       : super(code: 'AUTH_REQUIRED');
 }
 
+/// AIコーデ生成に必要な登録アイテムが不足（Phase 5.31）。
+/// クレジットは消費されていない（AI 呼び出し前に弾かれる）。
+class NotEnoughItemsError extends AppError {
+  final int required;
+  const NotEnoughItemsError(
+      [super.message = 'AIコーデを作るには、もう少しアイテム登録が必要です',
+      this.required = 3])
+      : super(code: 'ITEM_NOT_ENOUGH');
+}
+
+/// AI 応答が不正で有効なコーデを作れなかった（Phase 5.31）。
+/// サーバー側でクレジットは返却済み。
+class AiInvalidResponseError extends AppError {
+  const AiInvalidResponseError([super.message = 'AIコーデの作成に失敗しました'])
+      : super(code: 'AI_INVALID_RESPONSE');
+}
+
 /// 人間向けにエラーメッセージを整える
 String humanizeError(Object e) {
   if (e is AppError) return e.message;

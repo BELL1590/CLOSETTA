@@ -1,194 +1,349 @@
 // =============================================================
-// Edge Function: ai-outfit（AIコーデ提案）
-// v1初期はモック出力ファースト。AI_PROVIDER 切替で実AIに差し替え可能。
+// Edge Function: ai-outfit（AIコーデ提案MVP・Phase 5.31）
 //
-// 処理: CORS → 認証 → 入力検証 → wardrobe取得 → location/weather取得 →
-//      利用制限確認 → プロンプト生成 → (実AI or モック) → 出力検証
-//      → 登録外item_id除外 → ai_suggestions/feature_usage_logs保存 → 返却
+// ※ Web Dashboard で単一ファイルとして Deploy する前提。
+//    `../_shared/*` への import は使わない（自己完結）。
+//    Verify JWT: ON。SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY /
+//    （任意）GEMINI_API_KEY を Secrets に設定する。AI キーは Flutter に置かない。
+//
+// 処理フロー（§4-2）:
+//  1. CORS/OPTIONS
+//  2. JWT から本人特定（body の user_id は受け取らない）
+//  3. requestId 必須（無ければ 400）
+//  4. wardrobe_items / weather_cache / users を本人分だけ取得
+//  5. アイテム < 3 なら 400 ITEM_NOT_ENOUGH（クレジット消費しない）
+//  6. consume_ai_credit RPC（AI 呼び出し直前に 1 消費）
+//  7. 不足なら 402 INSUFFICIENT_CREDIT（AI を呼ばない・返却不要）
+//  8. AI 生成（GEMINI_API_KEY があれば実 AI、無ければ手持ちからのモック）
+//  9. JSON parse → item_id をサーバー側で検証（登録外は除外）
+// 10. 有効アイテムが空 → refund_ai_credit → 422 AI_INVALID_RESPONSE
+// 11. AI 例外 → refund_ai_credit → 500
+// 12. 成功 → 結果 + balance_after を返す
 // =============================================================
-import { handleCorsPreflight } from "../_shared/cors.ts";
-import { errorResponse, limitReached, success, unauthorized } from "../_shared/response.ts";
-import { getAuthUser } from "../_shared/auth.ts";
-import { adminClient, userClient } from "../_shared/supabaseAdmin.ts";
-import { parseJsonBody, asString, asStringArray } from "../_shared/validation.ts";
-import {
-  buildOutfitUserPrompt,
-  callAiJson,
-  PromptItem,
-  PromptWeather,
-  SYSTEM_INSTRUCTION,
-} from "../_shared/aiPrompt.ts";
-import { OutfitResult, validateOutfit } from "../_shared/aiOutputValidator.ts";
-import {
-  checkAiOutfitUsage,
-  FEATURE,
-  logAiSuggestion,
-  logFeatureUsage,
-} from "../_shared/usageLogger.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+  });
+}
+
+const MIN_ITEMS = 3;
+
+const SYSTEM_INSTRUCTION =
+  "あなたはCLOSETTAのファッションコーディネートAIです。ユーザーが登録した" +
+  "クローゼットアイテムだけを使い、今日の天気・気温・季節・シーンに合うコーデを" +
+  "提案します。重要ルール: 登録済み itemId 以外は絶対に使わない／存在しない服を" +
+  "提案しない／EC商品・購入リンク・ブランド購入提案はしない／医療・体型・年齢・" +
+  "性別を決めつけない／過度に断定しない／天気が無い場合は天気を断定しない／" +
+  "寒暖差や雨の可能性は注意点に含める。出力は必ず指定 JSON のみ。";
+
+interface OwnedItem {
+  id: string;
+  item_name: string;
+  main_category: string;
+  sub_category: string | null;
+  color: string | null;
+  brand: string | null;
+  season: unknown;
+  scene: unknown;
+  memo: string | null;
+}
 
 Deno.serve(async (req) => {
-  const pre = handleCorsPreflight(req);
-  if (pre) return pre;
-  if (req.method !== "POST") return errorResponse("POSTのみ対応しています", 405);
-
-  const started = Date.now();
-  const user = await getAuthUser(req);
-  if (!user) return unauthorized();
-
-  const db = userClient(req);
-  const admin = adminClient();
-  const body = await parseJsonBody(req);
-
-  const scene = asString(body.scene, "休日");
-  const mood = asString(body.mood) || undefined;
-  const useItemIds = asStringArray(body.use_item_ids);
-  const avoidItemIds = asStringArray(body.avoid_item_ids);
-  const weatherEnabled = body.weather_enabled !== false;
-
-  // 利用制限
-  const decision = await checkAiOutfitUsage(db, user.id);
-  if (!decision.allowed) {
-    return limitReached(decision.reason ?? "利用上限に達しました", decision.isPremium, {
-      used_today: decision.usedToday,
-      limit: decision.limit,
-    });
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: CORS_HEADERS });
   }
+  if (req.method !== "POST") return json({ error: "POSTのみ対応しています" }, 405);
 
-  // wardrobe 取得
-  const { data: itemsData, error: itemsErr } = await db
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+  // 2) JWT から本人特定
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const jwt = authHeader.replace(/^Bearer\s+/i, "");
+  if (!jwt) return json({ error: "認証が必要です" }, 401);
+
+  const userScoped = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userData, error: userError } =
+    await userScoped.auth.getUser(jwt);
+  const userId = userData?.user?.id;
+  if (userError || !userId) return json({ error: "認証が必要です" }, 401);
+
+  // 3) 入力
+  let body: { requestId?: string; scene?: string; note?: string } = {};
+  try {
+    body = await req.json();
+  } catch (_) { /* 下で検証 */ }
+  const requestId = (body.requestId ?? "").trim();
+  if (!requestId || requestId.length > 128) {
+    return json(
+      { success: false, code: "VALIDATION_ERROR", error: "requestId が必要です" },
+      400,
+    );
+  }
+  const scene = (typeof body.scene === "string" && body.scene.trim())
+    ? body.scene.trim().slice(0, 40)
+    : "普段着";
+  const note = (typeof body.note === "string") ? body.note.trim().slice(0, 200) : "";
+
+  const service = createClient(supabaseUrl, serviceKey);
+
+  // 4) 本人の wardrobe を取得（RLS で本人分のみ）
+  const { data: itemsData, error: itemsErr } = await userScoped
     .from("wardrobe_items")
-    .select("id, item_name, main_category, sub_category, color, is_waterproof, is_warm, is_breathable, uv_protection")
+    .select(
+      "id, item_name, main_category, sub_category, color, brand, season, scene, memo",
+    )
     .eq("is_archived", false)
     .eq("ownership_status", "owned");
-  if (itemsErr) return errorResponse(`アイテム取得失敗: ${itemsErr.message}`, 500);
-  const items = (itemsData ?? []) as PromptItem[];
-  if (items.length === 0) {
-    return errorResponse("登録アイテムがありません。先に服を登録してください。", 400, "NO_ITEMS");
+  if (itemsErr) {
+    return json({ success: false, error: `アイテム取得に失敗しました` }, 500);
   }
-  const ownedIds = new Set(items.map((i) => i.id));
+  const owned = (itemsData ?? []) as OwnedItem[];
 
-  // location / weather
-  let weather: PromptWeather | null = null;
-  if (weatherEnabled) {
-    const { data: userRow } = await db
-      .from("users").select("default_location_id").eq("id", user.id).maybeSingle();
-    const locationId = userRow?.default_location_id;
-    if (locationId) {
-      const today = new Date().toISOString().slice(0, 10);
-      const { data: f } = await db
-        .from("weather_forecasts")
-        .select("weather_label, temperature, temp_max, temp_min, precipitation_probability")
-        .eq("location_id", locationId).eq("forecast_date", today)
-        .order("fetched_at", { ascending: false }).limit(1).maybeSingle();
-      const { data: loc } = await db
-        .from("user_locations").select("area_label, city").eq("id", locationId).maybeSingle();
-      if (f) {
-        weather = {
-          area_label: loc?.area_label ?? loc?.city ?? null,
-          weather_label: f.weather_label,
-          temperature: f.temperature,
-          temp_max: f.temp_max,
-          temp_min: f.temp_min,
-          precipitation_probability: f.precipitation_probability,
-        };
-      }
-    }
+  // 5) アイテム不足（クレジットは消費しない）
+  if (owned.length < MIN_ITEMS) {
+    return json({
+      success: false,
+      code: "ITEM_NOT_ENOUGH",
+      message: "AIコーデを作るには、もう少しアイテム登録が必要です",
+      required: MIN_ITEMS,
+      current: owned.length,
+    }, 400);
   }
+  const ownedIds = new Set(owned.map((i) => i.id));
 
-  // プロンプト生成（実AI差し替え時に使用）
-  const userPrompt = buildOutfitUserPrompt({
-    scene, mood, items, weather, useItemIds, avoidItemIds,
-  });
+  // 天気（任意・weather_cache から最新を1件）
+  const { data: wx } = await userScoped
+    .from("weather_cache")
+    .select(
+      "prefecture, city, current_temp_c, max_temp_c, min_temp_c, condition_text, daily_chance_of_rain, fetched_at",
+    )
+    .order("fetched_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
-  // 実AI or モック
-  let aiProvider = "mock";
-  let aiModel = "mock-1";
-  let estimatedCost = 0;
-  let validated: OutfitResult | null = null;
+  // 6) クレジット消費（AI 呼び出し直前）
+  const { data: consumeData, error: consumeErr } = await service.rpc(
+    "consume_ai_credit",
+    { p_user_id: userId, p_request_id: requestId, p_feature: "ai_outfit" },
+  );
+  if (consumeErr) {
+    console.error("consume_ai_credit failed:", consumeErr.message);
+    return json({ success: false, error: "クレジット処理に失敗しました" }, 500);
+  }
+  const consume = (consumeData ?? {}) as Record<string, unknown>;
+  // 7) 残高不足（AI を呼ばない・返却不要）
+  if (consume.ok !== true) {
+    return json({
+      success: false,
+      code: "INSUFFICIENT_CREDIT",
+      message: "AIクレジットが不足しています",
+    }, 402);
+  }
+  const balanceAfter = (consume.balanceAfter as number | null) ?? null;
 
+  // 8) AI 生成（キーが無ければモック）→ 9) 検証 → 10/11) 失敗なら返却
+  let result: Record<string, unknown> | null = null;
   try {
-    const ai = await callAiJson([
-      { role: "system", content: SYSTEM_INSTRUCTION },
-      { role: "user", content: userPrompt },
-    ]);
-    if (ai) {
-      aiProvider = ai.provider;
-      aiModel = ai.model;
-      estimatedCost = ai.estimatedCost;
-      validated = validateOutfit(ai.text, ownedIds);
-    }
-  } catch (_) {
-    validated = null; // 失敗時はモックへ
+    const aiJson = await generateOutfitJson(owned, wx, scene, note);
+    result = validateAndFilter(aiJson, ownedIds, owned);
+  } catch (e) {
+    console.error("ai generation error:", e);
+    result = null;
   }
 
-  if (!validated || validated.items.length === 0) {
-    validated = buildMockOutfit(items, weather, scene);
+  if (!result) {
+    // 返却を試みる（consume と同じ request_id）
+    await service.rpc("refund_ai_credit", {
+      p_user_id: userId,
+      p_request_id: requestId,
+      p_reason: "ai_generation_failed",
+    });
+    return json({
+      success: false,
+      code: "AI_INVALID_RESPONSE",
+      message: "AIコーデの作成に失敗しました",
+    }, 422);
   }
 
-  const latency = Date.now() - started;
-  await logAiSuggestion(admin, {
-    userId: user.id, suggestionType: "outfit",
-    input: { scene, mood: mood ?? null, weather_enabled: weatherEnabled },
-    output: validated, provider: aiProvider, model: aiModel, estimatedCost,
+  // 12) 成功
+  return json({
+    success: true,
+    request_id: requestId,
+    balance_after: balanceAfter,
+    already_processed: consume.alreadyProcessed === true,
+    ...result,
   });
-  await logFeatureUsage(admin, {
-    userId: user.id, featureName: FEATURE.aiOutfit,
-    apiProvider: aiProvider, apiModel: aiModel,
-    estimatedApiCost: estimatedCost, success: true, latencyMs: latency,
-  });
-
-  // Freeで基本枠超過分は reward_credits を1消費
-  if (!decision.isPremium && (decision.usedToday ?? 0) >= 1) {
-    const { data: bal } = await admin
-      .from("user_credit_balances").select("reward_credits").eq("user_id", user.id).maybeSingle();
-    if (bal && bal.reward_credits > 0) {
-      await admin.from("user_credit_balances")
-        .update({ reward_credits: bal.reward_credits - 1 }).eq("user_id", user.id);
-    }
-  }
-
-  return success({ ...validated, used_today: (decision.usedToday ?? 0) + 1 });
 });
 
-// 天気とカテゴリから手持ちで簡易コーデを組むモック生成
-function buildMockOutfit(
-  items: PromptItem[],
-  weather: PromptWeather | null,
+// ---- AI 呼び出し（Gemini。キーが無ければ手持ちからモック生成） ----
+async function generateOutfitJson(
+  owned: OwnedItem[],
+  wx: Record<string, unknown> | null,
   scene: string,
-): OutfitResult {
-  const isRain =
-    (weather?.precipitation_probability ?? 0) >= 50 ||
-    (weather?.weather_label ?? "").includes("雨");
-  const pick = (pred: (i: PromptItem) => boolean) => items.find(pred);
+  note: string,
+): Promise<Record<string, unknown>> {
+  const apiKey = Deno.env.get("GEMINI_API_KEY");
+  if (!apiKey) return buildMockOutfit(owned, wx, scene);
 
-  const selected: PromptItem[] = [];
-  const top = pick((i) => i.main_category === "トップス");
-  const bottom = pick((i) => i.main_category === "ボトムス");
-  const shoes = isRain
-    ? pick((i) => i.main_category === "靴" && i.is_waterproof) ?? pick((i) => i.main_category === "靴")
-    : pick((i) => i.main_category === "靴");
-  const bag = pick((i) => i.main_category === "バッグ");
-  const rain = isRain ? pick((i) => i.main_category === "雨具" || i.is_waterproof) : undefined;
-  for (const it of [top, bottom, shoes, bag, rain]) {
-    if (it && !selected.includes(it)) selected.push(it);
+  const userPrompt = buildUserPrompt(owned, wx, scene, note);
+  const url =
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+      generationConfig: { temperature: 0.7, responseMimeType: "application/json" },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`gemini ${res.status}`);
   }
-  if (selected.length === 0) selected.push(...items.slice(0, 3));
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  return JSON.parse(text) as Record<string, unknown>;
+}
+
+function buildUserPrompt(
+  owned: OwnedItem[],
+  wx: Record<string, unknown> | null,
+  scene: string,
+  note: string,
+): string {
+  const itemLines = owned.map((i) =>
+    `- itemId:${i.id} / ${i.item_name} / ${i.main_category}` +
+    `${i.sub_category ? "/" + i.sub_category : ""}` +
+    `${i.color ? " 色:" + i.color : ""}`
+  ).join("\n");
+  const wxLine = wx
+    ? `天気: ${wx.prefecture ?? ""}${wx.city ?? ""} ${wx.condition_text ?? ""} ` +
+      `気温 現在${wx.current_temp_c ?? "?"}℃ / 最高${wx.max_temp_c ?? "?"}℃ / ` +
+      `最低${wx.min_temp_c ?? "?"}℃ / 降水${wx.daily_chance_of_rain ?? "?"}%`
+    : "天気: 情報なし（季節と手持ちで判断）";
+  return [
+    `シーン: ${scene}`,
+    note ? `メモ: ${note}` : "",
+    wxLine,
+    "登録アイテム（この itemId 以外は使わない）:",
+    itemLines,
+    "",
+    "次の JSON のみを返してください:",
+    '{"title":string,"summary":string,"selectedItemIds":string[],',
+    '"items":[{"itemId":string,"role":string,"reason":string}],',
+    '"weatherReason":string,"stylingTips":string[],',
+    '"alternatives":[{"replaceItemId":string,"alternativeItemId":string,"reason":string}],',
+    '"caution":string,"confidence":number}',
+  ].filter(Boolean).join("\n");
+}
+
+// ---- item_id 検証・登録外除外 → Flutter が読む snake_case へ整形 ----
+function validateAndFilter(
+  ai: Record<string, unknown>,
+  ownedIds: Set<string>,
+  owned: OwnedItem[],
+): Record<string, unknown> | null {
+  const rawItems = Array.isArray(ai.items) ? ai.items : [];
+  const items = rawItems
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
+    .map((x) => ({
+      item_id: String(x.itemId ?? x.item_id ?? ""),
+      role: String(x.role ?? ""),
+      reason: String(x.reason ?? ""),
+    }))
+    .filter((x) => ownedIds.has(x.item_id));
+
+  if (items.length === 0) return null; // 登録外だけ → 失敗扱い
+
+  const selectedItemIds = items.map((i) => i.item_id);
+
+  const rawAlts = Array.isArray(ai.alternatives) ? ai.alternatives : [];
+  const alternatives = rawAlts
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
+    .map((x) => ({
+      replace_item_id: String(x.replaceItemId ?? ""),
+      alternative_item_id: String(x.alternativeItemId ?? ""),
+      reason: String(x.reason ?? ""),
+    }))
+    // 代替も両方登録済みの item_id のみ許可
+    .filter((x) =>
+      ownedIds.has(x.replace_item_id) && ownedIds.has(x.alternative_item_id)
+    );
+
+  const tips = Array.isArray(ai.stylingTips)
+    ? ai.stylingTips.map((t) => String(t)).filter(Boolean)
+    : [];
+  const confidence = typeof ai.confidence === "number"
+    ? Math.max(0, Math.min(1, ai.confidence))
+    : 0.8;
 
   return {
-    outfit_title: `${isRain ? "雨の日の" : ""}きれいめ${scene}コーデ`,
-    weather_summary: weather?.weather_label
-      ? `今日は${weather.weather_label}の予報です。`
-      : "",
-    items: selected.map((it) => ({
-      item_id: it.id,
-      role: it.main_category,
+    // 既存 Flutter AiOutfitResult.fromMap が読むキー
+    outfit_title: String(ai.title ?? "今日のおすすめコーデ"),
+    weather_summary: String(ai.summary ?? ""),
+    items,
+    weather_point: String(ai.weatherReason ?? ""),
+    style_comment: tips.join(" / "),
+    caution: String(ai.caution ?? ""),
+    score: Math.round(confidence * 100),
+    // 追加情報（将来拡張・docs 用）
+    selected_item_ids: selectedItemIds,
+    styling_tips: tips,
+    alternatives,
+    confidence,
+  };
+}
+
+// ---- モック（GEMINI_API_KEY 未設定時・手持ちから簡易コーデ） ----
+function buildMockOutfit(
+  owned: OwnedItem[],
+  wx: Record<string, unknown> | null,
+  scene: string,
+): Record<string, unknown> {
+  const rain = ((wx?.daily_chance_of_rain as number) ?? 0) >= 50 ||
+    String(wx?.condition_text ?? "").includes("雨");
+  const pick = (pred: (i: OwnedItem) => boolean) => owned.find(pred);
+  const selected: OwnedItem[] = [];
+  const push = (i?: OwnedItem) => {
+    if (i && !selected.includes(i)) selected.push(i);
+  };
+  push(pick((i) => i.main_category === "トップス"));
+  push(pick((i) => i.main_category === "ボトムス"));
+  push(pick((i) => i.main_category === "靴"));
+  push(pick((i) => i.main_category === "バッグ"));
+  if (selected.length < 3) {
+    for (const i of owned) push(i);
+  }
+  const three = selected.slice(0, Math.max(3, selected.length));
+  return {
+    title: `${rain ? "雨の日の" : ""}${scene}コーデ`,
+    summary: wx?.condition_text ? `今日は${wx.condition_text}の予報です。` : "",
+    selectedItemIds: three.map((i) => i.id),
+    items: three.map((i) => ({
+      itemId: i.id,
+      role: i.main_category,
       reason: "手持ちアイテムから選びました。",
     })),
-    weather_point: isRain
-      ? "雨予報なので、濡れにくい靴と折りたたみ傘を優先しました。"
+    weatherReason: rain
+      ? "雨予報なので濡れにくい組み合わせを優先しました。"
       : "今日の気温に合わせて選びました。",
-    style_comment: "落ち着いた配色で、通勤にも使いやすい組み合わせです。",
-    caution: isRain ? "白い靴や裾の長いボトムスは汚れやすいので避けると安心です。" : "",
-    score: 84,
+    stylingTips: ["落ち着いた配色でまとめました。"],
+    alternatives: [],
+    caution: rain ? "裾の長いボトムスは汚れやすいので注意してください。" : "",
+    confidence: 0.8,
   };
 }

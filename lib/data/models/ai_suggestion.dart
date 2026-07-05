@@ -26,6 +26,10 @@ class AiOutfitResult {
   final String caution;
   final int score;
 
+  /// Phase 5.31：AI実行の一意ID / 消費後の残高（サーバーが付与）。
+  final String? requestId;
+  final int? balanceAfter;
+
   const AiOutfitResult({
     required this.outfitTitle,
     this.weatherSummary = '',
@@ -34,6 +38,8 @@ class AiOutfitResult {
     this.styleComment = '',
     this.caution = '',
     this.score = 0,
+    this.requestId,
+    this.balanceAfter,
   });
 
   factory AiOutfitResult.fromMap(Map<String, dynamic> map) {
@@ -49,8 +55,24 @@ class AiOutfitResult {
       styleComment: (map['style_comment'] ?? '').toString(),
       caution: (map['caution'] ?? '').toString(),
       score: (map['score'] is num) ? (map['score'] as num).toInt() : 0,
+      requestId: (map['request_id'] as String?),
+      balanceAfter:
+          (map['balance_after'] is num) ? (map['balance_after'] as num).toInt() : null,
     );
   }
+
+  /// 登録済みアイテムのみへ再フィルタ（クライアント側の二重防御・Phase 5.31）。
+  AiOutfitResult copyWithItems(List<AiOutfitItem> filtered) => AiOutfitResult(
+        outfitTitle: outfitTitle,
+        weatherSummary: weatherSummary,
+        items: filtered,
+        weatherPoint: weatherPoint,
+        styleComment: styleComment,
+        caution: caution,
+        score: score,
+        requestId: requestId,
+        balanceAfter: balanceAfter,
+      );
 }
 
 /// 診断結果（簡易クローゼット診断）

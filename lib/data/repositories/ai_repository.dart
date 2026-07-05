@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../config/env.dart';
@@ -39,8 +40,14 @@ class AiRepository {
     }
   }
 
+  /// AIコーデ提案（Phase 5.31）。requestId は必須（サーバー側の消費/返却の冪等キー）。
+  /// - 402 / INSUFFICIENT_CREDIT → InsufficientCreditError
+  /// - 400 / ITEM_NOT_ENOUGH → NotEnoughItemsError（消費なし）
+  /// - 422 / AI_INVALID_RESPONSE → AiInvalidResponseError（サーバーで返却済み）
   Future<AiOutfitResult> generateOutfit({
+    required String requestId,
     required String scene,
+    String? note,
     String? mood,
     List<String> useItemIds = const [],
     List<String> avoidItemIds = const [],
@@ -50,14 +57,43 @@ class AiRepository {
       await _fakeDelay();
       return MockData.instance.aiOutfit;
     }
-    final map = await _invoke('ai-outfit', {
-      'scene': scene,
-      'mood': mood,
-      'use_item_ids': useItemIds,
-      'avoid_item_ids': avoidItemIds,
-      'weather_enabled': weatherEnabled,
-    });
-    return AiOutfitResult.fromMap(map);
+    try {
+      final res = await _db.functions.invoke('ai-outfit', body: {
+        'requestId': requestId,
+        'scene': scene,
+        if (note != null) 'note': note,
+      });
+      final map = _asMap(res.data);
+      if (map['success'] == false) {
+        throw mapOutfitError(map['code']?.toString(), map, null);
+      }
+      return AiOutfitResult.fromMap(map);
+    } on FunctionException catch (e) {
+      final map = _asMap(e.details);
+      throw mapOutfitError(map['code']?.toString(), map, e.status);
+    }
+  }
+
+  /// ai-outfit のエラーコード/HTTPステータスを専用例外に変換する。
+  @visibleForTesting
+  static Object mapOutfitError(
+      String? code, Map<String, dynamic> map, int? status) {
+    final message = (map['message'] ?? map['error'])?.toString();
+    if (code == 'ITEM_NOT_ENOUGH' ||
+        (status == 400 && code != 'VALIDATION_ERROR')) {
+      final req = (map['required'] is num) ? (map['required'] as num).toInt() : 3;
+      return NotEnoughItemsError(
+        message ?? 'AIコーデを作るには、もう少しアイテム登録が必要です',
+        req,
+      );
+    }
+    if (code == 'INSUFFICIENT_CREDIT' || status == 402) {
+      return InsufficientCreditError(message ?? 'AIクレジットが不足しています');
+    }
+    if (code == 'AI_INVALID_RESPONSE' || status == 422) {
+      return AiInvalidResponseError(message ?? 'AIコーデの作成に失敗しました');
+    }
+    return AppError(message ?? 'AIコーデの作成に失敗しました（${status ?? ''}）');
   }
 
   Future<DiagnosisResult> runDiagnosis({

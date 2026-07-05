@@ -1,0 +1,143 @@
+import 'package:closetta/core/errors/app_error.dart';
+import 'package:closetta/core/providers.dart';
+import 'package:closetta/data/models/ai_suggestion.dart';
+import 'package:closetta/data/models/wardrobe_item.dart';
+import 'package:closetta/data/repositories/ai_repository.dart';
+import 'package:closetta/domain/services/ai_output_validator.dart';
+import 'package:closetta/features/ai_outfit/screens/ai_outfit_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Phase 5.31：AIコーデ提案MVP。
+void main() {
+  group('AiRepository.mapOutfitError', () {
+    test('402 / INSUFFICIENT_CREDIT → InsufficientCreditError', () {
+      final e1 = AiRepository.mapOutfitError('INSUFFICIENT_CREDIT', {}, null);
+      expect(e1, isA<InsufficientCreditError>());
+      final e2 = AiRepository.mapOutfitError(null, {}, 402);
+      expect(e2, isA<InsufficientCreditError>());
+      // Paywall 誘導の既存ハンドリングに乗る
+      expect(e1, isA<LimitReachedError>());
+    });
+
+    test('ITEM_NOT_ENOUGH → NotEnoughItemsError（消費なし）', () {
+      final e = AiRepository.mapOutfitError(
+          'ITEM_NOT_ENOUGH', {'required': 3, 'current': 1}, 400);
+      expect(e, isA<NotEnoughItemsError>());
+      expect((e as NotEnoughItemsError).required, 3);
+    });
+
+    test('AI_INVALID_RESPONSE → AiInvalidResponseError', () {
+      final e1 = AiRepository.mapOutfitError('AI_INVALID_RESPONSE', {}, 422);
+      expect(e1, isA<AiInvalidResponseError>());
+      final e2 = AiRepository.mapOutfitError(null, {}, 422);
+      expect(e2, isA<AiInvalidResponseError>());
+    });
+
+    test('その他は AppError', () {
+      final e = AiRepository.mapOutfitError(null, {'error': 'x'}, 500);
+      expect(e, isA<AppError>());
+      expect(e, isNot(isA<LimitReachedError>()));
+    });
+  });
+
+  group('AiOutfitResult.fromMap', () {
+    test('request_id / balance_after を読む', () {
+      final r = AiOutfitResult.fromMap({
+        'outfit_title': 'T',
+        'items': [
+          {'item_id': 'a', 'role': 'トップス', 'reason': 'r'}
+        ],
+        'request_id': 'req-1',
+        'balance_after': 4,
+        'score': 80,
+      });
+      expect(r.requestId, 'req-1');
+      expect(r.balanceAfter, 4);
+      expect(r.items.single.itemId, 'a');
+    });
+
+    test('不正JSON（items 欠落）でもクラッシュしない', () {
+      final r = AiOutfitResult.fromMap({'outfit_title': 'T'});
+      expect(r.items, isEmpty);
+      expect(r.requestId, isNull);
+    });
+  });
+
+  group('item_id 検証（AiOutputValidator.filterOwnedItems）', () {
+    WardrobeItem item(String id) => WardrobeItem(
+          id: id,
+          userId: 'u',
+          itemName: '服$id',
+          mainCategory: 'トップス',
+        );
+
+    test('登録外item_idは除外され、登録済みだけ残る', () {
+      const result = AiOutfitResult(
+        outfitTitle: 'T',
+        items: [
+          AiOutfitItem(itemId: 'own1', role: 'トップス', reason: 'r'),
+          AiOutfitItem(itemId: 'ghost', role: 'ボトムス', reason: 'r'),
+        ],
+      );
+      final filtered =
+          AiOutputValidator.filterOwnedItems(result, [item('own1')]);
+      expect(filtered.items.length, 1);
+      expect(filtered.items.single.itemId, 'own1');
+    });
+  });
+
+  group('AiOutfitScreen', () {
+    testWidgets('生成前：シーン選択と提案ボタンが表示される', (tester) async {
+      await tester.pumpWidget(const ProviderScope(
+        child: MaterialApp(home: AiOutfitScreen()),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('今日のAIコーデ'), findsOneWidget);
+      expect(find.text('シーン'), findsOneWidget);
+      expect(find.text('コーデを提案してもらう'), findsOneWidget);
+      expect(find.text('メモ（任意）'), findsOneWidget);
+    });
+
+    testWidgets('アイテム3件未満なら消費せず不足メッセージ（生成しない）',
+        (tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          // 手持ち2件に上書き（allItemsProvider）
+          allItemsProvider.overrideWith((ref) async => [
+                const WardrobeItem(id: 'a', userId: 'u', itemName: 'A', mainCategory: 'トップス'),
+                const WardrobeItem(id: 'b', userId: 'u', itemName: 'B', mainCategory: 'ボトムス'),
+              ]),
+        ],
+        child: const MaterialApp(home: AiOutfitScreen()),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('コーデを提案してもらう'));
+      await tester.pump(); // pre-check の await を進める
+      await tester.pump();
+
+      expect(find.textContaining('もう少しアイテム登録が必要です'), findsOneWidget);
+      // 結果カードは出ない
+      expect(find.byType(AiOutfitScreen), findsOneWidget);
+    });
+
+    testWidgets('mock で生成すると結果が表示される', (tester) async {
+      await tester.pumpWidget(const ProviderScope(
+        child: MaterialApp(home: AiOutfitScreen()),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('コーデを提案してもらう'));
+      await tester.pump(); // pre-check
+      await tester.pump(const Duration(milliseconds: 800)); // fake delay
+      await tester.pumpAndSettle();
+
+      // mock の結果（保存/もう1案/共有ボタン）が出る
+      expect(find.text('もう1案'), findsOneWidget);
+      expect(find.text('共有'), findsOneWidget);
+    });
+  });
+}

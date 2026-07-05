@@ -25,50 +25,100 @@ class AiOutfitScreen extends ConsumerStatefulWidget {
 }
 
 class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
+  /// AIコーデ提案に必要な最低アイテム数（§3-5）。
+  static const int _minItems = 3;
+
   String _scene = AppConstants.scenes.first;
   String? _mood;
   bool _weatherEnabled = true;
+  final _note = TextEditingController();
 
   bool _loading = false;
   AiOutfitResult? _result;
   String? _savedOutfitId;
 
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
   Future<void> _generate() async {
+    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
+    final analytics = ref.read(analyticsServiceProvider);
+    final outfitService = ref.read(aiOutfitServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+
+    // アイテム不足の事前チェック（クレジットを消費しない・§3-5）
+    final owned = await container.read(allItemsProvider.future);
+    if (!mounted) return;
+    if (owned.length < _minItems) {
+      messenger.showSnackBar(const SnackBar(
+        content: Text('AIコーデを作るには、もう少しアイテム登録が必要です。\n'
+            'トップス・ボトムス・靴などを登録してからお試しください。'),
+      ));
+      return;
+    }
+
     setState(() {
       _loading = true;
       _result = null;
       _savedOutfitId = null;
     });
-    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
-    final analytics = ref.read(analyticsServiceProvider);
-    final outfitService = ref.read(aiOutfitServiceProvider);
-    final container = ProviderScope.containerOf(context, listen: false);
     analytics.log(AppEvents.aiOutfitButtonTapped, properties: {'scene': _scene});
+    final note = _note.text.trim();
     try {
       final raw = await outfitService.generate(
         scene: _scene,
+        note: note.isEmpty ? null : note,
         mood: _mood,
         weatherEnabled: _weatherEnabled,
       );
       if (!mounted) return;
-      // 出力検証：登録外item_id除外・禁止表現/URL/EC・score範囲（§21.4）
-      final owned = await container.read(allItemsProvider.future);
+      // クライアント側でも登録外item_idを再検証・除外（二重防御・§8-2）
+      final ownedNow = await container.read(allItemsProvider.future);
       if (!mounted) return;
-      final result = AiOutputValidator.filterOwnedItems(raw, owned);
-      final validation = AiOutputValidator.validateOutfit(result, owned);
+      final result = AiOutputValidator.filterOwnedItems(raw, ownedNow);
+      final validation = AiOutputValidator.validateOutfit(result, ownedNow);
       if (!validation.isValid) {
         debugPrint('[ai-outfit] 検証警告: ${validation.errors.join(", ")}');
       }
+      // 生成成功 → AIクレジット残高を更新（AI n回表示に反映）
+      invalidateAiCreditState(container);
       analytics.log(AppEvents.aiOutfitGenerated,
           properties: {'scene': _scene, 'score': result.score});
       setState(() => _result = result);
-    } on LimitReachedError catch (e) {
-      analytics.log(AppEvents.aiOutfitLimitReached);
-      if (mounted) context.push(RouteNames.paywall, extra: e.message);
-    } catch (e) {
+    } on NotEnoughItemsError {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('生成に失敗しました: ${humanizeError(e)}')));
+        messenger.showSnackBar(const SnackBar(
+          content: Text('AIコーデを作るには、もう少しアイテム登録が必要です。\n'
+              'トップス・ボトムス・靴などを登録してからお試しください。'),
+        ));
+      }
+    } on InsufficientCreditError {
+      // 残高不足（消費されていない）。簡易案内（本格Paywallは別Phase・§3-4）。
+      if (mounted) {
+        messenger.showSnackBar(const SnackBar(
+          content: Text('AIクレジットが不足しています。\n'
+              'リワードで回復するか、今後追加予定のプランをご利用ください。'),
+        ));
+      }
+    } on AiInvalidResponseError {
+      // サーバー側で返却済み → 残高表示を更新
+      invalidateAiCreditState(container);
+      if (mounted) {
+        messenger.showSnackBar(const SnackBar(
+          content: Text('AIコーデの作成に失敗しました。\n'
+              'AIクレジットは返却されました。時間をおいてもう一度お試しください。'),
+        ));
+      }
+    } catch (e) {
+      // 通信失敗等。返却状況は不明なので残高を再取得して案内。
+      invalidateAiCreditState(container);
+      if (mounted) {
+        messenger.showSnackBar(
+            SnackBar(content: Text('生成に失敗しました: ${humanizeError(e)}')));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -141,7 +191,19 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
             onChanged: (v) => setState(() => _weatherEnabled = v),
           ),
           const SizedBox(height: 8),
-          if (_loading) const AppLoadingCard(message: 'AIがコーデを考えています...'),
+          const SectionTitle('メモ（任意）'),
+          TextField(
+            controller: _note,
+            maxLength: 200,
+            decoration: const InputDecoration(
+              hintText: '例：今日は外出が多い',
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_loading)
+            const AppLoadingCard(
+                message: 'AIが今日のコーデを考えています...\n天気と登録アイテムをもとに提案しています'),
           if (_result != null) AiOutfitResultCard(result: _result!),
           const SizedBox(height: 24),
         ],

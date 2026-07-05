@@ -15,11 +15,17 @@ class CreditBalance {
   int get total =>
       subscriptionCredits + purchasedCredits + rewardCredits + campaignCredits;
 
-  CreditBalance copyWith({int? rewardCredits}) => CreditBalance(
-        subscriptionCredits: subscriptionCredits,
-        purchasedCredits: purchasedCredits,
+  CreditBalance copyWith({
+    int? subscriptionCredits,
+    int? purchasedCredits,
+    int? rewardCredits,
+    int? campaignCredits,
+  }) =>
+      CreditBalance(
+        subscriptionCredits: subscriptionCredits ?? this.subscriptionCredits,
+        purchasedCredits: purchasedCredits ?? this.purchasedCredits,
         rewardCredits: rewardCredits ?? this.rewardCredits,
-        campaignCredits: campaignCredits,
+        campaignCredits: campaignCredits ?? this.campaignCredits,
       );
 
   factory CreditBalance.fromMap(Map<String, dynamic> map) {

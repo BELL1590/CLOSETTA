@@ -7,6 +7,7 @@ import '../data/models/usage_summary.dart';
 import '../data/models/user_profile.dart';
 import '../data/models/wardrobe_item.dart';
 import '../data/models/weather_context.dart';
+import '../data/repositories/ai_credit_repository.dart';
 import '../data/repositories/ai_repository.dart';
 import '../data/repositories/analytics_repository.dart';
 import '../data/repositories/auth_repository.dart';
@@ -18,6 +19,7 @@ import '../data/repositories/usage_repository.dart';
 import '../data/repositories/user_repository.dart';
 import '../data/repositories/wardrobe_repository.dart';
 import '../data/repositories/weather_repository.dart';
+import '../domain/services/ai_credit_service.dart';
 import '../domain/services/ai_outfit_service.dart';
 import '../domain/services/analytics_service.dart';
 import '../domain/services/auth_controller.dart';
@@ -51,6 +53,7 @@ final purchaseMemoRepositoryProvider = Provider((_) => PurchaseMemoRepository())
 final shareCardRepositoryProvider = Provider((_) => ShareCardRepository());
 final billingRepositoryProvider = Provider((_) => BillingRepository());
 final analyticsRepositoryProvider = Provider((_) => AnalyticsRepository());
+final aiCreditRepositoryProvider = Provider((_) => AiCreditRepository());
 
 // ---------------- サービス ----------------
 final analyticsServiceProvider =
@@ -61,6 +64,8 @@ final aiOutfitServiceProvider =
     Provider((ref) => AiOutfitService(ref.read(aiRepositoryProvider)));
 final creditServiceProvider =
     Provider((ref) => CreditService(ref.read(billingRepositoryProvider)));
+final aiCreditServiceProvider =
+    Provider((ref) => AiCreditService(ref.read(aiCreditRepositoryProvider)));
 final billingLimitServiceProvider = Provider((_) => BillingLimitService());
 final imagePickServiceProvider = Provider((_) => ImagePickService());
 
@@ -178,6 +183,13 @@ final memoSignedUrlProvider =
     FutureProvider.family<String?, String>((ref, storagePath) async {
   return ref.read(memoSignedUrlCacheServiceProvider).getUrl(storagePath);
 });
+
+/// AIクレジット消費/返却後の再読込（Phase 5.30）。残高・使用状況を更新する。
+/// dispose 安全にするため ProviderContainer を受け取る（Phase 5.27 方針）。
+void invalidateAiCreditState(ProviderContainer container) {
+  container.invalidate(creditBalanceProvider);
+  container.invalidate(usageSummaryProvider);
+}
 
 /// 購入予定メモ系の再読込（追加/削除後に使用状況も更新する）。
 /// dispose 安全にするため ProviderContainer を受け取る（Phase 5.27）。

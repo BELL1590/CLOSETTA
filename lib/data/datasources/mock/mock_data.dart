@@ -32,6 +32,11 @@ class MockData {
   /// 管理者フラグ（Phase 5.29・モック/テスト用）。既定は一般ユーザー。
   bool isAdmin = false;
 
+  /// AIクレジット消費/返却のモック台帳（Phase 5.30・冪等性の再現用）。
+  /// requestId → 消費元バケット名。二重消費・二重返却の防止に使う。
+  final Map<String, String> aiConsumedBuckets = {};
+  final Set<String> aiRefundedRequests = {};
+
   // --- 天気（埼玉県 さいたま市＝県庁所在地）---
   WeatherForecast weather = const WeatherForecast(
     areaLabel: 'さいたま市',

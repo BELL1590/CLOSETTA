@@ -107,8 +107,9 @@ functions: grant-reward-credit / delete-account
 ## Known Issues / 将来対応
 
 - `users.is_premium` 列は互換のため残置（判定には未使用）。課金実装時に削除判断。
-- クレジットの消費順（campaign→reward→subscription→purchased）と期限消化は
-  未実装。AIコーデ実装時に credit_transactions を台帳（正）とする RPC で対応予定。
+- クレジットの消費順（campaign→reward→subscription→purchased）は **Phase 5.30 で
+  実装**（`consume_ai_credit` / `refund_ai_credit` RPC・`docs/ai_credit_ledger.md`）。
+  期限消化（expires_at ベースの失効）は未実装。
 - ストア課金の plan 更新 Webhook（RevenueCat / RTDN / ASSN）は未実装。
 - ad_events / analytics_events は分析用途のためクライアント書き込みを許容
   （課金判定には使わない）。

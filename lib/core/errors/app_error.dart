@@ -13,8 +13,17 @@ class AppError implements Exception {
 class LimitReachedError extends AppError {
   final bool isPremium;
 
-  const LimitReachedError(super.message, {this.isPremium = false})
-      : super(code: 'LIMIT_REACHED');
+  const LimitReachedError(super.message, {this.isPremium = false, String? code})
+      : super(code: code ?? 'LIMIT_REACHED');
+}
+
+/// AIクレジット残高不足（Phase 5.30）。LimitReachedError を継承するので
+/// 既存の「上限到達 → Paywall 誘導」ハンドリングにそのまま乗る。
+/// code は 'INSUFFICIENT_CREDIT' で区別する。
+class InsufficientCreditError extends LimitReachedError {
+  const InsufficientCreditError(
+      [super.message = 'AIクレジットが不足しています'])
+      : super(code: 'INSUFFICIENT_CREDIT');
 }
 
 /// 認証が必要なことを表すエラー

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../config/env.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/ai_suggestion.dart';
+import '../../../data/models/wardrobe_item.dart';
 import '../../../domain/services/ai_output_validator.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -44,18 +46,43 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
   }
 
   Future<void> _generate() async {
+    // 生成ボタンは AppButton(loading: _loading) のため、_loading 中のみ disabled。
+    if (_loading) {
+      debugPrint('[ai-outfit-ui] 生成中のため押下を無視（loading disabled）');
+      return;
+    }
+    debugPrint('[ai-outfit-ui] 生成ボタン押下 scene=$_scene mood=$_mood '
+        'useMock=${Env.useMock}');
+
     // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
     final analytics = ref.read(analyticsServiceProvider);
     final outfitService = ref.read(aiOutfitServiceProvider);
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
 
-    // アイテム不足の事前チェック（クレジットを消費しない・§3-5）
-    final owned = await container.read(allItemsProvider.future);
+    // アイテム不足の事前チェック（クレジットを消費しない・§3-5）。
+    // 取得失敗で無音のまま止まらないよう、ここも try/catch してログを出す。
+    final List<WardrobeItem> owned;
+    try {
+      owned = await container.read(allItemsProvider.future);
+    } catch (e, st) {
+      debugPrint('[ai-outfit-ui] アイテム一覧の取得に失敗（事前チェック中断）: $e');
+      debugPrint('$st');
+      if (mounted) {
+        messenger.showSnackBar(const SnackBar(
+            content: Text('アイテム一覧を取得できませんでした。通信状態を確認してもう一度お試しください。')));
+      }
+      return;
+    }
     if (!mounted) return;
+    debugPrint(
+        '[ai-outfit-ui] 手持ちアイテム ${owned.length}件（必要$_minItems件）');
     if (owned.length < _minItems) {
-      messenger.showSnackBar(const SnackBar(
+      debugPrint('[ai-outfit-ui] アイテム不足のため生成中止（クレジット消費なし）: '
+          '現在${owned.length}件 / 必要$_minItems件');
+      messenger.showSnackBar(SnackBar(
         content: Text('AIコーデを作るには、もう少しアイテム登録が必要です。\n'
+            '現在${owned.length}件・あと${_minItems - owned.length}件。'
             'トップス・ボトムス・靴などを登録してからお試しください。'),
       ));
       return;
@@ -89,23 +116,29 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       analytics.log(AppEvents.aiOutfitGenerated,
           properties: {'scene': _scene, 'score': result.score});
       setState(() => _result = result);
-    } on NotEnoughItemsError {
+    } on NotEnoughItemsError catch (e) {
+      debugPrint('[ai-outfit-ui] サーバー側アイテム不足: ${e.message}');
       if (mounted) {
         messenger.showSnackBar(const SnackBar(
           content: Text('AIコーデを作るには、もう少しアイテム登録が必要です。\n'
               'トップス・ボトムス・靴などを登録してからお試しください。'),
         ));
       }
-    } on InsufficientCreditError {
+    } on InsufficientCreditError catch (e) {
       // 残高不足（消費されていない）。簡易案内（本格Paywallは別Phase・§3-4）。
+      final balance = container.read(creditBalanceProvider).valueOrNull;
+      debugPrint('[ai-outfit-ui] クレジット不足: ${e.message} '
+          '現在残高=${balance?.total ?? '不明'}');
       if (mounted) {
-        messenger.showSnackBar(const SnackBar(
-          content: Text('AIクレジットが不足しています。\n'
+        messenger.showSnackBar(SnackBar(
+          content: Text('AIクレジットが不足しています'
+              '${balance != null ? '（残り${balance.total}回）' : ''}。\n'
               'リワードで回復するか、今後追加予定のプランをご利用ください。'),
         ));
       }
-    } on AiInvalidResponseError {
+    } on AiInvalidResponseError catch (e) {
       // サーバー側で返却済み → 残高表示を更新
+      debugPrint('[ai-outfit-ui] AI応答不正（クレジット返却済み）: ${e.message}');
       invalidateAiCreditState(container);
       if (mounted) {
         messenger.showSnackBar(const SnackBar(
@@ -113,8 +146,10 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
               'AIクレジットは返却されました。時間をおいてもう一度お試しください。'),
         ));
       }
-    } catch (e) {
+    } catch (e, st) {
       // 通信失敗等。返却状況は不明なので残高を再取得して案内。
+      debugPrint('[ai-outfit-ui] 生成失敗（想定外）: $e');
+      debugPrint('$st');
       invalidateAiCreditState(container);
       if (mounted) {
         messenger.showSnackBar(

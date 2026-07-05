@@ -1,8 +1,9 @@
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../config/env.dart';
 import '../../core/errors/app_error.dart';
+import '../../core/utils/auth_error_log.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
 import '../models/ai_suggestion.dart';
@@ -53,24 +54,40 @@ class AiRepository {
     List<String> avoidItemIds = const [],
     bool weatherEnabled = true,
   }) async {
+    debugPrint('[ai-outfit] generateOutfit 開始 requestId=$requestId '
+        'scene=$scene useMock=${Env.useMock}');
     if (Env.useMock) {
+      debugPrint('[ai-outfit] mockモードのため Edge Function は呼ばない'
+          '（Supabase の Invocations には出ない）');
       await _fakeDelay();
       return MockData.instance.aiOutfit;
     }
     try {
+      debugPrint(
+          '[ai-outfit] invoke ai-outfit requestId=$requestId scene=$scene');
       final res = await _db.functions.invoke('ai-outfit', body: {
         'requestId': requestId,
         'scene': scene,
         if (note != null) 'note': note,
       });
       final map = _asMap(res.data);
+      debugPrint('[ai-outfit] 応答 success=${map['success']} '
+          'code=${map['code']} balance_after=${map['balance_after']} '
+          'items=${(map['items'] is List) ? (map['items'] as List).length : 0}');
       if (map['success'] == false) {
         throw mapOutfitError(map['code']?.toString(), map, null);
       }
       return AiOutfitResult.fromMap(map);
-    } on FunctionException catch (e) {
+    } on FunctionException catch (e, st) {
+      // status / code / details を必ず出す（原因調査用）
+      logAuthError('[ai-outfit] invoke failed:', e, st);
       final map = _asMap(e.details);
       throw mapOutfitError(map['code']?.toString(), map, e.status);
+    } catch (e, st) {
+      if (e is AppError) rethrow; // mapOutfitError 由来はそのまま
+      // ネットワーク断など FunctionException 以外もログに出す
+      logAuthError('[ai-outfit] invoke failed:', e, st);
+      rethrow;
     }
   }
 

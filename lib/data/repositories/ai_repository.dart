@@ -107,6 +107,13 @@ class AiRepository {
     if (code == 'INSUFFICIENT_CREDIT' || status == 402) {
       return InsufficientCreditError(message ?? 'AIクレジットが不足しています');
     }
+    // プロバイダー障害（モデル404等）は AI_INVALID_RESPONSE と区別する（5.31.3）
+    if (code == 'AI_PROVIDER_ERROR' || status == 502) {
+      return AiProviderError(
+        message ?? 'AIプロバイダーに接続できませんでした',
+        map['reason']?.toString(),
+      );
+    }
     if (code == 'AI_INVALID_RESPONSE' || status == 422) {
       return AiInvalidResponseError(message ?? 'AIコーデの作成に失敗しました');
     }

@@ -419,16 +419,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 data: (isAdmin) => isAdmin
                     ? [
                         AppCard(
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(
-                                Icons.admin_panel_settings_outlined,
-                                color: AppColors.primaryDark),
-                            title: const Text('管理者メニュー'),
-                            subtitle: const Text('管理ダッシュボード（閲覧のみ）'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () =>
-                                context.push(RouteNames.adminDashboard),
+                          child: Column(
+                            children: [
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(
+                                    Icons.admin_panel_settings_outlined,
+                                    color: AppColors.primaryDark),
+                                title: const Text('管理者メニュー'),
+                                subtitle:
+                                    const Text('管理ダッシュボード（閲覧のみ）'),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () =>
+                                    context.push(RouteNames.adminDashboard),
+                              ),
+                              const Divider(height: 1),
+                              // Phase 5.31.3：Gemini 設定の状態確認・疎通テスト
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.smart_toy_outlined,
+                                    color: AppColors.primaryDark),
+                                title: const Text('AIプロバイダー状態'),
+                                subtitle: const Text(
+                                    'Gemini設定・モデル対応・疎通テスト'),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () =>
+                                    context.push(RouteNames.aiProviderAdmin),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 16),

@@ -38,6 +38,39 @@ function json(body: unknown, status = 200): Response {
 
 const MIN_ITEMS = 3;
 
+// ---- Gemini 設定（Secret 切り替え・Phase 5.31.3） ----
+// GEMINI_MODEL / GEMINI_API_VERSION は Secrets で上書き可能。
+// API キーは絶対にログ・レスポンスへ出さない（URL 全体もログしない）。
+function geminiConfig() {
+  const apiKey = Deno.env.get("GEMINI_API_KEY") ?? "";
+  const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.0-flash";
+  const apiVersion = Deno.env.get("GEMINI_API_VERSION") ?? "v1beta";
+  const modelPath = model.startsWith("models/") ? model : `models/${model}`;
+  return { apiKey, model, apiVersion, modelPath };
+}
+
+// Gemini API の HTTP エラー（プロバイダー障害）を表す。
+// JSON parse / schema / item_id 検証の失敗（AI_INVALID_RESPONSE）と区別する。
+class ProviderError extends Error {
+  readonly status: number;
+  readonly reason: string;
+  constructor(status: number) {
+    super(`gemini ${status}`);
+    this.status = status;
+    this.reason = providerReason(status);
+  }
+}
+
+function providerReason(status: number): string {
+  if (status === 400) return "gemini_bad_request";
+  if (status === 401) return "gemini_unauthorized";
+  if (status === 403) return "gemini_forbidden";
+  if (status === 404) return "gemini_404_model_not_found";
+  if (status === 429) return "gemini_rate_limited";
+  if (status >= 500) return "gemini_server_error";
+  return `gemini_http_${status}`;
+}
+
 const SYSTEM_INSTRUCTION =
   "あなたはCLOSETTAのファッションコーディネートAIです。ユーザーが登録した" +
   "クローゼットアイテムだけを使い、今日の天気・気温・季節・シーンに合うコーデを" +
@@ -156,22 +189,51 @@ Deno.serve(async (req) => {
   const balanceAfter = (consume.balanceAfter as number | null) ?? null;
 
   // 8) AI 生成（キーが無ければモック）→ 9) 検証 → 10/11) 失敗なら返却
-  let result: Record<string, unknown> | null = null;
-  try {
-    const aiJson = await generateOutfitJson(owned, wx, scene, note);
-    result = validateAndFilter(aiJson, ownedIds, owned);
-  } catch (e) {
-    console.error("ai generation error:", e);
-    result = null;
-  }
-
-  if (!result) {
-    // 返却を試みる（consume と同じ request_id）
-    await service.rpc("refund_ai_credit", {
+  // 返却ヘルパ（結果をログに残す。API キー等は出さない）
+  const refund = async (reason: string): Promise<boolean> => {
+    const { error: refundErr } = await service.rpc("refund_ai_credit", {
       p_user_id: userId,
       p_request_id: requestId,
-      p_reason: "ai_generation_failed",
+      p_reason: reason,
     });
+    const ok = !refundErr;
+    console.log(`[ai-outfit] requestId=${requestId} reason=${reason} ` +
+      `refundAttempted=true refundSucceeded=${ok}`);
+    return ok;
+  };
+
+  let aiJson: Record<string, unknown> | null = null;
+  try {
+    aiJson = await generateOutfitJson(owned, wx, scene, note);
+  } catch (e) {
+    if (e instanceof ProviderError) {
+      // Gemini API の HTTP エラー → AI_PROVIDER_ERROR（返却する）
+      const cfg = geminiConfig();
+      console.error(`[ai-provider] requestId=${requestId} provider=gemini ` +
+        `model=${cfg.model} apiVersion=${cfg.apiVersion} ` +
+        `geminiStatus=${e.status} reason=${e.reason}`);
+      await refund(e.reason);
+      return json({
+        success: false,
+        code: "AI_PROVIDER_ERROR",
+        message: "AIプロバイダーに接続できませんでした",
+        reason: e.reason,
+      }, 502);
+    }
+    // JSON parse 失敗など → AI_INVALID_RESPONSE（返却する）
+    console.error(`[ai-outfit] requestId=${requestId} parse error:`, e);
+    await refund("ai_invalid_response");
+    return json({
+      success: false,
+      code: "AI_INVALID_RESPONSE",
+      message: "AIコーデの作成に失敗しました",
+    }, 422);
+  }
+
+  // 9) item_id 検証（登録外除外）。有効0なら失敗扱い → 返却
+  const result = validateAndFilter(aiJson, ownedIds, owned);
+  if (!result) {
+    await refund("ai_invalid_items");
     return json({
       success: false,
       code: "AI_INVALID_RESPONSE",
@@ -196,12 +258,15 @@ async function generateOutfitJson(
   scene: string,
   note: string,
 ): Promise<Record<string, unknown>> {
-  const apiKey = Deno.env.get("GEMINI_API_KEY");
-  if (!apiKey) return buildMockOutfit(owned, wx, scene);
+  const cfg = geminiConfig();
+  if (!cfg.apiKey) return buildMockOutfit(owned, wx, scene);
 
+  // キーを含む URL はログに出さない（provider/model/version のみログ可）
+  console.log(`[ai-provider] provider=gemini model=${cfg.model} ` +
+    `apiVersion=${cfg.apiVersion}`);
   const userPrompt = buildUserPrompt(owned, wx, scene, note);
-  const url =
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/${cfg.apiVersion}/` +
+    `${cfg.modelPath}:generateContent?key=${cfg.apiKey}`;
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -212,7 +277,7 @@ async function generateOutfitJson(
     }),
   });
   if (!res.ok) {
-    throw new Error(`gemini ${res.status}`);
+    throw new ProviderError(res.status);
   }
   const data = await res.json();
   const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";

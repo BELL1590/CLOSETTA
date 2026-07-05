@@ -26,4 +26,5 @@ class RouteNames {
 
   // 管理者専用（Phase 5.29・Settings からのみ遷移）
   static const String adminDashboard = '/settings/admin';
+  static const String aiProviderAdmin = '/settings/admin/ai-provider';
 }

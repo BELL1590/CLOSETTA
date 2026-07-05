@@ -25,6 +25,7 @@ import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
 import '../../features/share_card/screens/share_card_screen.dart';
 import '../../features/admin/screens/admin_dashboard_screen.dart';
 import '../../features/billing/screens/paywall_screen.dart';
+import '../../features/settings/screens/ai_provider_admin_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
 import '../../shared/widgets/app_bottom_navigation.dart';
 import 'route_names.dart';
@@ -190,6 +191,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       path: RouteNames.adminDashboard,
       parentNavigatorKey: _rootKey,
       builder: (_, __) => const AdminDashboardScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.aiProviderAdmin,
+      parentNavigatorKey: _rootKey,
+      builder: (_, __) => const AiProviderAdminScreen(),
     ),
     ],
   );

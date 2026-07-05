@@ -136,6 +136,17 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
               'リワードで回復するか、今後追加予定のプランをご利用ください。'),
         ));
       }
+    } on AiProviderError catch (e) {
+      // プロバイダー障害（モデル404等）。サーバー側で返却済み → 残高表示を更新
+      debugPrint('[ai-outfit-ui] AIプロバイダーエラー（クレジット返却済み）: '
+          '${e.message} reason=${e.reason}');
+      invalidateAiCreditState(container);
+      if (mounted) {
+        messenger.showSnackBar(const SnackBar(
+          content: Text('AIプロバイダーに接続できませんでした。\n'
+              'AIクレジットは返却されました。時間をおいてもう一度お試しください。'),
+        ));
+      }
     } on AiInvalidResponseError catch (e) {
       // サーバー側で返却済み → 残高表示を更新
       debugPrint('[ai-outfit-ui] AI応答不正（クレジット返却済み）: ${e.message}');

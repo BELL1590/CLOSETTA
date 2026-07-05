@@ -49,6 +49,16 @@ class AiInvalidResponseError extends AppError {
       : super(code: 'AI_INVALID_RESPONSE');
 }
 
+/// AIプロバイダー（Gemini API 等）への接続失敗（Phase 5.31.3）。
+/// モデル404・認可エラー・レート制限など。サーバー側でクレジットは返却済み。
+class AiProviderError extends AppError {
+  /// 例: gemini_404_model_not_found / gemini_rate_limited
+  final String? reason;
+  const AiProviderError(
+      [super.message = 'AIプロバイダーに接続できませんでした', this.reason])
+      : super(code: 'AI_PROVIDER_ERROR');
+}
+
 /// 人間向けにエラーメッセージを整える
 String humanizeError(Object e) {
   if (e is AppError) return e.message;

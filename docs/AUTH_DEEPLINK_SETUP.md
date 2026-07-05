@@ -25,11 +25,11 @@ Authentication → **URL Configuration**
 
 ---
 
-## 2. Android：Deep Link intent-filter（android/ 生成後に追記）
+## 2. Android：Deep Link intent-filter（**適用済み・Phase 5.31.1**）
 
-このリポジトリには `android/` を含めていない（`flutter create .` で生成）。
-生成後、`android/app/src/main/AndroidManifest.xml` の `MainActivity` の
-`<activity>` 内に以下の intent-filter を追加する。
+`android/` はリポジトリ管理になり、`android/app/src/main/AndroidManifest.xml`
+に以下の intent-filter を**追加済み**（applicationId は `jp.closetta.app`・
+`docs/android_app_id.md` 参照）。参考として残す：
 
 ```xml
 <intent-filter android:autoVerify="false">

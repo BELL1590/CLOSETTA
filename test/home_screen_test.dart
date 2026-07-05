@@ -4,6 +4,7 @@ import 'package:closetta/app.dart';
 import 'package:closetta/core/providers.dart';
 import 'package:closetta/data/models/credit_balance.dart';
 import 'package:closetta/data/models/weather_context.dart';
+import 'package:closetta/features/ai_outfit/screens/ai_outfit_screen.dart';
 import 'package:closetta/features/home/widgets/ad_banner_placeholder.dart';
 import 'package:closetta/features/home/widgets/ai_credit_chip.dart';
 import 'package:closetta/features/home/widgets/closet_summary_card.dart';
@@ -57,6 +58,22 @@ void main() {
     expect(find.byType(AiCreditChip), findsOneWidget);
     expect(find.text('AI 5回'), findsOneWidget);
     expect(find.textContaining('回'), findsOneWidget); // クレジット表示は1箇所
+  });
+
+  testWidgets('「今日のコーデを作る」タップで AiOutfitScreen に遷移し生成前UIが出る',
+      (tester) async {
+    await _pumpHome(tester);
+
+    await tester.tap(find.text('今日のコーデを作る'));
+    await tester.pumpAndSettle();
+
+    // /ai-outfit へ遷移し、生成前UI（シーン選択・提案ボタン）が表示される
+    expect(find.byType(AiOutfitScreen), findsOneWidget);
+    expect(find.text('今日のAIコーデ'), findsOneWidget);
+    expect(find.text('シーン'), findsOneWidget);
+    expect(find.text('コーデを提案してもらう'), findsOneWidget);
+    // 生成前なので結果は出ていない
+    expect(find.text('もう1案'), findsNothing);
   });
 
   testWidgets('AI未実装文言・重複CTA・Premium誘導が表示されない', (tester) async {

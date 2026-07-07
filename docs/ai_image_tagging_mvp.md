@@ -153,6 +153,26 @@ supabase secrets set GEMINI_IMAGE_TAGGING_MODEL=gemini-2.5-flash-lite
 保存中は段階表示（「画像を保存しています...」→「アイテム情報を登録しています...」）
 で体感遅延を軽減し、保存ボタンは disabled（二重送信防止）。
 
+### Edge Function 内の内訳計測（Phase 5.33）
+
+`function_ms`（Flutter が測る Edge 往復）が重い場合の内訳を、Edge 側でも
+`performance.now()` で段階別に出す（Supabase Logs で確認）。秘密情報は出さない：
+
+```
+[perf][ai-image-tagging] requestId=... model=... outcome=success
+  auth_ms=...          # JWT からユーザー特定（getUser）
+  plan_usage_ms=...    # plan select ＋ usage count
+  usage_count_ms=...   # feature_usage_logs の count のみ
+  usage_insert_ms=...  # feature_usage_logs の insert のみ
+  gemini_ms=...        # Gemini 呼び出し直前〜応答読み取りまで
+  parse_ms=...         # 耐性 JSON パース
+  total_ms=...         # ハンドラ全体
+```
+
+`outcome` は success / provider_error / invalid_response / call_error。
+`gemini_ms` が支配的なら軽量モデル（`GEMINI_IMAGE_TAGGING_MODEL=gemini-2.5-flash-lite`）
+へ切り替え、`plan_usage_ms` / `usage_*_ms` が重ければ index/接続を見直す。
+
 ## Supabase 手動適用
 
 ```cmd

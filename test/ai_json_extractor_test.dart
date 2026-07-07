@@ -101,5 +101,39 @@ void main() {
       expect(outfit.contains('extractJson(text)'), true);
       expect(outfit.contains('return JSON.parse(text)'), false);
     });
+
+    test('ai-image-tagging: 段階別 perf ログの項目が揃っている（Phase 5.33）', () {
+      expect(tagging.contains('[perf][ai-image-tagging]'), true);
+      for (final field in [
+        'auth_ms=',
+        'plan_usage_ms=',
+        'usage_count_ms=', // count と insert を分けて計測
+        'usage_insert_ms=',
+        'gemini_ms=',
+        'parse_ms=',
+        'total_ms=',
+        'model=',
+      ]) {
+        expect(tagging.contains(field), true, reason: field);
+      }
+      // performance.now() で計測している
+      expect(tagging.contains('performance.now()'), true);
+      // gemini_ms は fetch 直前〜直後で測る
+      expect(tagging.contains('const geminiStart = mark();'), true);
+    });
+
+    test('ai-image-tagging: perf ログ本体に base64/JWT/APIキーを含めない', () {
+      // logPerf 定義本体を切り出し、秘密情報の変数を参照していないことを確認
+      final start = tagging.indexOf('const logPerf');
+      expect(start, greaterThan(-1));
+      // logPerf 定義の終端（最初の '};'）までを本体とする
+      final end = tagging.indexOf('};', start);
+      expect(end, greaterThan(start));
+      final body = tagging.substring(start, end);
+      for (final secret in ['imageBase64', 'apiKey', 'jwt', 'authHeader',
+          'serviceKey']) {
+        expect(body.contains(secret), false, reason: secret);
+      }
+    });
   });
 }

@@ -170,6 +170,24 @@ Deno.serve(async (req) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+  // ---- 段階別パフォーマンス計測（Phase 5.33）----
+  // ※ 画像base64 / JWT / APIキー / service_role / 個人情報は出力しない。
+  const t0 = performance.now();
+  const mark = () => performance.now();
+  const r = (ms: number) => Math.round(ms);
+  let authMs = 0, planMs = 0, countMs = 0, insertMs = 0;
+  let geminiMs = 0, parseMs = 0;
+  // 段階別の内訳を1行で出す（requestId 単位・秘密情報なし）。
+  const logPerf = (model: string, outcome: string) => {
+    console.log(
+      `[perf][ai-image-tagging] requestId=${requestId} model=${model} ` +
+        `outcome=${outcome} auth_ms=${r(authMs)} ` +
+        `plan_usage_ms=${r(planMs + countMs)} usage_count_ms=${r(countMs)} ` +
+        `usage_insert_ms=${r(insertMs)} gemini_ms=${r(geminiMs)} ` +
+        `parse_ms=${r(parseMs)} total_ms=${r(performance.now() - t0)}`,
+    );
+  };
+
   // 1) JWT から本人を特定
   const authHeader = req.headers.get("Authorization") ?? "";
   const jwt = authHeader.replace(/^Bearer\s+/i, "");
@@ -178,8 +196,10 @@ Deno.serve(async (req) => {
   const authClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: authHeader } },
   });
+  const authStart = mark();
   const { data: userData, error: userError } =
     await authClient.auth.getUser(jwt);
+  authMs = mark() - authStart;
   const userId = userData?.user?.id;
   if (userError || !userId) {
     return json({ error: "認証が必要です", code: "UNAUTHORIZED" }, 401);
@@ -231,16 +251,20 @@ Deno.serve(async (req) => {
 
   // 3) plan と利用回数（累計）で上限判定
   const service = createClient(supabaseUrl, serviceKey);
+  const planStart = mark();
   const { data: userRow } = await service
     .from("users").select("plan").eq("id", userId).maybeSingle();
+  planMs = mark() - planStart;
   const plan = (userRow?.plan as string) ?? "free";
   const limit = plan === "premium" ? PREMIUM_LIMIT : FREE_LIMIT;
 
+  const countStart = mark();
   const { count, error: countErr } = await service
     .from("feature_usage_logs")
     .select("*", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("feature_name", FEATURE);
+  countMs = mark() - countStart;
   if (countErr) {
     console.error("[ai-image-tagging] usage count failed:", countErr.message);
     return json({ success: false, code: "INTERNAL_ERROR" }, 500);
@@ -258,7 +282,7 @@ Deno.serve(async (req) => {
   }
 
   // 4) AI API 呼び出し「開始時」に利用記録（失敗でも費用が発生しうるため）
-  const started = Date.now();
+  const insertStart = mark();
   const { error: logErr } = await service.from("feature_usage_logs").insert({
     user_id: userId,
     feature_name: FEATURE,
@@ -266,6 +290,7 @@ Deno.serve(async (req) => {
     credit_source: source,
     success: true,
   });
+  insertMs = mark() - insertStart;
   if (logErr) {
     console.error("[ai-image-tagging] usage log failed:", logErr.message);
     return json({ success: false, code: "INTERNAL_ERROR" }, 500);
@@ -290,6 +315,8 @@ Deno.serve(async (req) => {
     console.log(`[ai-provider] provider=gemini model=${cfg.model} ` +
       `apiVersion=${cfg.apiVersion} feature=${FEATURE}`);
     try {
+      // 4) Gemini 呼び出し直前〜直後で gemini_ms を正確に測る
+      const geminiStart = mark();
       const res = await fetch(
         `https://generativelanguage.googleapis.com/${cfg.apiVersion}/` +
           `${cfg.modelPath}:generateContent?key=${cfg.apiKey}`,
@@ -325,10 +352,14 @@ Deno.serve(async (req) => {
           }),
         },
       );
+      // 応答ボディ読み取りまで含めて gemini_ms とする
+      const data = await res.json();
+      geminiMs = mark() - geminiStart;
       if (!res.ok) {
         const reason = providerReason(res.status);
         console.error(`[ai-image-tagging] requestId=${requestId} ` +
           `geminiStatus=${res.status} reason=${reason}`);
+        logPerf(cfg.model, "provider_error");
         return json({
           success: false,
           code: "AI_PROVIDER_ERROR",
@@ -336,11 +367,12 @@ Deno.serve(async (req) => {
           reason,
         }, 502);
       }
-      const data = await res.json();
       const text: string =
         data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
       // 耐性パース（フェンス除去・{...} 抽出）。失敗時のみ詳細ログ。
+      const parseStart = mark();
       const parsed = extractJson(text);
+      parseMs = mark() - parseStart;
       if (!parsed) {
         // 画像 base64・API キー・個人情報は出さない
         //（text はモデルの服候補出力のみ。先頭300文字だけプレビュー）
@@ -354,6 +386,7 @@ Deno.serve(async (req) => {
           `requestId=${requestId} model=${cfg.model} ` +
           `responseLength=${text.length} parseError=${parseError} ` +
           `responsePreview=${JSON.stringify(text.slice(0, 300))}`);
+        logPerf(cfg.model, "invalid_response");
         return json({
           success: false,
           code: "AI_INVALID_RESPONSE",
@@ -365,6 +398,7 @@ Deno.serve(async (req) => {
       // 通信・応答読み取りの失敗（画像・キーは出さない）
       console.error(`[ai-image-tagging] requestId=${requestId} call ` +
         `error: ${e instanceof Error ? e.message : "unknown"}`);
+      logPerf(cfg.model, "call_error");
       return json({
         success: false,
         code: "AI_INVALID_RESPONSE",
@@ -387,7 +421,8 @@ Deno.serve(async (req) => {
     : [];
 
   console.log(`[ai-image-tagging] requestId=${requestId} ok ` +
-    `category=${category} latencyMs=${Date.now() - started}`);
+    `category=${category}`);
+  logPerf(cfg.model, "success");
 
   return json({
     success: true,

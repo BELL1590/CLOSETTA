@@ -96,8 +96,11 @@ null・未知の季節/シーンは捨てる）。
 
 ## 画像サイズ制限・API費用対策
 
-- Flutter 側で送信前に **長辺768px・quality75・JPEG** に縮小
-  （`ImageImageCompressionService`。再エンコードで EXIF も除去）
+- Flutter 側で送信前に **長辺512px・quality70・JPEG** に縮小
+  （`ImageCompressionPresets.tagging*`。再エンコードで EXIF も除去）。
+  タグ付けはカテゴリ・色などの候補取得が目的のため軽量で十分。
+  **保存用画像の品質（既定 1600/82）は変更しない**（タグ付け送信時のみ軽量化）。
+  精度が落ちる場合は長辺640px程度も候補。
 - Edge 側でも 1MB 超過を 413 で拒否
 - `temperature: 0.2` / `maxOutputTokens: 400`・JSON のみ
 - Gemini Search / Grounding は使わない
@@ -118,6 +121,37 @@ null・未知の季節/シーンは捨てる）。
   （**AI失敗で登録は止めない**）
 - 上限時：プラン別メッセージ（手入力登録は継続可能）
 - Settings 使用状況に「画像入力補助 n / 30回」を表示
+
+## モデルは軽量推奨（Phase 5.33）
+
+画像タグ付けは高精度な長文生成ではないため、**軽量モデルを推奨**：
+
+```bash
+supabase secrets set GEMINI_IMAGE_TAGGING_MODEL=gemini-2.5-flash-lite
+```
+
+優先順位は維持：`GEMINI_IMAGE_TAGGING_MODEL` → `GEMINI_MODEL` →
+`gemini-2.5-flash-lite`（既定）。実機ログで `gemini-2.5-flash` が使われて
+いた場合は `GEMINI_MODEL` が優先されている。タグ付けだけ軽量に寄せたいなら
+`GEMINI_IMAGE_TAGGING_MODEL` を明示設定する（管理画面のモデル確認は
+`GEMINI_MODEL` のみ対象のため、タグ付けモデルは実機ログで確認）。
+
+## パフォーマンス計測（Phase 5.33）
+
+実機の体感遅延の切り分け用に `debugPrint` で計測ログを出す
+（画像base64・APIキー・JWT・個人情報は出さない）：
+
+```
+[perf][image-tagging] requestId=... compress_ms=... bytes=...
+[perf][image-tagging] requestId=... function_ms=...   # Edge 呼び出し
+[perf][image-tagging] requestId=... total_ms=...       # 圧縮＋呼び出し合計
+[perf][item-save] itemId=... image_upload_ms=...       # Storage upload
+[perf][item-save] itemId=... db_write_ms=...           # insert/update
+[perf][item-save] itemId=... total_ms=...              # 保存全体
+```
+
+保存中は段階表示（「画像を保存しています...」→「アイテム情報を登録しています...」）
+で体感遅延を軽減し、保存ボタンは disabled（二重送信防止）。
 
 ## Supabase 手動適用
 

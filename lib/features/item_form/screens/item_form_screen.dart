@@ -63,6 +63,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 
   File? _pickedImage;
   bool _saving = false;
+  String _saveStage = '保存しています...'; // 保存中の段階表示（Phase 5.33）
   bool _tagging = false; // AI画像タグ付け中（連打防止・Phase 5.32）
   bool _imageCleared = false; // 編集時に「画像を削除」を選んだ
   bool get _isEdit => widget.item != null;
@@ -277,19 +278,31 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     // await 前に依存を退避（Phase 5.27）
     final taggingRepo = ref.read(aiImageTaggingRepositoryProvider);
     final container = ProviderScope.containerOf(context, listen: false);
+    final requestId = const Uuid().v4();
+    final totalSw = Stopwatch()..start();
     try {
-      // AI送信用に縮小（長辺768px・quality75・JPEG。EXIFは再エンコードで除去）
+      // AIタグ付け送信用は軽量圧縮（長辺512px・quality70・JPEG・EXIF除去）。
+      // 保存用画像の品質（既存 compressForWardrobeUpload の既定）とは別枠。
       const compressor = ImageImageCompressionService();
+      final compressSw = Stopwatch()..start();
       final compressed = await compressor.compressForWardrobeUpload(
         file: image,
-        maxLongSide: 768,
-        quality: 75,
+        maxLongSide: ImageCompressionPresets.taggingMaxLongSide,
+        quality: ImageCompressionPresets.taggingQuality,
       );
+      compressSw.stop();
+      debugPrint('[perf][image-tagging] requestId=$requestId '
+          'compress_ms=${compressSw.elapsedMilliseconds} '
+          'bytes=${compressed.bytes.length}');
+
       final candidate = await taggingRepo.analyzeImage(
-        requestId: const Uuid().v4(),
+        requestId: requestId,
         imageBytes: compressed.bytes,
         mimeType: compressed.mimeType,
       );
+      totalSw.stop();
+      debugPrint('[perf][image-tagging] requestId=$requestId '
+          'total_ms=${totalSw.elapsedMilliseconds}');
       // 使用回数表示（Settings）を更新
       container.invalidate(usageSummaryProvider);
       if (!mounted) return;
@@ -332,11 +345,16 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
   }
 
   Future<void> _save() async {
-    setState(() => _saving = true);
+    if (_saving) return; // 二重送信防止
+    setState(() {
+      _saving = true;
+      _saveStage = '保存しています...';
+    });
     // await 前に依存を退避（container は root スコープなので dispose 後も安全）
     final repo = ref.read(wardrobeRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
     final container = ProviderScope.containerOf(context, listen: false);
+    final totalSw = Stopwatch()..start();
     try {
       // 使用状況チェック（Free登録件数）。mock では行わない。
       if (!Env.useMock && !await _checkUsageLimits()) {
@@ -393,7 +411,12 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 
       // 画像を選んでいれば、圧縮 → Storage へ upload してから保存（失敗時は登録中止）
       if (_pickedImage != null && !Env.useMock) {
+        if (mounted) setState(() => _saveStage = '画像を保存しています...');
+        final uploadSw = Stopwatch()..start();
         final saved = await repo.uploadImage(itemId, _pickedImage!);
+        uploadSw.stop();
+        debugPrint('[perf][item-save] itemId=$itemId '
+            'image_upload_ms=${uploadSw.elapsedMilliseconds}');
         item = item.copyWithImage(
           imageStoragePath: saved.storagePath,
           thumbnailStoragePath: saved.thumbnailStoragePath,
@@ -424,11 +447,16 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
             itemId: itemId);
       }
 
+      if (mounted) setState(() => _saveStage = 'アイテム情報を登録しています...');
+      final dbSw = Stopwatch()..start();
       if (_isEdit) {
         await repo.updateItem(itemId, item);
       } else {
         await repo.createItem(item);
       }
+      dbSw.stop();
+      debugPrint('[perf][item-save] itemId=$itemId '
+          'db_write_ms=${dbSw.elapsedMilliseconds}');
 
       if (!_isEdit) {
         final count = await repo.countItems();
@@ -443,6 +471,9 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       }
 
       invalidateWardrobe(container);
+      totalSw.stop();
+      debugPrint('[perf][item-save] itemId=$itemId '
+          'total_ms=${totalSw.elapsedMilliseconds}');
       if (mounted) context.pop();
     } catch (e) {
       if (mounted) {
@@ -468,10 +499,26 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       bottomNavigationBar: Padding(
         padding: EdgeInsets.fromLTRB(
             16, 8, 16, MediaQuery.of(context).padding.bottom + 12),
-        child: AppButton(
-          label: _isEdit ? '更新する' : '登録する',
-          loading: _saving,
-          onPressed: _save,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 保存中の段階表示（体感遅延の軽減・Phase 5.33）
+            if (_saving)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(_saveStage,
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSub)),
+              ),
+            AppButton(
+              // 保存中はボタンに段階表示。loading:_saving で disabled（二重送信防止）
+              label: _saving
+                  ? _saveStage
+                  : (_isEdit ? '更新する' : '登録する'),
+              loading: _saving,
+              onPressed: _save,
+            ),
+          ],
         ),
       ),
       body: ListView(

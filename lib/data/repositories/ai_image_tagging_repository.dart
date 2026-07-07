@@ -32,6 +32,7 @@ class AiImageTaggingRepository {
     try {
       debugPrint('[image-tagging] invoke ai-image-tagging '
           'requestId=$requestId bytes=${imageBytes.length} mime=$mimeType');
+      final fnSw = Stopwatch()..start();
       final res = await SupabaseClientProvider.client.functions
           .invoke('ai-image-tagging', body: {
         'requestId': requestId,
@@ -39,6 +40,9 @@ class AiImageTaggingRepository {
         'mimeType': mimeType,
         'context': {'source': 'wardrobe_item_form'},
       });
+      fnSw.stop();
+      debugPrint('[perf][image-tagging] requestId=$requestId '
+          'function_ms=${fnSw.elapsedMilliseconds}');
       final map = (res.data is Map)
           ? Map<String, dynamic>.from(res.data as Map)
           : const <String, dynamic>{};

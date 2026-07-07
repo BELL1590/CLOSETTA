@@ -30,6 +30,18 @@ class ImageCompressionException implements Exception {
   String toString() => 'ImageCompressionException: $message';
 }
 
+/// 圧縮プリセット（用途ごとの長辺・品質）。
+/// 保存用（compressForWardrobeUpload の既定 1600/82）とは別枠で、
+/// AIタグ付け送信用は軽量（Phase 5.33）にする。
+class ImageCompressionPresets {
+  ImageCompressionPresets._();
+
+  /// AI画像タグ付け送信用：カテゴリ・色などの候補取得に十分な最小サイズ。
+  /// 保存用画像の品質には影響しない（この値はタグ付け送信時のみ使用）。
+  static const int taggingMaxLongSide = 512;
+  static const int taggingQuality = 70;
+}
+
 /// アップロード前の画像圧縮を担うサービス（UIから分離）。
 abstract class ImageCompressionService {
   /// original 用：長辺 maxLongSide 以内に縮小し JPEG(quality) で再エンコード。

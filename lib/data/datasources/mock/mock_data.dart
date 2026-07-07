@@ -37,6 +37,9 @@ class MockData {
   final Map<String, String> aiConsumedBuckets = {};
   final Set<String> aiRefundedRequests = {};
 
+  /// 画像タグ付け補助の累計使用回数（Phase 5.32・クレジット非消費）。
+  int imageTaggingUsed = 0;
+
   // --- 天気（埼玉県 さいたま市＝県庁所在地）---
   WeatherForecast weather = const WeatherForecast(
     areaLabel: 'さいたま市',
@@ -153,6 +156,8 @@ class MockData {
       plan: user.plan,
       purchaseMemoCount: _memos.length,
       maxPurchaseMemos: limits.maxPurchaseMemos,
+      imageTaggingCount: imageTaggingUsed,
+      maxImageTagging: limits.maxItems,
     );
   }
 

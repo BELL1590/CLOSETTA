@@ -8,6 +8,7 @@ import '../data/models/user_profile.dart';
 import '../data/models/wardrobe_item.dart';
 import '../data/models/weather_context.dart';
 import '../data/repositories/ai_credit_repository.dart';
+import '../data/repositories/ai_image_tagging_repository.dart';
 import '../data/repositories/ai_repository.dart';
 import '../data/repositories/analytics_repository.dart';
 import '../data/repositories/auth_repository.dart';
@@ -54,6 +55,8 @@ final shareCardRepositoryProvider = Provider((_) => ShareCardRepository());
 final billingRepositoryProvider = Provider((_) => BillingRepository());
 final analyticsRepositoryProvider = Provider((_) => AnalyticsRepository());
 final aiCreditRepositoryProvider = Provider((_) => AiCreditRepository());
+final aiImageTaggingRepositoryProvider =
+    Provider((_) => AiImageTaggingRepository());
 
 // ---------------- サービス ----------------
 final analyticsServiceProvider =

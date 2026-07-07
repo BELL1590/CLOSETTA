@@ -64,6 +64,15 @@ class _UsageContent extends ConsumerWidget {
               summary.memoUsageRate),
           const SizedBox(height: 12),
 
+          // Phase 5.32：AI画像タグ付け補助（クレジットとは別枠・累計）
+          _row(
+              '画像入力補助',
+              '${summary.imageTaggingCount} / ${summary.maxImageTagging}回',
+              summary.maxImageTagging <= 0
+                  ? 0
+                  : summary.imageTaggingCount / summary.maxImageTagging),
+          const SizedBox(height: 12),
+
           Row(
             children: [
               const Text('プラン',

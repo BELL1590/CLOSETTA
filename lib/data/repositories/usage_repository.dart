@@ -52,6 +52,14 @@ class UsageRepository {
         .eq('user_id', _uid);
     final purchaseMemoCount = (memoRows as List).length;
 
+    // 画像入力補助の累計使用回数（Phase 5.32・feature_usage_logs は本人select可）
+    final taggingRows = await _db
+        .from('feature_usage_logs')
+        .select('id')
+        .eq('user_id', _uid)
+        .eq('feature_name', 'image_tagging');
+    final imageTaggingCount = (taggingRows as List).length;
+
     final limits = isPremium ? UsageLimits.premium : UsageLimits.free;
     return UsageSummary(
       itemCount: itemCount,
@@ -63,6 +71,9 @@ class UsageRepository {
       plan: plan,
       purchaseMemoCount: purchaseMemoCount,
       maxPurchaseMemos: limits.maxPurchaseMemos,
+      imageTaggingCount: imageTaggingCount,
+      // 画像入力補助は登録上限と同数（Free 30 / Premium 1000）
+      maxImageTagging: limits.maxItems,
     );
   }
 }

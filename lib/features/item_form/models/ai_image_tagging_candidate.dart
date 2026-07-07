@@ -1,0 +1,54 @@
+/// AI画像タグ付けの候補（Phase 5.32）。ai-image-tagging の出力に対応。
+/// 自動保存はしない：ユーザーが確認・反映して初めてフォームに入る。
+class AiImageTaggingCandidate {
+  final String? name;
+  final String category;
+  final String? subCategory;
+  final List<String> colors;
+  final List<String> seasons;
+  final List<String> scenes;
+  final String? memo;
+  final List<String> warnings;
+
+  /// 使用回数（今回を含む累計） / 上限。
+  final int used;
+  final int limit;
+
+  const AiImageTaggingCandidate({
+    this.name,
+    this.category = 'その他',
+    this.subCategory,
+    this.colors = const [],
+    this.seasons = const [],
+    this.scenes = const [],
+    this.memo,
+    this.warnings = const [],
+    this.used = 0,
+    this.limit = 0,
+  });
+
+  factory AiImageTaggingCandidate.fromMap(Map<String, dynamic> map) {
+    final c = (map['candidate'] is Map)
+        ? Map<String, dynamic>.from(map['candidate'] as Map)
+        : const <String, dynamic>{};
+    final usage = (map['usage'] is Map)
+        ? Map<String, dynamic>.from(map['usage'] as Map)
+        : const <String, dynamic>{};
+    List<String> strs(dynamic v) => (v is List)
+        ? v.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+        : const [];
+    int toI(dynamic v) => (v is num) ? v.toInt() : 0;
+    return AiImageTaggingCandidate(
+      name: c['name']?.toString(),
+      category: (c['category'] ?? 'その他').toString(),
+      subCategory: c['subCategory']?.toString(),
+      colors: strs(c['colors']),
+      seasons: strs(c['seasons']),
+      scenes: strs(c['scenes']),
+      memo: c['memo']?.toString(),
+      warnings: strs(map['warnings']),
+      used: toI(usage['used']),
+      limit: toI(usage['limit']),
+    );
+  }
+}

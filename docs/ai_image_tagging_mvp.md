@@ -1,0 +1,139 @@
+# AI画像タグ付けMVP（Phase 5.32）
+
+服の画像からカテゴリ・サブカテゴリ・色・季節・シーン・名前・メモの**候補**を
+Gemini Vision で推定する「登録補助AI」。登録の手間を減らすことが目的。
+
+## クレジット非消費の理由
+
+登録補助でAIクレジットを消費させると登録をためらうため、**画像タグ付けは
+クレジット非消費**とする（`consume_ai_credit` / `refund_ai_credit` は使わない）。
+
+- AIコーデ提案：クレジット消費あり
+- AI画像タグ付け：**非消費**（別枠の回数上限で管理）
+
+## 利用上限（累計）
+
+| プラン | 登録上限 | 画像タグ付け補助 |
+|---|---|---|
+| Free | 30件 | **30回まで** |
+| Premium | 1000件 | **1000回まで** |
+
+登録可能件数と同数まで補助AIを使える設計。MVPは累計回数（将来月次制に変更可能）。
+上限判定は **Edge Function 側で必ず行う**（402 IMAGE_TAGGING_LIMIT_REACHED）。
+
+## feature_usage_logs
+
+- `feature_name: image_tagging` / `credit_cost: 0` / `credit_source: wardrobe_item_form`
+- 記録タイミング：**AI API 呼び出しを開始した時**（失敗でも費用が発生しうるため）
+- 画像未選択・上限到達・認証エラーなど **AI を呼ばないケースは記録しない**
+- 使用回数は本人 select（RLS）で `UsageRepository` が集計し Settings に表示
+
+## Edge Function `ai-image-tagging`
+
+単一ファイル・**Verify JWT ON**。JWT から user_id 取得・service_role 使用。
+
+### 入力（base64 方式）
+
+```json
+{
+  "requestId": "uuid",
+  "imageBase64": "base64...",
+  "mimeType": "image/jpeg",
+  "context": { "source": "wardrobe_item_form" }
+}
+```
+
+- 許可 mimeType: `image/jpeg` / `image/png` / `image/webp`（他は 415）
+- decode 後 **1MB 以下**（超過は 413）
+
+### 出力
+
+```json
+{
+  "success": true,
+  "requestId": "uuid",
+  "candidate": {
+    "name": "白いブラウス", "category": "トップス", "subCategory": "ブラウス",
+    "colors": ["白"], "seasons": ["春","夏"], "scenes": ["通勤","休日"],
+    "memo": "軽い印象のトップスとして使いやすそうです"
+  },
+  "confidence": { "category": 0.86 },
+  "warnings": [],
+  "usage": { "used": 4, "limit": 30 }
+}
+```
+
+### エラー
+
+```
+400 INVALID_REQUEST / 401 UNAUTHORIZED / 402 IMAGE_TAGGING_LIMIT_REACHED /
+413 IMAGE_TOO_LARGE / 415 UNSUPPORTED_IMAGE_TYPE / 422 AI_INVALID_RESPONSE /
+502 AI_PROVIDER_ERROR / 500 INTERNAL_ERROR
+```
+
+## Gemini Vision 設定
+
+モデル優先順位（Secret 切り替え）:
+
+```
+1. GEMINI_IMAGE_TAGGING_MODEL
+2. GEMINI_MODEL
+3. gemini-2.5-flash-lite（既定）
+```
+
+API version は `GEMINI_API_VERSION`（既定 v1beta）。`GEMINI_API_KEY` 未設定時は
+モック候補を返す（動作は継続）。
+
+プロンプトの禁止事項：ブランド断定・価格推定・購入先提案・人物/体型/年齢/性別の
+推測・背景の説明。出力は JSON のみ（taxonomy の選択肢を明示して制約）。
+
+## 正規化
+
+Edge 側で一次正規化（`ホワイト→白`・`仕事→通勤`・未知カテゴリ→`その他`・
+シーンはアプリの選択肢 通勤/通学/休日/デート/旅行/面接/イベント へマップ）。
+Flutter 側でも反映時に taxonomy を再検証する（最終防御。未知サブカテゴリは
+null・未知の季節/シーンは捨てる）。
+
+## 画像サイズ制限・API費用対策
+
+- Flutter 側で送信前に **長辺768px・quality75・JPEG** に縮小
+  （`ImageImageCompressionService`。再エンコードで EXIF も除去）
+- Edge 側でも 1MB 超過を 413 で拒否
+- `temperature: 0.2` / `maxOutputTokens: 400`・JSON のみ
+- Gemini Search / Grounding は使わない
+- 低コストな Flash-Lite 系を優先（料金は変動するため具体額は固定記載しない）
+- クレジット非消費でも **API 費用は発生する** → Free 30 / Premium 1000 の上限で保護
+- 連打対策：解析中はボタン loading/disabled（1フォーム1リクエスト）
+
+## Flutter 登録画面連携
+
+- `ItemFormScreen`：画像選択エリア直下に **「画像から候補を入力」**
+  （旧「写真からAIタグ付け（準備中）」を置き換え）
+  - 画像未選択：disabled＋「画像を選ぶと候補入力を使えます」
+  - 解析中：「画像から候補を作成しています...」
+- 成功時：**候補プレビュー**（BottomSheet）→「反映する」でのみフォームへ反映
+  （自動保存しない）。反映後 SnackBar「画像から候補を入力しました。内容を確認してください。」
+- 反映対象：カテゴリ/サブカテゴリ/色/季節/シーン/名前/メモ
+- 失敗時：「画像の解析に失敗しました。手入力で登録できます。」
+  （**AI失敗で登録は止めない**）
+- 上限時：プラン別メッセージ（手入力登録は継続可能）
+- Settings 使用状況に「画像入力補助 n / 30回」を表示
+
+## Supabase 手動適用
+
+```cmd
+supabase functions deploy ai-image-tagging   （Verify JWT ON）
+supabase secrets set GEMINI_IMAGE_TAGGING_MODEL=gemini-2.5-flash-lite
+```
+
+`GEMINI_API_KEY` / `GEMINI_API_VERSION` は設定済みなら流用可。
+
+## Known Issues / 将来拡張
+
+- 全自動登録・複数画像同時解析・タグ付け結果の長期保存は未実装
+- 上限は累計制（月次リセットは将来）
+- Storage path 方式（登録済み画像の再解析）は将来拡張
+- `gemini-2.5-flash-lite` の提供状況は変わりうる。使えない場合は
+  `GEMINI_IMAGE_TAGGING_MODEL` を利用可能なモデルに変更（ai-provider-health は
+  GEMINI_MODEL のみ確認のため、タグ付けモデルの疎通は実機で確認）
+- ブランド特定・価格推定・EC連携・人物/体型診断は実装しない（v1 禁止事項）

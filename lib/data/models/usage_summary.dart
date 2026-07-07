@@ -10,6 +10,8 @@ class UsageSummary {
     required this.plan,
     this.purchaseMemoCount = 0,
     this.maxPurchaseMemos = 0,
+    this.imageTaggingCount = 0,
+    this.maxImageTagging = 0,
   });
 
   final int itemCount;
@@ -23,6 +25,11 @@ class UsageSummary {
   // Phase 5.21：購入予定メモ数（件数のみで管理。画像容量は扱わない）
   final int purchaseMemoCount;
   final int maxPurchaseMemos;
+
+  // Phase 5.32：画像入力補助（AI画像タグ付け）の累計使用回数と上限。
+  // AIクレジットとは別枠（登録上限と同数：Free 30 / Premium 1000）。
+  final int imageTaggingCount;
+  final int maxImageTagging;
 
   double get memoUsageRate =>
       maxPurchaseMemos <= 0 ? 0 : purchaseMemoCount / maxPurchaseMemos;
@@ -56,6 +63,8 @@ class UsageSummary {
     String? plan,
     int? purchaseMemoCount,
     int? maxPurchaseMemos,
+    int? imageTaggingCount,
+    int? maxImageTagging,
   }) {
     return UsageSummary(
       itemCount: itemCount ?? this.itemCount,
@@ -67,6 +76,8 @@ class UsageSummary {
       plan: plan ?? this.plan,
       purchaseMemoCount: purchaseMemoCount ?? this.purchaseMemoCount,
       maxPurchaseMemos: maxPurchaseMemos ?? this.maxPurchaseMemos,
+      imageTaggingCount: imageTaggingCount ?? this.imageTaggingCount,
+      maxImageTagging: maxImageTagging ?? this.maxImageTagging,
     );
   }
 }

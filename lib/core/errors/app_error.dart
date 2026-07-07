@@ -49,6 +49,28 @@ class AiInvalidResponseError extends AppError {
       : super(code: 'AI_INVALID_RESPONSE');
 }
 
+/// 画像タグ付け補助の利用上限（Phase 5.32・クレジットとは別枠）。
+/// Free 30回 / Premium 1000回（登録上限と同数・累計）。
+class ImageTaggingLimitReachedError extends LimitReachedError {
+  const ImageTaggingLimitReachedError(
+      [super.message = '画像入力補助の上限に達しました。手入力での登録は引き続き利用できます。'])
+      : super(code: 'IMAGE_TAGGING_LIMIT_REACHED');
+}
+
+/// 画像が大きすぎる（Phase 5.32・decode後1MB超）。
+class ImageTooLargeError extends AppError {
+  const ImageTooLargeError(
+      [super.message = '画像が大きすぎます（1MB以下にしてください）'])
+      : super(code: 'IMAGE_TOO_LARGE');
+}
+
+/// 対応していない画像形式（Phase 5.32・jpeg/png/webp のみ）。
+class UnsupportedImageTypeError extends AppError {
+  const UnsupportedImageTypeError(
+      [super.message = '対応していない画像形式です（jpeg/png/webp）'])
+      : super(code: 'UNSUPPORTED_IMAGE_TYPE');
+}
+
 /// AIプロバイダー（Gemini API 等）への接続失敗（Phase 5.31.3）。
 /// モデル404・認可エラー・レート制限など。サーバー側でクレジットは返却済み。
 class AiProviderError extends AppError {

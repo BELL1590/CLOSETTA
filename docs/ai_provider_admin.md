@@ -110,6 +110,21 @@ supabase secrets set GEMINI_API_VERSION=v1beta
 supabase secrets set GEMINI_API_KEY=xxxxxxxx
 ```
 
+## 画像タグ付けモデル（Phase 5.32）
+
+AI画像タグ付け（`ai-image-tagging`）は別モデルを優先して使う：
+
+```
+1. GEMINI_IMAGE_TAGGING_MODEL（推奨: gemini-2.5-flash-lite）
+2. GEMINI_MODEL
+3. gemini-2.5-flash-lite（既定）
+```
+
+確認手順：`supabase secrets list` で `GEMINI_IMAGE_TAGGING_MODEL` の有無を確認。
+管理画面の[状態を確認]は `GEMINI_MODEL` のみ対象のため、タグ付けモデルの
+generateContent 対応は Models API（`GET {ver}/models/{model}`）または
+実機の登録フォームで確認する。詳細は `docs/ai_image_tagging_mvp.md`。
+
 ## Known Issues
 
 - 表示条件は admin_users ベース（指示書の kDebugMode/email 案より厳格な既存基盤を採用）。

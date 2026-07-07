@@ -1,0 +1,113 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../config/env.dart';
+import '../../core/errors/app_error.dart';
+import '../../core/utils/auth_error_log.dart';
+import '../../features/item_form/models/ai_image_tagging_candidate.dart';
+import '../datasources/mock/mock_data.dart';
+import '../datasources/supabase/supabase_client_provider.dart';
+
+/// AI画像タグ付け（Phase 5.32・登録補助AI）。
+/// - AIクレジットは消費しない（上限は feature_usage_logs の累計回数）
+/// - 画像は縮小済み JPEG bytes を base64 で送る（1MB以下）
+/// - APIキー・base64画像はログに出さない
+class AiImageTaggingRepository {
+  /// decode 後 1MB（Edge 側と同じ上限。超過分は送らない）。
+  static const int maxImageBytes = 1024 * 1024;
+
+  Future<AiImageTaggingCandidate> analyzeImage({
+    required String requestId,
+    required Uint8List imageBytes,
+    required String mimeType,
+  }) async {
+    if (Env.useMock) return _mockAnalyze();
+
+    if (imageBytes.length > maxImageBytes) {
+      throw const ImageTooLargeError();
+    }
+    try {
+      debugPrint('[image-tagging] invoke ai-image-tagging '
+          'requestId=$requestId bytes=${imageBytes.length} mime=$mimeType');
+      final res = await SupabaseClientProvider.client.functions
+          .invoke('ai-image-tagging', body: {
+        'requestId': requestId,
+        'imageBase64': base64Encode(imageBytes),
+        'mimeType': mimeType,
+        'context': {'source': 'wardrobe_item_form'},
+      });
+      final map = (res.data is Map)
+          ? Map<String, dynamic>.from(res.data as Map)
+          : const <String, dynamic>{};
+      if (map['success'] != true) {
+        throw mapTaggingError(map['code']?.toString(), map, null);
+      }
+      debugPrint('[image-tagging] 応答 category='
+          '${(map['candidate'] as Map?)?['category']} '
+          'used=${(map['usage'] as Map?)?['used']}');
+      return AiImageTaggingCandidate.fromMap(map);
+    } on FunctionException catch (e, st) {
+      logAuthError('[image-tagging] invoke failed:', e, st);
+      final map = (e.details is Map)
+          ? Map<String, dynamic>.from(e.details as Map)
+          : const <String, dynamic>{};
+      throw mapTaggingError(map['code']?.toString(), map, e.status);
+    } catch (e, st) {
+      if (e is AppError) rethrow;
+      logAuthError('[image-tagging] invoke failed:', e, st);
+      rethrow;
+    }
+  }
+
+  /// ai-image-tagging のエラーコード/HTTPステータスを専用例外へ変換。
+  @visibleForTesting
+  static Object mapTaggingError(
+      String? code, Map<String, dynamic> map, int? status) {
+    final message = (map['message'] ?? map['error'])?.toString();
+    if (code == 'IMAGE_TAGGING_LIMIT_REACHED' || status == 402) {
+      return ImageTaggingLimitReachedError(
+          message ?? '画像入力補助の上限に達しました。手入力での登録は引き続き利用できます。');
+    }
+    if (code == 'IMAGE_TOO_LARGE' || status == 413) {
+      return ImageTooLargeError(message ?? '画像が大きすぎます（1MB以下にしてください）');
+    }
+    if (code == 'UNSUPPORTED_IMAGE_TYPE' || status == 415) {
+      return UnsupportedImageTypeError(
+          message ?? '対応していない画像形式です（jpeg/png/webp）');
+    }
+    if (code == 'AI_PROVIDER_ERROR' || status == 502) {
+      return AiProviderError(
+        message ?? 'AIプロバイダーに接続できませんでした',
+        map['reason']?.toString(),
+      );
+    }
+    if (code == 'AI_INVALID_RESPONSE' || status == 422) {
+      return AiInvalidResponseError(message ?? '画像の解析に失敗しました');
+    }
+    return AppError(message ?? '画像の解析に失敗しました（${status ?? ''}）');
+  }
+
+  // ---- モック（Env.useMock 時） ----
+  AiImageTaggingCandidate _mockAnalyze() {
+    final m = MockData.instance;
+    final limit = m.user.isPremium ? 1000 : 30;
+    if (m.imageTaggingUsed >= limit) {
+      throw const ImageTaggingLimitReachedError();
+    }
+    m.imageTaggingUsed++;
+    return AiImageTaggingCandidate(
+      name: '白いブラウス',
+      category: 'トップス',
+      subCategory: 'ブラウス',
+      colors: const ['白'],
+      seasons: const ['春', '夏'],
+      scenes: const ['通勤', '休日'],
+      memo: '軽い印象のトップスとして使いやすそうです',
+      used: m.imageTaggingUsed,
+      limit: limit,
+    );
+  }
+}

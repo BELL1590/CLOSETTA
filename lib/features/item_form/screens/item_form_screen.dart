@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../config/env.dart';
+import '../../../core/errors/app_error.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/category_constants.dart';
 import '../../../core/providers.dart';
@@ -22,6 +24,9 @@ import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_chip.dart';
 import '../../../shared/data/wardrobe_taxonomy.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../models/ai_image_tagging_candidate.dart';
+import '../widgets/ai_image_tagging_button.dart';
+import '../widgets/ai_tagging_candidate_preview.dart';
 import '../widgets/category_selector.dart';
 import '../widgets/price_input_field.dart';
 import '../widgets/subcategory_selector.dart';
@@ -58,6 +63,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 
   File? _pickedImage;
   bool _saving = false;
+  bool _tagging = false; // AI画像タグ付け中（連打防止・Phase 5.32）
   bool _imageCleared = false; // 編集時に「画像を削除」を選んだ
   bool get _isEdit => widget.item != null;
 
@@ -261,6 +267,70 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// AI画像タグ付け（Phase 5.32）。クレジット非消費の登録補助。
+  /// 候補は自動保存せず、プレビューで「反映する」を押したときだけフォームへ入れる。
+  /// 失敗しても手入力での登録は継続できる（フォームは壊さない）。
+  Future<void> _analyzeImage() async {
+    final image = _pickedImage;
+    if (image == null || _tagging) return;
+    setState(() => _tagging = true);
+    // await 前に依存を退避（Phase 5.27）
+    final taggingRepo = ref.read(aiImageTaggingRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      // AI送信用に縮小（長辺768px・quality75・JPEG。EXIFは再エンコードで除去）
+      const compressor = ImageImageCompressionService();
+      final compressed = await compressor.compressForWardrobeUpload(
+        file: image,
+        maxLongSide: 768,
+        quality: 75,
+      );
+      final candidate = await taggingRepo.analyzeImage(
+        requestId: const Uuid().v4(),
+        imageBytes: compressed.bytes,
+        mimeType: compressed.mimeType,
+      );
+      // 使用回数表示（Settings）を更新
+      container.invalidate(usageSummaryProvider);
+      if (!mounted) return;
+      final apply =
+          await showAiTaggingCandidatePreview(context, candidate: candidate);
+      if (apply != true || !mounted) return;
+      _applyCandidate(candidate);
+      _showSnack('画像から候補を入力しました。内容を確認してください。');
+    } on ImageTaggingLimitReachedError catch (e) {
+      _showSnack(e.message);
+    } catch (e) {
+      debugPrint('[image-tagging-ui] 解析失敗: $e');
+      _showSnack('画像の解析に失敗しました。手入力で登録できます。');
+    } finally {
+      if (mounted) setState(() => _tagging = false);
+    }
+  }
+
+  /// AI候補をフォームへ反映（最終防御として taxonomy を再検証）。
+  void _applyCandidate(AiImageTaggingCandidate c) {
+    setState(() {
+      if (CategoryConstants.mainCategories.contains(c.category)) {
+        _mainCategory = c.category;
+        // サブカテゴリはカテゴリ配下の既知値のみ採用（未知は null）
+        _subCategory = (c.subCategory != null &&
+                WardrobeTaxonomy.isKnownSubcategory(c.category, c.subCategory))
+            ? c.subCategory
+            : null;
+      }
+      if (c.colors.isNotEmpty) _color.text = c.colors.first;
+      _seasons
+        ..clear()
+        ..addAll(c.seasons.where(AppConstants.seasons.contains));
+      _scenes
+        ..clear()
+        ..addAll(c.scenes.where(AppConstants.scenes.contains));
+      if (c.name != null && c.name!.isNotEmpty) _name.text = c.name!;
+      if (c.memo != null && c.memo!.isNotEmpty) _memo.text = c.memo!;
+    });
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
     // await 前に依存を退避（container は root スコープなので dispose 後も安全）
@@ -442,13 +512,11 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
             ),
           const SizedBox(height: 16),
 
-          // AIタグ付けボタン（v1は配置のみ。実処理は後続フェーズ）
-          OutlinedButton.icon(
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('AIタグ付けは次のフェーズで対応予定です')),
-            ),
-            icon: const Icon(Icons.auto_fix_high),
-            label: const Text('写真からAIタグ付け（準備中）'),
+          // AI画像タグ付け（Phase 5.32・クレジット非消費の登録補助）
+          AiImageTaggingButton(
+            hasImage: _pickedImage != null,
+            loading: _tagging,
+            onPressed: _analyzeImage,
           ),
           const SizedBox(height: 16),
 

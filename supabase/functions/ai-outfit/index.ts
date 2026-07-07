@@ -71,6 +71,36 @@ function providerReason(status: number): string {
   return `gemini_http_${status}`;
 }
 
+// Gemini 応答テキストから JSON を取り出す（Phase 5.33・耐性処理）。
+// フェンス除去 → trim → 直接 parse → { ... } 抽出で再 parse。失敗は null。
+// ※ lib/core/utils/ai_json_extractor.dart（Dart版）と同一仕様。
+function extractJson(raw: string): Record<string, unknown> | null {
+  let text = raw.trim();
+  text = text.replace(/```json/gi, "```");
+  if (text.includes("```")) {
+    const inner = text.split("```").find((p) => p.includes("{"));
+    if (inner !== undefined) text = inner.trim();
+  }
+  const tryParse = (s: string): Record<string, unknown> | null => {
+    try {
+      const v = JSON.parse(s);
+      return (v !== null && typeof v === "object" && !Array.isArray(v))
+        ? v as Record<string, unknown>
+        : null;
+    } catch (_) {
+      return null;
+    }
+  };
+  const direct = tryParse(text);
+  if (direct) return direct;
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    return tryParse(text.slice(start, end + 1));
+  }
+  return null;
+}
+
 const SYSTEM_INSTRUCTION =
   "あなたはCLOSETTAのファッションコーディネートAIです。ユーザーが登録した" +
   "クローゼットアイテムだけを使い、今日の天気・気温・季節・シーンに合うコーデを" +
@@ -280,8 +310,16 @@ async function generateOutfitJson(
     throw new ProviderError(res.status);
   }
   const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-  return JSON.parse(text) as Record<string, unknown>;
+  const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  const parsed = extractJson(text);
+  if (!parsed) {
+    // 画像・キー・個人情報は出さない（モデル出力の先頭300文字のみ）
+    console.error(`[ai-outfit] parse failed model=${cfg.model} ` +
+      `responseLength=${text.length} ` +
+      `responsePreview=${JSON.stringify(text.slice(0, 300))}`);
+    throw new Error("ai_invalid_json");
+  }
+  return parsed;
 }
 
 function buildUserPrompt(

@@ -1,0 +1,105 @@
+import 'dart:io';
+
+import 'package:closetta/core/errors/app_error.dart';
+import 'package:closetta/core/utils/ai_json_extractor.dart';
+import 'package:closetta/data/repositories/ai_image_tagging_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Phase 5.33：Gemini応答の耐性JSONパース。
+/// AiJsonExtractor は Edge Functions（ai-image-tagging / ai-outfit）の
+/// extractJson と同一仕様のリファレンス実装（仕様をテストで固定）。
+void main() {
+  group('AiJsonExtractor.extract', () {
+    test('素のJSONをparseできる', () {
+      final r = AiJsonExtractor.extract('{"category":"トップス"}');
+      expect(r, isNotNull);
+      expect(r!['category'], 'トップス');
+    });
+
+    test('```json コードブロック付きJSONをparseできる', () {
+      const raw = '```json\n{"category":"トップス","colors":["白"]}\n```';
+      final r = AiJsonExtractor.extract(raw);
+      expect(r, isNotNull);
+      expect(r!['category'], 'トップス');
+      expect(r['colors'], ['白']);
+    });
+
+    test('``` のみのコードブロックでもparseできる', () {
+      const raw = '```\n{"category":"靴"}\n```';
+      final r = AiJsonExtractor.extract(raw);
+      expect(r!['category'], '靴');
+    });
+
+    test('前後に説明文が混ざってもJSON部分を抽出できる', () {
+      const raw = 'はい、候補はこちらです。\n'
+          '{"category":"バッグ","seasons":["春"]}\nご確認ください。';
+      final r = AiJsonExtractor.extract(raw);
+      expect(r, isNotNull);
+      expect(r!['category'], 'バッグ');
+      expect(r['seasons'], ['春']);
+    });
+
+    test('前後の空白・改行はtrimされる', () {
+      final r = AiJsonExtractor.extract('  \n {"a":1} \n ');
+      expect(r!['a'], 1);
+    });
+
+    test('不正JSONは null（→ サーバーは 422 AI_INVALID_RESPONSE）', () {
+      expect(AiJsonExtractor.extract('{"a": '), isNull);
+      expect(AiJsonExtractor.extract('candidate: トップス'), isNull);
+      expect(AiJsonExtractor.extract(''), isNull);
+      // 配列やプリミティブはオブジェクトでないので null
+      expect(AiJsonExtractor.extract('[1,2]'), isNull);
+      // 422 は AiInvalidResponseError に変換される（既存マッピング）
+      expect(AiImageTaggingRepository.mapTaggingError(null, {}, 422),
+          isA<AiInvalidResponseError>());
+    });
+  });
+
+  group('Edge Function ソースの guardrail（Phase 5.33）', () {
+    final tagging = File('supabase/functions/ai-image-tagging/index.ts')
+        .readAsStringSync();
+    final outfit =
+        File('supabase/functions/ai-outfit/index.ts').readAsStringSync();
+
+    test('ai-image-tagging: responseMimeType 付きのリクエストbodyになる', () {
+      expect(tagging.contains('responseMimeType: "application/json"'), true);
+    });
+
+    test('ai-image-tagging: responseSchema で返却形式を固定している', () {
+      expect(tagging.contains('responseSchema: RESPONSE_SCHEMA'), true);
+      expect(tagging.contains('const RESPONSE_SCHEMA'), true);
+    });
+
+    test('ai-image-tagging: 耐性パース extractJson を使い JSON.parse 直呼びしない',
+        () {
+      expect(tagging.contains('function extractJson'), true);
+      expect(tagging.contains('extractJson(text)'), true);
+      // 応答テキストへの直接 JSON.parse は残っていない（tryParse 内部のみ）
+      expect(tagging.contains('ai = JSON.parse'), false);
+    });
+
+    test('ai-image-tagging: parse失敗ログに requestId/model/長さ/preview を含む',
+        () {
+      expect(tagging.contains('parse failed'), true);
+      for (final field in ['requestId=', 'model=', 'responseLength=',
+          'parseError=', 'responsePreview=']) {
+        expect(tagging.contains(field), true, reason: field);
+      }
+      // プレビューは先頭300文字のみ（画像base64は含まれない）
+      expect(tagging.contains('text.slice(0, 300)'), true);
+    });
+
+    test('ai-image-tagging: プロンプトに厳格JSON指示がある', () {
+      expect(
+          tagging.contains('Markdown、説明文、コードブロックは禁止'), true);
+      expect(tagging.contains('キーは必ずダブルクォート付き'), true);
+    });
+
+    test('ai-outfit も extractJson で耐性パースしている', () {
+      expect(outfit.contains('function extractJson'), true);
+      expect(outfit.contains('extractJson(text)'), true);
+      expect(outfit.contains('return JSON.parse(text)'), false);
+    });
+  });
+}

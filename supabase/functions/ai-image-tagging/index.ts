@@ -96,10 +96,69 @@ function normList(
 const SYSTEM_INSTRUCTION =
   "あなたはCLOSETTAの服登録補助AIです。ユーザーが選んだ服の画像を見て、" +
   "クローゼット登録に使う候補をJSONで返します。ルール: JSONのみ返す／" +
-  "markdown code fenceは禁止／分からない項目は空配列またはnull／" +
+  "Markdown、説明文、コードブロックは禁止／キーは必ずダブルクォート付き／" +
+  "分からない項目は空配列またはnull／" +
   "ブランド名を断定しない／価格を推定しない／購入先を提案しない／" +
   "人物・体型・年齢・性別を推測しない／画像内の服そのものだけを対象にする／" +
   "背景や人物について説明しない。";
+
+// Gemini の返却形式を固定する responseSchema（responseMimeType と併用）。
+const RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    name: { type: "STRING", nullable: true },
+    category: { type: "STRING", enum: CATEGORIES },
+    subCategory: { type: "STRING", nullable: true },
+    colors: { type: "ARRAY", items: { type: "STRING", enum: COLORS } },
+    seasons: { type: "ARRAY", items: { type: "STRING", enum: SEASONS } },
+    scenes: { type: "ARRAY", items: { type: "STRING", enum: SCENES } },
+    memo: { type: "STRING", nullable: true },
+    confidence: {
+      type: "OBJECT",
+      properties: {
+        category: { type: "NUMBER" },
+        subCategory: { type: "NUMBER" },
+        color: { type: "NUMBER" },
+        season: { type: "NUMBER" },
+        scene: { type: "NUMBER" },
+      },
+    },
+    warnings: { type: "ARRAY", items: { type: "STRING" } },
+  },
+  required: ["category"],
+};
+
+// ---- Gemini 応答テキストから JSON を取り出す（Phase 5.33・耐性処理）----
+// コードフェンス（```json / ```）除去 → trim → 直接 parse →
+// 失敗したら最初の { から最後の } までを抽出して再 parse。失敗は null。
+// ※ Flutter 側 lib/core/utils/ai_json_extractor.dart が同一仕様の
+//    リファレンス実装（テスト対象）。変更時は両方を同期させること。
+function extractJson(raw: string): Record<string, unknown> | null {
+  let text = raw.trim();
+  text = text.replace(/```json/gi, "```");
+  if (text.includes("```")) {
+    const inner = text.split("```").find((p) => p.includes("{"));
+    if (inner !== undefined) text = inner.trim();
+  }
+  const tryParse = (s: string): Record<string, unknown> | null => {
+    try {
+      const v = JSON.parse(s);
+      return (v !== null && typeof v === "object" && !Array.isArray(v))
+        ? v as Record<string, unknown>
+        : null;
+    } catch (_) {
+      return null;
+    }
+  };
+  const direct = tryParse(text);
+  if (direct) return direct;
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    return tryParse(text.slice(start, end + 1));
+  }
+  return null;
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -244,7 +303,9 @@ Deno.serve(async (req) => {
               parts: [
                 { inlineData: { mimeType, data: imageBase64 } },
                 {
-                  text: "この服の登録候補を次のJSONのみで返してください: " +
+                  text: "この服の登録候補を次のJSONのみで返してください。" +
+                    "JSONのみ。Markdown、説明文、コードブロックは禁止。" +
+                    "キーは必ずダブルクォート付き。 " +
                     `{"name":string|null,"category":${JSON.stringify(CATEGORIES)}のいずれか,` +
                     `"subCategory":string|null,"colors":${JSON.stringify(COLORS)}から選ぶ配列,` +
                     `"seasons":${JSON.stringify(SEASONS)}から選ぶ配列,` +
@@ -256,8 +317,10 @@ Deno.serve(async (req) => {
             }],
             generationConfig: {
               temperature: 0.2,
-              maxOutputTokens: 400,
+              // 途中打ち切りによる Unterminated JSON を防ぐため余裕を持たせる
+              maxOutputTokens: 512,
               responseMimeType: "application/json",
+              responseSchema: RESPONSE_SCHEMA,
             },
           }),
         },
@@ -276,10 +339,31 @@ Deno.serve(async (req) => {
       const data = await res.json();
       const text: string =
         data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-      ai = JSON.parse(text) as Record<string, unknown>;
+      // 耐性パース（フェンス除去・{...} 抽出）。失敗時のみ詳細ログ。
+      const parsed = extractJson(text);
+      if (!parsed) {
+        // 画像 base64・API キー・個人情報は出さない
+        //（text はモデルの服候補出力のみ。先頭300文字だけプレビュー）
+        let parseError = "";
+        try {
+          JSON.parse(text);
+        } catch (pe) {
+          parseError = pe instanceof Error ? pe.message : String(pe);
+        }
+        console.error(`[ai-image-tagging] parse failed ` +
+          `requestId=${requestId} model=${cfg.model} ` +
+          `responseLength=${text.length} parseError=${parseError} ` +
+          `responsePreview=${JSON.stringify(text.slice(0, 300))}`);
+        return json({
+          success: false,
+          code: "AI_INVALID_RESPONSE",
+          message: "画像の解析に失敗しました",
+        }, 422);
+      }
+      ai = parsed;
     } catch (e) {
-      // 画像・キーは出さない（例外種別のみ）
-      console.error(`[ai-image-tagging] requestId=${requestId} parse/call ` +
+      // 通信・応答読み取りの失敗（画像・キーは出さない）
+      console.error(`[ai-image-tagging] requestId=${requestId} call ` +
         `error: ${e instanceof Error ? e.message : "unknown"}`);
       return json({
         success: false,

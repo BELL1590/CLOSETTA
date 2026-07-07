@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
@@ -47,11 +48,26 @@ class DefaultSocialSignInService implements SocialSignInService {
 
   @override
   Future<GoogleSignInTokens?> signInWithGoogle() async {
+    // serverClientId の設定有無だけログ（値は出さない）。
+    debugPrint('[google-signin] 開始 serverClientId='
+        '${Env.googleServerClientId.isEmpty ? '未設定' : '設定済み'}');
+    debugPrint('[google-signin] GoogleSignIn.signIn() 呼び出し');
     final account = await _google().signIn();
-    if (account == null) return null; // キャンセル
+    if (account == null) {
+      debugPrint('[google-signin] signIn() が null を返した → cancelled');
+      return null; // キャンセル
+    }
+    // email のみログ（表示名・写真URL等は出さない）。
+    debugPrint('[google-signin] アカウント取得 email=${account.email}');
+    debugPrint('[google-signin] authentication 取得前');
     final auth = await account.authentication;
     final idToken = auth.idToken;
+    // 実値は絶対に出さない。あり/なしのみ。
+    debugPrint('[google-signin] authentication 取得後 '
+        'idToken=${idToken != null ? 'あり' : 'なし'} '
+        'accessToken=${auth.accessToken != null ? 'あり' : 'なし'}');
     if (idToken == null) {
+      debugPrint('[google-signin] idToken なし → tokenMissing 例外');
       throw const SocialSignInException(
           'google', 'idToken を取得できませんでした（Client ID 設定を確認）');
     }

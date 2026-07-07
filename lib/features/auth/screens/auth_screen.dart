@@ -77,7 +77,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     }
   }
 
-  Future<void> _social(Future<SocialSignInResult> Function() run) async {
+  Future<void> _social(
+    Future<SocialSignInResult> Function() run, {
+    String provider = 'Google',
+  }) async {
     setState(() {
       _socialLoading = true;
       _error = null;
@@ -85,20 +88,39 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     // await 前に依存を退避（refresh 後は Router 遷移で dispose されうる）
     final userRepo = ref.read(userRepositoryProvider);
     final authController = ref.read(authControllerProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final result = await run();
-      if (result == SocialSignInResult.success) {
-        // ログイン方式に依らず public.users を整える（共通化）。
-        await userRepo.ensureCurrentUserProfile();
-        await authController.refresh();
+      debugPrint('[auth] social 結果: $result（provider=$provider）');
+      switch (result) {
+        case SocialSignInResult.success:
+          // ログイン方式に依らず public.users を整える（共通化）。
+          debugPrint('[auth] ensureCurrentUserProfile 開始');
+          await userRepo.ensureCurrentUserProfile();
+          debugPrint('[auth] ensureCurrentUserProfile 成功');
+          debugPrint('[auth] authController.refresh 開始');
+          await authController.refresh();
+          debugPrint('[auth] authController.refresh 成功（Router が遷移）');
+        case SocialSignInResult.cancelled:
+          // ユーザーが閉じただけ。SnackBar は出さない。
+          debugPrint('[auth] social cancelled（SnackBarなし）');
+        case SocialSignInResult.notConfigured:
+          // Supabase 未設定。設定ミスとして案内する。
+          debugPrint('[auth] social notConfigured（Supabase未設定）');
+          if (mounted) {
+            messenger.showSnackBar(SnackBar(
+                content: Text('$providerログインに失敗しました。設定を確認してください。')));
+          }
       }
-      // cancelled / notConfigured は不要なエラーを出さない。
     } catch (e, st) {
-      // 原因調査用ログ（秘密情報は logAuthError 側で扱わない）。
+      // tokenMissing（SocialSignInException）や signInWithIdToken 失敗など。
+      // 秘密情報は logAuthError / この分岐では扱わない。
       logAuthError('[auth] social sign in failed:', e, st);
+      debugPrint('[auth] ensureProfile/refresh 前後いずれかで失敗した可能性: '
+          '${e.runtimeType}');
       if (mounted) {
-        setState(() =>
-            _error = 'ログインに失敗しました。時間をおいてもう一度お試しください。');
+        messenger.showSnackBar(SnackBar(
+            content: Text('$providerログインに失敗しました。設定を確認してください。')));
       }
     } finally {
       if (mounted) setState(() => _socialLoading = false);
@@ -129,9 +151,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 SocialLoginButtons(
                   loading: _socialLoading,
                   onGoogle: () => _social(
-                      () => ref.read(authRepositoryProvider).signInWithGoogle()),
+                      () => ref.read(authRepositoryProvider).signInWithGoogle(),
+                      provider: 'Google'),
                   onApple: () => _social(
-                      () => ref.read(authRepositoryProvider).signInWithApple()),
+                      () => ref.read(authRepositoryProvider).signInWithApple(),
+                      provider: 'Apple'),
                 ),
                 const SizedBox(height: 20),
                 const Row(

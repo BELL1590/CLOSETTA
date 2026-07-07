@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/env.dart';
 import '../../core/utils/auth_error_log.dart';
@@ -74,15 +75,24 @@ class AuthRepository {
   /// Google ネイティブ sign-in → Supabase signInWithIdToken(provider: google)。
   /// キャンセルは cancelled（エラーにしない）。失敗は例外を投げる。
   Future<SocialSignInResult> signInWithGoogle() async {
+    debugPrint('[auth] Googleログイン開始');
     final tokens = await _social.signInWithGoogle();
-    if (tokens == null) return SocialSignInResult.cancelled;
-    if (!Env.isSupabaseConfigured) return SocialSignInResult.notConfigured;
+    if (tokens == null) {
+      debugPrint('[auth] Googleログイン: cancelled（tokens=null）');
+      return SocialSignInResult.cancelled;
+    }
+    if (!Env.isSupabaseConfigured) {
+      debugPrint('[auth] Googleログイン: notConfigured（Supabase未設定）');
+      return SocialSignInResult.notConfigured;
+    }
     try {
+      debugPrint('[auth] signInWithIdToken(provider: google) 呼び出し');
       await SupabaseClientProvider.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: tokens.idToken,
         accessToken: tokens.accessToken,
       );
+      debugPrint('[auth] signInWithIdToken 成功（Googleログイン完了）');
       return SocialSignInResult.success;
     } catch (e, st) {
       // 秘密情報（idToken / accessToken 等）はログに出さない。

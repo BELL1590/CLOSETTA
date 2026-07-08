@@ -80,11 +80,10 @@ workflows:
             exit 1
           fi
 
-          app-store-connect fetch-signing-files "$BUNDLE_ID" \
-            --type IOS_APP_STORE \
-            --create \
-            --certificate-key="$CERTIFICATE_PRIVATE_KEY" \
-            --verbose
+app-store-connect fetch-signing-files "$BUNDLE_ID" \
+  --type IOS_APP_STORE \
+  --create \
+  --verbose
 
       - name: 証明書をKeychainへ追加
         script: |

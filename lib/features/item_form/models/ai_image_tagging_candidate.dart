@@ -8,6 +8,10 @@ class AiImageTaggingCandidate {
   final List<String> seasons;
   final List<String> scenes;
   final String? memo;
+
+  /// トレンドタグ（Phase 5.34B）。Edge 側で active トレンドのみに
+  /// フィルタ済み。欠損/null は空配列。
+  final List<String> trendTags;
   final List<String> warnings;
 
   /// 使用回数（今回を含む累計） / 上限。
@@ -22,6 +26,7 @@ class AiImageTaggingCandidate {
     this.seasons = const [],
     this.scenes = const [],
     this.memo,
+    this.trendTags = const [],
     this.warnings = const [],
     this.used = 0,
     this.limit = 0,
@@ -37,6 +42,10 @@ class AiImageTaggingCandidate {
     List<String> strs(dynamic v) => (v is List)
         ? v.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
         : const [];
+    // trendTags は「文字列以外は除外」（数値等を toString で拾わない）
+    List<String> strictStrs(dynamic v) => (v is List)
+        ? v.whereType<String>().where((e) => e.isNotEmpty).toList()
+        : const [];
     int toI(dynamic v) => (v is num) ? v.toInt() : 0;
     return AiImageTaggingCandidate(
       name: c['name']?.toString(),
@@ -46,6 +55,7 @@ class AiImageTaggingCandidate {
       seasons: strs(c['seasons']),
       scenes: strs(c['scenes']),
       memo: c['memo']?.toString(),
+      trendTags: strictStrs(c['trendTags']),
       warnings: strs(map['warnings']),
       used: toI(usage['used']),
       limit: toI(usage['limit']),

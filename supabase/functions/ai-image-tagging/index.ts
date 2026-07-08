@@ -103,9 +103,10 @@ const SYSTEM_INSTRUCTION =
   "背景や人物について説明しない。";
 
 // Gemini の返却形式を固定する responseSchema（responseMimeType と併用）。
-const RESPONSE_SCHEMA = {
-  type: "OBJECT",
-  properties: {
+// trendTags は active トレンドがある場合のみ enum 付きで追加する
+// （Gemini schema は空 enum を受け付けないため 0 件時は項目ごと省略）。
+function buildResponseSchema(trendLabels: string[]) {
+  const properties: Record<string, unknown> = {
     name: { type: "STRING", nullable: true },
     category: { type: "STRING", enum: CATEGORIES },
     subCategory: { type: "STRING", nullable: true },
@@ -124,9 +125,81 @@ const RESPONSE_SCHEMA = {
       },
     },
     warnings: { type: "ARRAY", items: { type: "STRING" } },
-  },
-  required: ["category"],
-};
+  };
+  if (trendLabels.length > 0) {
+    properties.trendTags = {
+      type: "ARRAY",
+      items: { type: "STRING", enum: trendLabels },
+    };
+  }
+  return { type: "OBJECT", properties, required: ["category"] };
+}
+
+// ---- トレンド辞書（Phase 5.34B）----
+// trend_keywords から active なトレンドを取得する。
+// 失敗しても AI 機能は止めない（ログのみ・空配列で続行）。
+// ※ ai-outfit にも同一仕様の実装がある（単一ファイル方針のため重複。要同期）。
+interface TrendKeyword {
+  labelJa: string;
+  trendType: string;
+  season: string;
+  score: number;
+}
+
+async function fetchActiveTrendKeywords(params: {
+  // deno-lint-ignore no-explicit-any
+  supabaseAdmin: any;
+  feature: string;
+  limit?: number;
+  season?: string | null;
+}): Promise<TrendKeyword[]> {
+  const { supabaseAdmin, feature, limit = 20, season = null } = params;
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    let q = supabaseAdmin
+      .from("trend_keywords")
+      .select("label_ja, trend_type, season, score")
+      .eq("status", "active")
+      .lte("valid_from", today)
+      .or(`valid_until.is.null,valid_until.gte.${today}`)
+      .order("score", { ascending: false })
+      .limit(limit);
+    if (season) q = q.in("season", [season, "all"]);
+    const { data, error } = await q;
+    if (error) {
+      console.error(`[trend-dictionary] fetch failed feature=${feature} ` +
+        `reason=${error.message}`);
+      return [];
+    }
+    const trends = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+      labelJa: String(row.label_ja ?? ""),
+      trendType: String(row.trend_type ?? "other"),
+      season: String(row.season ?? "all"),
+      score: Number(row.score ?? 0),
+    })).filter((t) => t.labelJa.length > 0);
+    console.log(`[trend-dictionary] feature=${feature} ` +
+      `active_count=${trends.length}`);
+    return trends;
+  } catch (e) {
+    console.error(`[trend-dictionary] fetch failed feature=${feature} ` +
+      `reason=${e instanceof Error ? e.message : "unknown"}`);
+    return [];
+  }
+}
+
+// トレンド候補のプロンプト節を組み立てる（0件なら空文字）。
+function buildTrendPromptSection(trends: TrendKeyword[]): string {
+  if (trends.length === 0) return "";
+  const lines = trends.map((t) =>
+    `- ${t.labelJa} | type=${t.trendType} | season=${t.season} | score=${t.score}`
+  ).join("\n");
+  return "\n現在のトレンド候補:\n" + lines + "\n" +
+    "ルール:\n" +
+    "- 画像から明確に判断できる場合のみ trendTags に含める。\n" +
+    "- 無理にトレンドタグを付けない。該当しなければ空配列でよい。\n" +
+    "- trendTags は上記候補の名称のみ使用する。\n" +
+    "- 候補にないトレンド名は返さない。\n";
+}
 
 // ---- Gemini 応答テキストから JSON を取り出す（Phase 5.33・耐性処理）----
 // コードフェンス（```json / ```）除去 → trim → 直接 parse →
@@ -297,6 +370,13 @@ Deno.serve(async (req) => {
   }
   const usedNow = used + 1;
 
+  // 4.5) active トレンド取得（Phase 5.34B・失敗しても本体は止めない）
+  const trends = await fetchActiveTrendKeywords({
+    supabaseAdmin: service,
+    feature: FEATURE,
+  });
+  const trendLabels = trends.map((t) => t.labelJa);
+
   // 5) Gemini Vision（キー未設定はモック候補で応答）
   const cfg = geminiConfig();
   let ai: Record<string, unknown>;
@@ -337,8 +417,10 @@ Deno.serve(async (req) => {
                     `"subCategory":string|null,"colors":${JSON.stringify(COLORS)}から選ぶ配列,` +
                     `"seasons":${JSON.stringify(SEASONS)}から選ぶ配列,` +
                     `"scenes":${JSON.stringify(SCENES)}から選ぶ配列,` +
-                    '"memo":string|null,"confidence":{"category":number,"subCategory":number,' +
-                    '"color":number,"season":number,"scene":number},"warnings":string[]}',
+                    '"memo":string|null,"trendTags":string[],' +
+                    '"confidence":{"category":number,"subCategory":number,' +
+                    '"color":number,"season":number,"scene":number},"warnings":string[]}' +
+                    buildTrendPromptSection(trends),
                 },
               ],
             }],
@@ -347,7 +429,7 @@ Deno.serve(async (req) => {
               // 途中打ち切りによる Unterminated JSON を防ぐため余裕を持たせる
               maxOutputTokens: 512,
               responseMimeType: "application/json",
-              responseSchema: RESPONSE_SCHEMA,
+              responseSchema: buildResponseSchema(trendLabels),
             },
           }),
         },
@@ -419,9 +501,15 @@ Deno.serve(async (req) => {
   const warnings = Array.isArray(ai.warnings)
     ? ai.warnings.map((w) => String(w)).slice(0, 5)
     : [];
+  // trendTags は active トレンドの名称のみ許可（未知・AI創作タグは除外）
+  const trendTags = Array.isArray(ai.trendTags)
+    ? ai.trendTags.map((t) => String(t))
+      .filter((t) => trendLabels.includes(t))
+      .slice(0, 5)
+    : [];
 
   console.log(`[ai-image-tagging] requestId=${requestId} ok ` +
-    `category=${category}`);
+    `category=${category} trendTags=${trendTags.length}`);
   logPerf(cfg.model, "success");
 
   return json({
@@ -437,6 +525,7 @@ Deno.serve(async (req) => {
       seasons,
       scenes,
       memo: ai.memo == null ? null : String(ai.memo).slice(0, 200),
+      trendTags,
     },
     confidence: conf,
     warnings,

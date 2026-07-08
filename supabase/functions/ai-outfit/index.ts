@@ -71,6 +71,58 @@ function providerReason(status: number): string {
   return `gemini_http_${status}`;
 }
 
+// ---- トレンド辞書（Phase 5.34B）----
+// trend_keywords から active なトレンドを取得する。
+// 失敗しても AI 機能は止めない（ログのみ・空配列で続行）。
+// ※ ai-image-tagging にも同一仕様の実装がある（単一ファイル方針のため重複。要同期）。
+interface TrendKeyword {
+  labelJa: string;
+  trendType: string;
+  season: string;
+  score: number;
+}
+
+async function fetchActiveTrendKeywords(params: {
+  // deno-lint-ignore no-explicit-any
+  supabaseAdmin: any;
+  feature: string;
+  limit?: number;
+  season?: string | null;
+}): Promise<TrendKeyword[]> {
+  const { supabaseAdmin, feature, limit = 20, season = null } = params;
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    let q = supabaseAdmin
+      .from("trend_keywords")
+      .select("label_ja, trend_type, season, score")
+      .eq("status", "active")
+      .lte("valid_from", today)
+      .or(`valid_until.is.null,valid_until.gte.${today}`)
+      .order("score", { ascending: false })
+      .limit(limit);
+    if (season) q = q.in("season", [season, "all"]);
+    const { data, error } = await q;
+    if (error) {
+      console.error(`[trend-dictionary] fetch failed feature=${feature} ` +
+        `reason=${error.message}`);
+      return [];
+    }
+    const trends = ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+      labelJa: String(row.label_ja ?? ""),
+      trendType: String(row.trend_type ?? "other"),
+      season: String(row.season ?? "all"),
+      score: Number(row.score ?? 0),
+    })).filter((t) => t.labelJa.length > 0);
+    console.log(`[trend-dictionary] feature=${feature} ` +
+      `active_count=${trends.length}`);
+    return trends;
+  } catch (e) {
+    console.error(`[trend-dictionary] fetch failed feature=${feature} ` +
+      `reason=${e instanceof Error ? e.message : "unknown"}`);
+    return [];
+  }
+}
+
 // Gemini 応答テキストから JSON を取り出す（Phase 5.33・耐性処理）。
 // フェンス除去 → trim → 直接 parse → { ... } 抽出で再 parse。失敗は null。
 // ※ lib/core/utils/ai_json_extractor.dart（Dart版）と同一仕様。
@@ -232,9 +284,15 @@ Deno.serve(async (req) => {
     return ok;
   };
 
+  // 7.5) active トレンド取得（Phase 5.34B・失敗しても本体は止めない）
+  const trends = await fetchActiveTrendKeywords({
+    supabaseAdmin: service,
+    feature: "ai_outfit",
+  });
+
   let aiJson: Record<string, unknown> | null = null;
   try {
-    aiJson = await generateOutfitJson(owned, wx, scene, note);
+    aiJson = await generateOutfitJson(owned, wx, scene, note, trends);
   } catch (e) {
     if (e instanceof ProviderError) {
       // Gemini API の HTTP エラー → AI_PROVIDER_ERROR（返却する）
@@ -287,14 +345,15 @@ async function generateOutfitJson(
   wx: Record<string, unknown> | null,
   scene: string,
   note: string,
+  trends: TrendKeyword[] = [],
 ): Promise<Record<string, unknown>> {
   const cfg = geminiConfig();
   if (!cfg.apiKey) return buildMockOutfit(owned, wx, scene);
 
   // キーを含む URL はログに出さない（provider/model/version のみログ可）
   console.log(`[ai-provider] provider=gemini model=${cfg.model} ` +
-    `apiVersion=${cfg.apiVersion}`);
-  const userPrompt = buildUserPrompt(owned, wx, scene, note);
+    `apiVersion=${cfg.apiVersion} feature=ai_outfit`);
+  const userPrompt = buildUserPrompt(owned, wx, scene, note, trends);
   const url = `https://generativelanguage.googleapis.com/${cfg.apiVersion}/` +
     `${cfg.modelPath}:generateContent?key=${cfg.apiKey}`;
   const res = await fetch(url, {
@@ -327,6 +386,7 @@ function buildUserPrompt(
   wx: Record<string, unknown> | null,
   scene: string,
   note: string,
+  trends: TrendKeyword[] = [],
 ): string {
   const itemLines = owned.map((i) =>
     `- itemId:${i.id} / ${i.item_name} / ${i.main_category}` +
@@ -338,12 +398,23 @@ function buildUserPrompt(
       `気温 現在${wx.current_temp_c ?? "?"}℃ / 最高${wx.max_temp_c ?? "?"}℃ / ` +
       `最低${wx.min_temp_c ?? "?"}℃ / 降水${wx.daily_chance_of_rain ?? "?"}%`
     : "天気: 情報なし（季節と手持ちで判断）";
+  // トレンド節（Phase 5.34B・0件なら出さない）
+  const trendSection = trends.length === 0 ? "" : [
+    "",
+    "現在のトレンド候補:",
+    ...trends.map((t) => `- ${t.labelJa}`),
+    "使い方:",
+    "- ユーザーの手持ち服に合う場合のみ、自然な提案文に反映する。",
+    "- トレンドを優先しすぎず、天気・季節・シーン・ユーザーの所有アイテムを優先する。",
+    "- ユーザーが持っていない服の購入誘導はしない。",
+  ].join("\n");
   return [
     `シーン: ${scene}`,
     note ? `メモ: ${note}` : "",
     wxLine,
     "登録アイテム（この itemId 以外は使わない）:",
     itemLines,
+    trendSection,
     "",
     "次の JSON のみを返してください:",
     '{"title":string,"summary":string,"selectedItemIds":string[],',

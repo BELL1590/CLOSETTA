@@ -61,6 +61,10 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
   String _condition = '新品';
   final _tags = WeatherTagState();
 
+  /// AI画像タグ付け由来のトレンドタグ（Phase 5.34B・Edge側でactiveのみに
+  /// フィルタ済み。反映時に保持し、保存時に trend_tags へ入れる）。
+  List<String> _trendTags = [];
+
   File? _pickedImage;
   bool _saving = false;
   String _saveStage = '保存しています...'; // 保存中の段階表示（Phase 5.33）
@@ -96,6 +100,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       _mainCategory = it.mainCategory;
       _seasons.addAll(it.season);
       _scenes.addAll(it.scene);
+      _trendTags = List.of(it.trendTags); // 編集時は既存タグを維持
       _condition = it.conditionStatus ?? '新品';
       _tags
         ..waterproof = it.isWaterproof
@@ -341,6 +346,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         ..addAll(c.scenes.where(AppConstants.scenes.contains));
       if (c.name != null && c.name!.isNotEmpty) _name.text = c.name!;
       if (c.memo != null && c.memo!.isNotEmpty) _memo.text = c.memo!;
+      // トレンドタグ（Edge 側で active のみにフィルタ済み・Phase 5.34B）
+      _trendTags = List.of(c.trendTags);
     });
   }
 
@@ -388,6 +395,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         uvProtection: _tags.uv,
         travelFriendly: _tags.travel,
         commuteFriendly: _tags.commute,
+        trendTags: _trendTags,
       );
 
       // 編集時は既存の画像情報を維持（画像未変更でも消さない）。

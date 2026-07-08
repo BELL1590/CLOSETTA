@@ -44,6 +44,9 @@ class WardrobeItem {
   final int wearCount;
   final DateTime? lastWornDate;
 
+  /// トレンドタグ（Phase 5.34B・AI画像タグ付け由来。既存アイテムは空）。
+  final List<String> trendTags;
+
   const WardrobeItem({
     required this.id,
     required this.userId,
@@ -82,6 +85,7 @@ class WardrobeItem {
     this.isArchived = false,
     this.wearCount = 0,
     this.lastWornDate,
+    this.trendTags = const [],
   });
 
   /// 1回あたり着用コスト（未着用なら null）
@@ -144,6 +148,7 @@ class WardrobeItem {
       isArchived: (map['is_archived'] as bool?) ?? false,
       wearCount: (map['wear_count'] as num?)?.toInt() ?? 0,
       lastWornDate: AppDateUtils.parse(map['last_worn_date']),
+      trendTags: _strList(map['trend_tags']),
     );
   }
 
@@ -191,6 +196,7 @@ class WardrobeItem {
       isArchived: isArchived,
       wearCount: wearCount,
       lastWornDate: lastWornDate,
+      trendTags: trendTags,
     );
   }
 
@@ -263,6 +269,7 @@ class WardrobeItem {
       isArchived: isArchived,
       wearCount: wearCount,
       lastWornDate: lastWornDate,
+      trendTags: trendTags,
     );
   }
 
@@ -311,5 +318,6 @@ class WardrobeItem {
         'travel_friendly': travelFriendly,
         'commute_friendly': commuteFriendly,
         'is_archived': isArchived,
+        'trend_tags': trendTags,
       };
 }

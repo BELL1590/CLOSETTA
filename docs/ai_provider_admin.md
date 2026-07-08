@@ -125,6 +125,13 @@ AI画像タグ付け（`ai-image-tagging`）は別モデルを優先して使う
 generateContent 対応は Models API（`GET {ver}/models/{model}`）または
 実機の登録フォームで確認する。詳細は `docs/ai_image_tagging_mvp.md`。
 
+## トレンド辞書（Phase 5.34B）
+
+`ai-image-tagging` / `ai-outfit` は `trend_keywords`（status=active）を
+プロンプトに注入する。Supabase Logs の `[trend-dictionary] feature=... active_count=N`
+で参照状況を確認できる（管理画面のヘルスチェック対象外）。
+運用・差し替えは `docs/trend_dictionary_mvp.md` 参照。
+
 ## Known Issues
 
 - 表示条件は admin_users ベース（指示書の kDebugMode/email 案より厳格な既存基盤を採用）。

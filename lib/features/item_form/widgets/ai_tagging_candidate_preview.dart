@@ -58,6 +58,8 @@ class AiTaggingCandidatePreview extends StatelessWidget {
         if (c.scenes.isNotEmpty) _row('シーン', c.scenes.join('・')),
         if (c.name != null && c.name!.isNotEmpty) _row('名前候補', c.name!),
         if (c.memo != null && c.memo!.isNotEmpty) _row('メモ', c.memo!),
+        // トレンド（Phase 5.34B・空なら非表示）
+        if (c.trendTags.isNotEmpty) _row('トレンド', c.trendTags.join(' / ')),
         if (c.warnings.isNotEmpty) ...[
           const SizedBox(height: 8),
           for (final w in c.warnings)

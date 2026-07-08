@@ -110,6 +110,7 @@ class AiImageTaggingRepository {
       seasons: const ['春', '夏'],
       scenes: const ['通勤', '休日'],
       memo: '軽い印象のトップスとして使いやすそうです',
+      trendTags: const ['シアー素材'], // mock（Phase 5.34B・seed の active 相当）
       used: m.imageTaggingUsed,
       limit: limit,
     );

@@ -71,6 +71,14 @@ Gemini Vision で推定する「登録補助AI」。登録の手間を減らす�
 502 AI_PROVIDER_ERROR / 500 INTERNAL_ERROR
 ```
 
+### trendTags（Phase 5.34B）
+
+`candidate.trendTags` に active トレンド（`trend_keywords`）由来のタグが入る
+（明確に該当する場合のみ・最大5件・Edge 側で active ラベル以外を除外済み）。
+active 0件やトレンド取得失敗でもタグ付け本体は通常動作。候補プレビューに
+「トレンド」行として表示し、反映すると `wardrobe_items.trend_tags` に保存される。
+詳細は `docs/trend_dictionary_mvp.md`。
+
 ## Gemini Vision 設定
 
 モデル優先順位（Secret 切り替え）:

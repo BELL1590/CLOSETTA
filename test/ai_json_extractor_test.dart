@@ -67,8 +67,9 @@ void main() {
     });
 
     test('ai-image-tagging: responseSchema で返却形式を固定している', () {
-      expect(tagging.contains('responseSchema: RESPONSE_SCHEMA'), true);
-      expect(tagging.contains('const RESPONSE_SCHEMA'), true);
+      // Phase 5.34B で trendTags 対応のため関数化（buildResponseSchema）
+      expect(tagging.contains('responseSchema: buildResponseSchema('), true);
+      expect(tagging.contains('function buildResponseSchema'), true);
     });
 
     test('ai-image-tagging: 耐性パース extractJson を使い JSON.parse 直呼びしない',

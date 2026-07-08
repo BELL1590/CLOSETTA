@@ -1,5 +1,6 @@
 # =============================================================
 # CLOSETTA iOS クラウドビルド / TestFlight 配信
+# Bundle ID: jp.closetta.app
 # =============================================================
 
 workflows:
@@ -14,6 +15,7 @@ workflows:
     environment:
       groups:
         - supabase
+        - ios_signing
       vars:
         BUNDLE_ID: "jp.closetta.app"
       flutter: stable
@@ -22,44 +24,82 @@ workflows:
 
     scripts:
       - name: Flutter パッケージ取得
-        script: flutter pub get
+        script: |
+          set -e
+          flutter pub get
 
       - name: 静的解析
-        script: flutter analyze
+        script: |
+          set -e
+          flutter analyze
 
       - name: テスト
-        script: flutter test
+        script: |
+          set -e
+          flutter test
 
       - name: Google REVERSED_CLIENT_ID を Info.plist に注入（任意）
         script: |
           set -e
+
           if [ -n "${IOS_GOOGLE_REVERSED_CLIENT_ID:-}" ]; then
+            echo "IOS_GOOGLE_REVERSED_CLIENT_ID を Info.plist に注入します"
+
             /usr/libexec/PlistBuddy -c \
-              "Add :CFBundleURLTypes:1 dict" ios/Runner/Info.plist || true
+              "Add :CFBundleURLTypes array" ios/Runner/Info.plist || true
+
             /usr/libexec/PlistBuddy -c \
-              "Add :CFBundleURLTypes:1:CFBundleTypeRole string Editor" ios/Runner/Info.plist || true
+              "Add :CFBundleURLTypes:0 dict" ios/Runner/Info.plist || true
+
             /usr/libexec/PlistBuddy -c \
-              "Add :CFBundleURLTypes:1:CFBundleURLSchemes array" ios/Runner/Info.plist || true
+              "Add :CFBundleURLTypes:0:CFBundleTypeRole string Editor" ios/Runner/Info.plist || true
+
             /usr/libexec/PlistBuddy -c \
-              "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $IOS_GOOGLE_REVERSED_CLIENT_ID" ios/Runner/Info.plist || true
+              "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" ios/Runner/Info.plist || true
+
+            /usr/libexec/PlistBuddy -c \
+              "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $IOS_GOOGLE_REVERSED_CLIENT_ID" ios/Runner/Info.plist || true
+
             echo "injected REVERSED_CLIENT_ID"
           else
             echo "IOS_GOOGLE_REVERSED_CLIENT_ID 未設定のためスキップ"
           fi
 
-      - name: 署名設定（App Store Connect API Key で自動生成）
+      - name: Keychain 初期化
         script: |
           set -e
           keychain initialize
+
+      - name: 署名ファイル取得
+        script: |
+          set -e
+
+          if [ -z "${CERTIFICATE_PRIVATE_KEY:-}" ]; then
+            echo "ERROR: CERTIFICATE_PRIVATE_KEY が未設定です。"
+            echo "Codemagic の Environment variables に ios_signing グループを作り、CERTIFICATE_PRIVATE_KEY を Secret で追加してください。"
+            exit 1
+          fi
+
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
-            --create
+            --create \
+            --certificate-key="$CERTIFICATE_PRIVATE_KEY" \
+            --verbose
+
+      - name: 証明書をKeychainへ追加
+        script: |
+          set -e
           keychain add-certificates
+
+      - name: Xcode署名設定
+        script: |
+          set -e
           xcode-project use-profiles
 
       - name: IPA ビルド
         script: |
           set -e
+
           flutter build ipa --release \
             --build-number=$BUILD_NUMBER \
             --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \

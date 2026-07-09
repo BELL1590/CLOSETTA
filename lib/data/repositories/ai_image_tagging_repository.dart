@@ -49,8 +49,14 @@ class AiImageTaggingRepository {
       if (map['success'] != true) {
         throw mapTaggingError(map['code']?.toString(), map, null);
       }
-      debugPrint('[image-tagging] 応答 category='
-          '${(map['candidate'] as Map?)?['category']} '
+      // 実機確認用ログ（Phase 5.35.1）。個人情報・画像・キーは出さない。
+      // subCategory は null を明示（null の場合 subCategory=null と分かる）。
+      final candMap = (map['candidate'] as Map?) ?? const {};
+      final trendTagsLen =
+          (candMap['trendTags'] is List) ? (candMap['trendTags'] as List).length : 0;
+      debugPrint('[image-tagging] 応答 category=${candMap['category']} '
+          'subCategory=${candMap['subCategory']} '
+          'trendTags=$trendTagsLen '
           'used=${(map['usage'] as Map?)?['used']}');
       return AiImageTaggingCandidate.fromMap(map);
     } on FunctionException catch (e, st) {

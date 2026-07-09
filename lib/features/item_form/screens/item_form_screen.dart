@@ -308,6 +308,11 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       totalSw.stop();
       debugPrint('[perf][image-tagging] requestId=$requestId '
           'total_ms=${totalSw.elapsedMilliseconds}');
+      // 実機確認用ログ（Phase 5.35.1）。画像・キー・個人情報は出さない。
+      // subCategory は null を明示、trendTags は件数のみ。
+      debugPrint('[image-tagging-ui] 候補受取 category=${candidate.category} '
+          'subCategory=${candidate.subCategory} '
+          'trendTags=${candidate.trendTags.length} used=${candidate.used}');
       // 使用回数表示（Settings）を更新
       container.invalidate(usageSummaryProvider);
       if (!mounted) return;

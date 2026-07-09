@@ -109,18 +109,20 @@ update public.trend_keywords set status = 'active' where normalized_keyword = 'i
 update public.trend_keywords set status = 'expired' where normalized_keyword = 'linen';
 ```
 
-## 将来の自動更新構想（Phase 5.35以降）
+## 自動更新（Phase 5.35 で実装）
 
-```
-- 月1で候補生成 → candidate 登録
-- score 更新
-- 一定期間後に expired 化
-- 将来的に Google Trends / Pinterest Trends / ファッションメディア要約などを利用
-```
+`update-trend-dictionary` Edge Function が AI（research→normalize の2段階）で
+候補を生成し **status=candidate** として upsert する。実行履歴は
+`trend_update_runs`。active 化は従来どおり管理者SQL。
+詳細・Cron設定は `docs/trend_auto_update_mvp.md`。
+
+将来構想（Phase 5.37以降）: 一定期間後の expired 化・
+Google Trends / Pinterest Trends 等の利用。
 
 ## Known Issues
 
-- トレンドの自動 active/expired 判定・cron 更新・管理画面は未実装（手動SQL運用）
+- トレンドの自動 active/expired 判定・管理画面は未実装
+  （候補生成は Phase 5.35 で自動化済み。active 化は手動SQL運用）
 - season フィルタは未使用（全 active を渡す。天気/月からの季節連動は将来）
 - 既存アイテムへの一括再タグ付けはしない
 - ai-provider-health はトレンド辞書の疎通を確認しない（Supabase Logs で確認）

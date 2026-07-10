@@ -25,6 +25,7 @@ import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_chip.dart';
 import '../../../shared/data/wardrobe_taxonomy.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/wardrobe_image.dart';
 import '../models/ai_image_tagging_candidate.dart';
 import '../widgets/ai_image_tagging_button.dart';
 import '../widgets/ai_tagging_candidate_preview.dart';
@@ -551,23 +552,33 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
               child: AspectRatio(
                 aspectRatio: 1.6,
                 child: _pickedImage != null
+                    // 1) 新しく選択したローカル画像
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: Image.file(_pickedImage!, fit: BoxFit.cover),
                       )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.add_a_photo_outlined,
-                              size: 40, color: AppColors.accent),
-                          const SizedBox(height: 8),
-                          Text(
-                              (_hasExistingImage && !_imageCleared)
-                                  ? '写真を変更'
-                                  : '写真を追加',
-                              style: const TextStyle(color: AppColors.textSub)),
-                        ],
-                      ),
+                    // 2) 編集時：既存の登録画像を表示（storagePath→signed URL /
+                    //    imageUrl / imageLocalPath を WardrobeImage が解決）
+                    : (_isEdit && _hasExistingImage && !_imageCleared)
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: WardrobeImage(item: widget.item!, radius: 12),
+                          )
+                        // 3) それ以外：写真追加/変更のプレースホルダー
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.add_a_photo_outlined,
+                                  size: 40, color: AppColors.accent),
+                              const SizedBox(height: 8),
+                              Text(
+                                  (_hasExistingImage && !_imageCleared)
+                                      ? '写真を変更'
+                                      : '写真を追加',
+                                  style:
+                                      const TextStyle(color: AppColors.textSub)),
+                            ],
+                          ),
               ),
             ),
           ),

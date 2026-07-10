@@ -1,5 +1,6 @@
 import 'package:closetta/data/models/wardrobe_item.dart';
 import 'package:closetta/features/item_form/screens/item_form_screen.dart';
+import 'package:closetta/shared/widgets/wardrobe_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +35,9 @@ void main() {
     await tester.pumpWidget(_app(const ItemFormScreen(item: item)));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add_a_photo_outlined));
+    // 編集時は既存画像（WardrobeImage）が表示される。タップで選択シートを開く。
+    expect(find.byType(WardrobeImage), findsWidgets);
+    await tester.tap(find.byType(WardrobeImage).first);
     await tester.pumpAndSettle();
 
     expect(find.text('写真から選ぶ'), findsOneWidget);

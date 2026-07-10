@@ -4,7 +4,8 @@ import 'package:closetta/core/router/app_router.dart';
 import 'package:closetta/core/router/route_names.dart';
 import 'package:closetta/data/models/wardrobe_item.dart';
 import 'package:closetta/features/item_form/screens/item_form_screen.dart';
-import 'package:flutter/widgets.dart';
+import 'package:closetta/shared/widgets/wardrobe_image.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -72,5 +73,33 @@ void main() {
     final screen =
         tester.widget<ItemFormScreen>(find.byType(ItemFormScreen));
     expect(screen.item, isNull);
+  });
+
+  testWidgets('編集時、既存の登録画像がプレビューに表示される', (tester) async {
+    const item = WardrobeItem(
+      id: 'img-1',
+      userId: 'mock-user',
+      itemName: '青シャツ',
+      mainCategory: 'トップス',
+      imageStoragePath: 'mock-user/img-1.jpg',
+    );
+    await tester.pumpWidget(const ProviderScope(
+      child: MaterialApp(home: ItemFormScreen(item: item)),
+    ));
+    await tester.pumpAndSettle();
+
+    // 既存画像は WardrobeImage で解決・表示される（プレースホルダーのままにしない）。
+    expect(find.byType(WardrobeImage), findsWidgets);
+    // 「写真を追加」プレースホルダー文言は出ない。
+    expect(find.text('写真を追加'), findsNothing);
+  });
+
+  testWidgets('新規登録では画像プレビューは WardrobeImage を出さない', (tester) async {
+    await tester.pumpWidget(const ProviderScope(
+      child: MaterialApp(home: ItemFormScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(WardrobeImage), findsNothing);
+    expect(find.text('写真を追加'), findsOneWidget);
   });
 }

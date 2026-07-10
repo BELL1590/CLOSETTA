@@ -6,7 +6,9 @@ import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/outfit.dart';
+import '../../../data/models/share_card_payload.dart';
 import '../../../data/models/wardrobe_item.dart';
+import '../../share_card/share_card_sheet.dart';
 import '../../../shared/widgets/wardrobe_image.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
@@ -31,10 +33,23 @@ class OutfitDetailScreen extends ConsumerWidget {
               child: AppOutlinedButton(
                 label: '共有',
                 icon: Icons.ios_share,
-                onPressed: () => context.push(RouteNames.shareCard, extra: {
-                  'card_type': 'outfit',
-                  'source_id': outfit.id,
-                }),
+                onPressed: () {
+                  final all = ref.read(allItemsProvider).valueOrNull ??
+                      const <WardrobeItem>[];
+                  final byId = {for (final i in all) i.id: i};
+                  final items = outfit.items
+                      .map((oi) => byId[oi.wardrobeItemId])
+                      .whereType<WardrobeItem>()
+                      .toList();
+                  showShareCardSheet(
+                    context,
+                    ref,
+                    ShareCardPayload.fromOutfit(
+                      title: outfit.name ?? 'コーデ',
+                      items: items,
+                    ),
+                  );
+                },
               ),
             ),
             const SizedBox(width: 12),

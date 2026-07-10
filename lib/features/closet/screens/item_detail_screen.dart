@@ -7,7 +7,9 @@ import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/price_utils.dart';
+import '../../../data/models/share_card_payload.dart';
 import '../../../data/models/wardrobe_item.dart';
+import '../../share_card/share_card_sheet.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_loading.dart';
@@ -139,6 +141,13 @@ class ItemDetailScreen extends ConsumerWidget {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              AppOutlinedButton(
+                label: '共有カードを作る',
+                icon: Icons.ios_share,
+                onPressed: () => showShareCardSheet(
+                    context, ref, ShareCardPayload.fromItem(item)),
               ),
             ],
           );

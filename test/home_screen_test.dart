@@ -46,11 +46,11 @@ void main() {
     expect(find.text('登録アイテム'), findsOneWidget);
     expect(find.text('小物'), findsOneWidget);
     expect(find.text('未着用'), findsOneWidget);
-    // クイックアクション4つ
+    // クイックアクション3つ（共有カードは Phase 5.36 で文脈的導線へ移行）
     expect(find.text('服を追加'), findsOneWidget);
     expect(find.text('小物を追加'), findsOneWidget);
     expect(find.text('着用記録'), findsOneWidget);
-    expect(find.text('共有カード'), findsOneWidget);
+    expect(find.text('共有カード'), findsNothing);
     // バナー広告枠
     expect(find.byType(AdBannerPlaceholder), findsOneWidget);
     expect(find.text('広告スペース'), findsOneWidget);

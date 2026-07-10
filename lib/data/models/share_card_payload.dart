@@ -1,0 +1,152 @@
+import 'wardrobe_item.dart';
+
+/// 共有カードの種類（Phase 5.36）。
+enum ShareCardType { item, wearLog, outfit }
+
+/// 共有カードの表示内容を統一して持つ Payload（Phase 5.36）。
+///
+/// アイテム詳細 / 着用記録 / コーデ から生成し、`ShareCardContent` が描画する。
+/// AI は呼ばず、DB に保存済みの実データ（trend_tags 含む）のみを使う。
+class ShareCardPayload {
+  const ShareCardPayload({
+    required this.type,
+    required this.title,
+    this.subtitle,
+    this.item,
+    this.category,
+    this.subCategory,
+    this.colors = const [],
+    this.seasons = const [],
+    this.scenes = const [],
+    this.trendTags = const [],
+    this.itemNames = const [],
+    this.dateLabel,
+    this.weatherLabel,
+    this.memo,
+  });
+
+  final ShareCardType type;
+  final String title;
+  final String? subtitle;
+
+  /// カード画像に使う代表アイテム（`WardrobeImage` で描画。null なら placeholder）。
+  final WardrobeItem? item;
+  final String? category;
+  final String? subCategory;
+  final List<String> colors;
+  final List<String> seasons;
+  final List<String> scenes;
+
+  /// トレンドタグ（DB 保存済みのみ・共有時に AI 生成しない）。
+  final List<String> trendTags;
+  final List<String> itemNames;
+  final String? dateLabel;
+  final String? weatherLabel;
+  final String? memo;
+
+  /// カードに表示する trend_tags（最大3件・空なら呼び出し側で行ごと非表示）。
+  List<String> get displayTrendTags =>
+      trendTags.where((t) => t.trim().isNotEmpty).take(3).toList();
+
+  /// アイテム詳細の共有カード。
+  factory ShareCardPayload.fromItem(WardrobeItem item) {
+    final name = (item.itemName != null && item.itemName!.trim().isNotEmpty)
+        ? item.itemName!.trim()
+        : item.mainCategory;
+    final hasSub = item.subCategory != null && item.subCategory!.trim().isNotEmpty;
+    return ShareCardPayload(
+      type: ShareCardType.item,
+      title: name,
+      subtitle: hasSub
+          ? '${item.mainCategory} / ${item.subCategory}'
+          : item.mainCategory,
+      item: item,
+      category: item.mainCategory,
+      subCategory: hasSub ? item.subCategory : null,
+      colors: (item.color != null && item.color!.trim().isNotEmpty)
+          ? [item.color!.trim()]
+          : const [],
+      seasons: item.season,
+      scenes: item.scene,
+      trendTags: item.trendTags,
+    );
+  }
+
+  /// 着用記録の共有カード。
+  factory ShareCardPayload.fromWearLog({
+    required String dateLabel,
+    required List<WardrobeItem> items,
+    String? memo,
+    String? weatherLabel,
+  }) =>
+      ShareCardPayload._fromItems(
+        type: ShareCardType.wearLog,
+        title: dateLabel,
+        items: items,
+        dateLabel: dateLabel,
+        memo: memo,
+        weatherLabel: weatherLabel,
+      );
+
+  /// コーデの共有カード（AIコーデ / コーデ詳細）。
+  factory ShareCardPayload.fromOutfit({
+    required String title,
+    required List<WardrobeItem> items,
+    String? weatherLabel,
+  }) =>
+      ShareCardPayload._fromItems(
+        type: ShareCardType.outfit,
+        title: title,
+        items: items,
+        weatherLabel: weatherLabel,
+      );
+
+  /// 複数アイテムから代表画像・アイテム名一覧・trend_tags を集約する。
+  factory ShareCardPayload._fromItems({
+    required ShareCardType type,
+    required String title,
+    required List<WardrobeItem> items,
+    String? dateLabel,
+    String? memo,
+    String? weatherLabel,
+  }) {
+    bool hasImage(WardrobeItem i) =>
+        (i.imageStoragePath != null && i.imageStoragePath!.isNotEmpty) ||
+        (i.thumbnailStoragePath != null && i.thumbnailStoragePath!.isNotEmpty) ||
+        (i.imageUrl != null && i.imageUrl!.isNotEmpty) ||
+        (i.imageLocalPath != null && i.imageLocalPath!.isNotEmpty);
+
+    WardrobeItem? primary;
+    for (final i in items) {
+      if (hasImage(i)) {
+        primary = i;
+        break;
+      }
+    }
+    primary ??= items.isNotEmpty ? items.first : null;
+
+    // trend_tags は全アイテム横断で重複排除（保存順を維持）。
+    final tags = <String>[];
+    for (final i in items) {
+      for (final t in i.trendTags) {
+        final v = t.trim();
+        if (v.isNotEmpty && !tags.contains(v)) tags.add(v);
+      }
+    }
+
+    return ShareCardPayload(
+      type: type,
+      title: title,
+      item: primary,
+      itemNames: items
+          .map((i) => (i.itemName != null && i.itemName!.trim().isNotEmpty)
+              ? i.itemName!.trim()
+              : i.mainCategory)
+          .toList(),
+      trendTags: tags,
+      dateLabel: dateLabel,
+      memo: memo,
+      weatherLabel: weatherLabel,
+    );
+  }
+}

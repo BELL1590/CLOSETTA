@@ -21,7 +21,6 @@ class RouteNames {
   static const String wearLog = '/wear-log';
   static const String purchaseMemo = '/purchase-memo';
   static const String purchaseMemoForm = '/purchase-memo-form';
-  static const String shareCard = '/share-card';
   static const String paywall = '/paywall';
 
   // 管理者専用（Phase 5.29・Settings からのみ遷移）

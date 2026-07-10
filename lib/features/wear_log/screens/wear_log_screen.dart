@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../../data/models/share_card_payload.dart';
 import '../../../data/models/wardrobe_item.dart';
 import '../../../domain/services/analytics_service.dart';
+import '../../share_card/share_card_sheet.dart';
 import '../../../shared/widgets/wardrobe_image.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
@@ -82,11 +84,43 @@ class _WearLogScreenState extends ConsumerState<WearLogScreen> {
     }
   }
 
+  /// 選択中アイテム＋日付＋メモから共有カードを開く（Phase 5.36）。
+  Future<void> _share() async {
+    final all =
+        ref.read(allItemsProvider).valueOrNull ?? const <WardrobeItem>[];
+    final chosen = all.where((i) => _selected.contains(i.id)).toList();
+    if (chosen.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('着用したアイテムを選んでください')),
+      );
+      return;
+    }
+    final memo = _memo.text.trim();
+    await showShareCardSheet(
+      context,
+      ref,
+      ShareCardPayload.fromWearLog(
+        dateLabel: AppDateUtils.ymdJa(_date),
+        items: chosen,
+        memo: memo.isEmpty ? null : memo,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final itemsAsync = ref.watch(allItemsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('着用記録')),
+      appBar: AppBar(
+        title: const Text('着用記録'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.ios_share),
+            tooltip: '共有カード',
+            onPressed: _selected.isEmpty ? null : _share,
+          ),
+        ],
+      ),
       bottomNavigationBar: Padding(
         padding: EdgeInsets.fromLTRB(
             16, 8, 16, MediaQuery.of(context).padding.bottom + 12),

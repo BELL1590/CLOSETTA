@@ -22,7 +22,6 @@ import '../../features/diagnosis/screens/diagnosis_screen.dart';
 import '../../features/diagnosis/screens/diagnosis_result_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
-import '../../features/share_card/screens/share_card_screen.dart';
 import '../../features/admin/screens/admin_dashboard_screen.dart';
 import '../../features/billing/screens/paywall_screen.dart';
 import '../../features/settings/screens/ai_provider_admin_screen.dart';
@@ -167,17 +166,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         final extra = state.extra;
         final memo = (extra is Map) ? extra['memo'] as PurchaseMemo? : null;
         return PurchaseMemoFormScreen(memo: memo);
-      },
-    ),
-    GoRoute(
-      path: RouteNames.shareCard,
-      parentNavigatorKey: _rootKey,
-      builder: (_, state) {
-        final extra = (state.extra as Map?) ?? {};
-        return ShareCardScreen(
-          cardType: (extra['card_type'] ?? 'outfit').toString(),
-          sourceId: extra['source_id'] as String?,
-        );
       },
     ),
     GoRoute(

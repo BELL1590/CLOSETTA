@@ -4,7 +4,8 @@ import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_card.dart';
 
-/// ホームのクイックアクション（服追加/小物追加/着用記録/共有カード）
+/// ホームのクイックアクション（服追加/小物追加/着用記録）。
+/// 共有導線はアイテム詳細・コーデ・着用記録から文脈的に開く（Phase 5.36）。
 class QuickActionGrid extends StatelessWidget {
   const QuickActionGrid({super.key});
 
@@ -14,10 +15,9 @@ class QuickActionGrid extends StatelessWidget {
       (Icons.add_a_photo_outlined, '服を追加', RouteNames.itemForm),
       (Icons.diamond_outlined, '小物を追加', RouteNames.itemForm),
       (Icons.event_available_outlined, '着用記録', RouteNames.wearLog),
-      (Icons.ios_share, '共有カード', RouteNames.shareCard),
     ];
     return GridView.count(
-      crossAxisCount: 4,
+      crossAxisCount: 3,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 12,

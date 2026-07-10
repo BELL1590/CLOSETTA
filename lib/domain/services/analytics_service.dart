@@ -27,6 +27,10 @@ class AppEvents {
   static const String diagnosisStarted = 'diagnosis_started';
   static const String diagnosisCompleted = 'diagnosis_completed';
   static const String shareCardCreated = 'share_card_created';
+  static const String shareCardOpened = 'share_card_opened';
+  static const String shareCardGenerated = 'share_card_generated';
+  static const String shareCardShared = 'share_card_shared';
+  static const String shareCardFailed = 'share_card_failed';
   static const String paywallViewed = 'paywall_viewed';
   static const String rewardAdStarted = 'reward_ad_started';
   static const String rewardAdCompleted = 'reward_ad_completed';

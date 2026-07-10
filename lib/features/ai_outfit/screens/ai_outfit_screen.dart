@@ -7,6 +7,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
+import '../../../data/models/share_card_payload.dart';
+import '../../share_card/share_card_sheet.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/ai_suggestion.dart';
 import '../../../data/models/wardrobe_item.dart';
@@ -37,7 +39,6 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
 
   bool _loading = false;
   AiOutfitResult? _result;
-  String? _savedOutfitId;
 
   @override
   void dispose() {
@@ -91,7 +92,6 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     setState(() {
       _loading = true;
       _result = null;
-      _savedOutfitId = null;
     });
     analytics.log(AppEvents.aiOutfitButtonTapped, properties: {'scene': _scene});
     final note = _note.text.trim();
@@ -171,6 +171,30 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     }
   }
 
+  /// 提案結果を実データの共有カードとして共有する（Phase 5.36）。
+  void _shareOutfit() {
+    final result = _result;
+    if (result == null) return;
+    ref.read(analyticsServiceProvider).log(AppEvents.aiOutfitShared);
+    final all =
+        ref.read(allItemsProvider).valueOrNull ?? const <WardrobeItem>[];
+    final byId = {for (final i in all) i.id: i};
+    final items = result.items
+        .map((it) => byId[it.itemId])
+        .whereType<WardrobeItem>()
+        .toList();
+    showShareCardSheet(
+      context,
+      ref,
+      ShareCardPayload.fromOutfit(
+        title: result.outfitTitle.isNotEmpty ? result.outfitTitle : '今日のコーデ',
+        items: items,
+        weatherLabel:
+            result.weatherSummary.isEmpty ? null : result.weatherSummary,
+      ),
+    );
+  }
+
   Future<void> _save() async {
     if (_result == null) return;
     // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
@@ -182,7 +206,6 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       analytics.log(AppEvents.aiOutfitSaved);
       container.invalidate(outfitsProvider(true));
       if (!mounted) return;
-      setState(() => _savedOutfitId = id);
       if (mounted) {
         final itemIds = _result!.items.map((e) => e.itemId).toList();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -281,15 +304,7 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
                   Expanded(
                     child: AppButton(
                       label: '共有',
-                      onPressed: () {
-                        ref
-                            .read(analyticsServiceProvider)
-                            .log(AppEvents.aiOutfitShared);
-                        context.push(RouteNames.shareCard, extra: {
-                          'card_type': 'weather_outfit',
-                          'source_id': _savedOutfitId,
-                        });
-                      },
+                      onPressed: _shareOutfit,
                     ),
                   ),
                 ],

@@ -85,10 +85,24 @@ void main() {
         memo: 'ランチ',
       );
       expect(p.type, ShareCardType.wearLog);
+      expect(p.title, '今日のコーデ記録'); // タイトル固定・日付は dateLabel
       expect(p.dateLabel, '2026年7月10日');
       expect(p.itemNames, ['A', 'B']);
       expect(p.trendTags, ['リネン', 'シアー素材', 'ワイドパンツ']);
       expect(p.memo, 'ランチ');
+    });
+
+    test('fromOutfit はタイトルを整形し、gridItems は最大4件', () {
+      final p = ShareCardPayload.fromOutfit(
+        title: '真夏日の通勤も快適に！ 涼やかモードカジュアルコーデ',
+        items: [
+          for (var i = 0; i < 6; i++)
+            _item(id: 'o$i', name: 'アイテム$i'),
+        ],
+      );
+      expect(p.title, '涼やか通勤コーデ');
+      expect(p.gridItems.length, 4);
+      expect(p.itemNames.length, 6); // 名前一覧は全件保持（表示側で省略）
     });
 
     test('displayTrendTags は最大3件・空なら空', () {
@@ -180,16 +194,99 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('image を渡すと Image ウィジェットで表示する', (tester) async {
+    testWidgets('images を渡すと Image ウィジェットで表示する', (tester) async {
       final img = MemoryImage(_tinyPng());
       await tester.pumpWidget(_wrap(ShareCardContent(
         payload: const ShareCardPayload(type: ShareCardType.item, title: '画像あり'),
-        image: img,
+        images: [img],
       )));
       final images = tester.widgetList<Image>(find.byType(Image));
       expect(images.any((w) => identical(w.image, img)), isTrue);
       // placeholder アイコンは出ない
       expect(find.byIcon(Icons.checkroom), findsNothing);
+    });
+  });
+
+  group('compactShareTitle', () {
+    test('固定変換（通勤/デート/カフェ/きれいめ）', () {
+      expect(compactShareTitle('真夏日の通勤も快適に！ 涼やかモードカジュアルコーデ'),
+          '涼やか通勤コーデ');
+      expect(compactShareTitle('週末のデートにおすすめの装い'), 'お出かけデートコーデ');
+      expect(compactShareTitle('カフェ巡りスタイル'), 'カフェコーデ');
+      expect(compactShareTitle('夏のきれいめカジュアル'), 'きれいめコーデ');
+    });
+
+    test('長いタイトルは14文字+…に短縮', () {
+      final r = compactShareTitle('とてもとてもとても長いタイトルのコーデ提案です');
+      expect(r.endsWith('…'), true);
+      expect(r.runes.length, 15);
+    });
+
+    test('短いタイトルはそのまま', () {
+      expect(compactShareTitle('今日のコーデ'), '今日のコーデ');
+    });
+  });
+
+  group('グリッド型カード（コーデ/着用記録）', () {
+    List<WardrobeItem> genItems(int n) => [
+          for (var i = 0; i < n; i++) _item(id: 'g$i', name: 'アイテム$i'),
+        ];
+
+    testWidgets('画像は最大4枚のグリッド（5件でも4タイル）・落ちない', (tester) async {
+      final p = ShareCardPayload.fromOutfit(title: 'コーデ', items: genItems(5));
+      await tester.pumpWidget(_wrap(ShareCardContent(payload: p)));
+      expect(find.byIcon(Icons.checkroom), findsNWidgets(4));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('1〜3枚でも枚数分のタイルで落ちない', (tester) async {
+      for (final n in [1, 2, 3]) {
+        final p =
+            ShareCardPayload.fromOutfit(title: 'コーデ', items: genItems(n));
+        await tester.pumpWidget(_wrap(ShareCardContent(payload: p)));
+        expect(find.byIcon(Icons.checkroom), findsNWidgets(n), reason: '$n枚');
+        expect(tester.takeException(), isNull, reason: '$n枚');
+      }
+    });
+
+    testWidgets('長いタイトルは短縮され、英字種別ラベルが出ない', (tester) async {
+      final p = ShareCardPayload.fromOutfit(
+        title: '真夏日の通勤も快適に！ 涼やかモードカジュアルコーデ',
+        items: genItems(2),
+      );
+      await tester.pumpWidget(_wrap(ShareCardContent(payload: p)));
+      expect(find.text('涼やか通勤コーデ'), findsOneWidget);
+      expect(find.text('OUTFIT'), findsNothing);
+      expect(find.textContaining("TODAY'S"), findsNothing);
+    });
+
+    testWidgets('アイテム名は商品名の縦リスト・5件以上は「ほかN点」', (tester) async {
+      final p = ShareCardPayload.fromOutfit(title: 'コーデ', items: genItems(5));
+      await tester.pumpWidget(_wrap(ShareCardContent(payload: p)));
+      for (var i = 0; i < 4; i++) {
+        expect(find.text('アイテム$i'), findsOneWidget);
+      }
+      expect(find.text('アイテム4'), findsNothing);
+      expect(find.text('ほか1点'), findsOneWidget);
+    });
+
+    testWidgets('着用記録：日付・「今日のコーデ記録」・メモが表示される', (tester) async {
+      final p = ShareCardPayload.fromWearLog(
+          dateLabel: '2026.07.10', items: genItems(2), memo: '友達とカフェランチ');
+      await tester.pumpWidget(_wrap(ShareCardContent(payload: p)));
+      expect(find.text('2026.07.10'), findsOneWidget);
+      expect(find.text('今日のコーデ記録'), findsOneWidget);
+      expect(find.textContaining('メモ: 友達とカフェランチ'), findsOneWidget);
+    });
+
+    testWidgets('weatherLabel の長文をカードに出さない', (tester) async {
+      final p = ShareCardPayload.fromOutfit(
+          title: 'コーデ',
+          items: genItems(2),
+          weatherLabel: '埼玉県草加市でのデート、最高気温31.8℃の蒸し暑い一日');
+      await tester.pumpWidget(_wrap(ShareCardContent(payload: p)));
+      expect(find.textContaining('天気'), findsNothing);
+      expect(find.textContaining('31.8'), findsNothing);
     });
   });
 
@@ -271,6 +368,13 @@ void main() {
       ]) {
         expect(read(p).contains('準備中'), false, reason: p);
       }
+    });
+
+    test('カードに英字種別ラベル・URL・QR が無い（ソース検査）', () {
+      final c = read('lib/features/share_card/widgets/share_card_content.dart');
+      expect(c.contains('OUTFIT'), false);
+      expect(c.contains('http'), false);
+      expect(c.toLowerCase().contains('qr'), false);
     });
   });
 }

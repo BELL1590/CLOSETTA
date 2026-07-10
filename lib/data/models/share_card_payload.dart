@@ -3,6 +3,27 @@ import 'wardrobe_item.dart';
 /// 共有カードの種類（Phase 5.36）。
 enum ShareCardType { item, wearLog, outfit }
 
+/// 共有カード用にタイトルを短く整形する（AIは呼ばない・Hotfix グリッド型）。
+/// 簡単な固定変換 → 記号除去 → 14文字超は「…」で切り詰める。
+String compactShareTitle(String title) {
+  final t = title.trim();
+  if (t.isEmpty) return t;
+  // 簡単な固定変換（過剰な自然言語処理はしない）
+  if (t.contains('通勤') && (t.contains('真夏') || t.contains('涼'))) {
+    return '涼やか通勤コーデ';
+  }
+  if (t.contains('デート')) return 'お出かけデートコーデ';
+  if (t.contains('カフェ')) return 'カフェコーデ';
+  if (t.contains('きれいめ')) return 'きれいめコーデ';
+  final normalized = t
+      .replaceAll(RegExp('[！!。]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  final runes = normalized.runes.toList();
+  if (runes.length <= 14) return normalized;
+  return '${String.fromCharCodes(runes.take(14))}…';
+}
+
 /// 共有カードの表示内容を統一して持つ Payload（Phase 5.36）。
 ///
 /// アイテム詳細 / 着用記録 / コーデ から生成し、`ShareCardContent` が描画する。
@@ -13,6 +34,7 @@ class ShareCardPayload {
     required this.title,
     this.subtitle,
     this.item,
+    this.items = const [],
     this.category,
     this.subCategory,
     this.colors = const [],
@@ -29,8 +51,11 @@ class ShareCardPayload {
   final String title;
   final String? subtitle;
 
-  /// カード画像に使う代表アイテム（`WardrobeImage` で描画。null なら placeholder）。
+  /// カード画像に使う代表アイテム（null なら placeholder）。
   final WardrobeItem? item;
+
+  /// グリッド表示用の全アイテム（コーデ/着用記録。表示は最大4件）。
+  final List<WardrobeItem> items;
   final String? category;
   final String? subCategory;
   final List<String> colors;
@@ -47,6 +72,15 @@ class ShareCardPayload {
   /// カードに表示する trend_tags（最大3件・空なら呼び出し側で行ごと非表示）。
   List<String> get displayTrendTags =>
       trendTags.where((t) => t.trim().isNotEmpty).take(3).toList();
+
+  /// 画像グリッドに使うアイテム（最大4件。アイテム単体カードは代表1件）。
+  List<WardrobeItem> get gridItems {
+    if (items.isNotEmpty) {
+      if (type == ShareCardType.item) return [items.first];
+      return items.take(4).toList();
+    }
+    return item != null ? [item!] : const [];
+  }
 
   /// 代表アイテムの Storage パス（詳細画像優先→サムネイル）。署名付きURL解決に使う。
   String? get imageStoragePath {
@@ -84,6 +118,7 @@ class ShareCardPayload {
           ? '${item.mainCategory} / ${item.subCategory}'
           : item.mainCategory,
       item: item,
+      items: [item],
       category: item.mainCategory,
       subCategory: hasSub ? item.subCategory : null,
       colors: (item.color != null && item.color!.trim().isNotEmpty)
@@ -104,7 +139,8 @@ class ShareCardPayload {
   }) =>
       ShareCardPayload._fromItems(
         type: ShareCardType.wearLog,
-        title: dateLabel,
+        // タイトルは固定（日付は dateLabel として別行に出す）
+        title: '今日のコーデ記録',
         items: items,
         dateLabel: dateLabel,
         memo: memo,
@@ -119,7 +155,8 @@ class ShareCardPayload {
   }) =>
       ShareCardPayload._fromItems(
         type: ShareCardType.outfit,
-        title: title,
+        // 長いAIタイトルは短く整形（AIは呼ばない・§7.1）
+        title: compactShareTitle(title),
         items: items,
         weatherLabel: weatherLabel,
       );
@@ -161,6 +198,7 @@ class ShareCardPayload {
       type: type,
       title: title,
       item: primary,
+      items: items,
       itemNames: items
           .map((i) => (i.itemName != null && i.itemName!.trim().isNotEmpty)
               ? i.itemName!.trim()

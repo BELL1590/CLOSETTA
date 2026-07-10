@@ -2,43 +2,65 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/share_card_payload.dart';
 
-/// 共有カードの中身（PNG化対象・Phase 5.36 / Hotfix デザイン改善）。
+/// 共有カードの中身（PNG化対象・参考画像ベースのグリッド型）。
 ///
-/// - 実データ（画像・名前・カテゴリ・色/季節/シーン・trend_tags）を描画
-/// - 正方形・淡色（アイボリー）背景。SNS投稿に耐える落ち着いたトーン
-/// - 季節/シーン/trend_tags は角丸ピル。trend は最大3件、空なら非表示
-/// - 画像は解決済み ImageProvider を受け取り BoxFit.cover（キャプチャ安定化）
-/// - 画像がなくても上品な placeholder で破綻しない
-/// - ブランド名・購入誘導は出さない（v1禁止事項）／共有時に AI は呼ばない
+/// - コーデ/着用記録は登録アイテム画像を最大4枚のグリッドで並べる
+///   （完成コーデ画像を AI 生成しない。登録済みの画像だけを使う）
+/// - アイテム単体は1枚画像レイアウトを維持
+/// - trend_tags は 🔥 + #付きピル（最大3件・空なら非表示）
+/// - 画像は解決済み ImageProvider を受け取る（Widget 内で非同期解決しない）
+/// - URL・二次元コード・購入誘導・英字種別ラベルは載せない
 class ShareCardContent extends StatelessWidget {
   final ShareCardPayload payload;
 
-  /// 解決済みの画像（署名付きURL/ローカル）。null なら placeholder。
-  final ImageProvider? image;
+  /// `payload.gridItems` と同順の解決済み画像（null は placeholder）。
+  final List<ImageProvider?> images;
 
-  const ShareCardContent({super.key, required this.payload, this.image});
+  const ShareCardContent(
+      {super.key, required this.payload, this.images = const []});
 
-  // アイボリー系のライトトーン（背景/カード/文字）。
+  // アイボリー系のライトトーン（背景/文字/ピル）。
   static const _bg = Color(0xFFF3EDE6);
-  static const _card = Color(0xFFFFFFFF);
   static const _ink = Color(0xFF3B2F2A);
   static const _muted = Color(0xFF8A7A72);
-  static const _chipBg = Color(0xFFF0E7DF);
+  static const _chipBg = Color(0xFFEBE1D6);
   static const _accent = Color(0xFFB07A5B);
+
+  bool get _isItem => payload.type == ShareCardType.item;
 
   @override
   Widget build(BuildContext context) {
     final trend = payload.displayTrendTags;
-    final isItem = payload.type == ShareCardType.item;
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
         color: _bg,
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _brandRow(),
+            // 上部左に大きめの CLOSETTA（右上ラベルは置かない）
+            const Text('CLOSETTA',
+                style: TextStyle(
+                    color: _ink,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 4,
+                    fontSize: 19)),
+            if (!_isItem &&
+                payload.dateLabel != null &&
+                payload.dateLabel!.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(children: [
+                const Icon(Icons.calendar_today_outlined,
+                    size: 13, color: _muted),
+                const SizedBox(width: 5),
+                Text(payload.dateLabel!,
+                    style: const TextStyle(
+                        color: _muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+              ]),
+            ],
             const SizedBox(height: 14),
             Expanded(child: _imageArea()),
             const SizedBox(height: 14),
@@ -46,8 +68,8 @@ class ShareCardContent extends StatelessWidget {
               _trendRow(trend),
               const SizedBox(height: 10),
             ],
-            if (isItem) ..._itemBody() else ..._logBody(),
-            const Spacer(),
+            ...(_isItem ? _itemBody() : _gridBody()),
+            const SizedBox(height: 12),
             _logo(),
           ],
         ),
@@ -55,54 +77,88 @@ class ShareCardContent extends StatelessWidget {
     );
   }
 
-  Widget _brandRow() {
-    final label = switch (payload.type) {
-      ShareCardType.item => 'MY CLOSET',
-      ShareCardType.wearLog => "TODAY'S OUTFIT",
-      ShareCardType.outfit => 'OUTFIT',
-    };
-    return Row(
-      children: [
-        const Text('CLOSETTA',
-            style: TextStyle(
-                color: _ink,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 3,
-                fontSize: 15)),
-        const Spacer(),
-        if (payload.dateLabel != null && payload.dateLabel!.isNotEmpty)
-          Text(payload.dateLabel!,
-              style: const TextStyle(
-                  color: _muted, fontSize: 12, fontWeight: FontWeight.w600))
-        else
-          Text(label,
-              style: const TextStyle(
-                  color: _muted, fontSize: 11, letterSpacing: 1.5)),
-      ],
-    );
-  }
+  // ---- 画像グリッド ----
 
   Widget _imageArea() {
-    final child = image != null
-        ? Image(image: image!, fit: BoxFit.cover)
-        : Container(
-            color: _chipBg,
-            child: const Center(
-              child: Icon(Icons.checkroom, size: 64, color: _accent),
+    final tiles = payload.gridItems;
+    ImageProvider? at(int i) => i < images.length ? images[i] : null;
+    if (_isItem || tiles.length <= 1) {
+      return _tile(at(0), iconSize: 60);
+    }
+    const gap = SizedBox(width: 10);
+    switch (tiles.length) {
+      case 2:
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _tile(at(0))),
+            gap,
+            Expanded(child: _tile(at(1))),
+          ],
+        );
+      case 3:
+        // 大2枚 + 小1枚
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 3, child: _tile(at(0))),
+            gap,
+            Expanded(flex: 3, child: _tile(at(1))),
+            gap,
+            Expanded(flex: 2, child: _tile(at(2), iconSize: 26)),
+          ],
+        );
+      default:
+        // 参考画像のレイアウト: 大2枚 + 右列に小2枚
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 3, child: _tile(at(0))),
+            gap,
+            Expanded(flex: 3, child: _tile(at(1))),
+            gap,
+            Expanded(
+              flex: 2,
+              child: Column(
+                children: [
+                  Expanded(child: _tile(at(2), iconSize: 26)),
+                  const SizedBox(height: 10),
+                  Expanded(child: _tile(at(3), iconSize: 26)),
+                ],
+              ),
             ),
-          );
+          ],
+        );
+    }
+  }
+
+  Widget _tile(ImageProvider? image, {double iconSize = 36}) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
         width: double.infinity,
-        color: _card,
-        child: child,
+        height: double.infinity,
+        color: _chipBg,
+        child: image != null
+            ? Image(
+                image: image,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Center(
+                    child: Icon(Icons.checkroom,
+                        size: iconSize, color: _accent)),
+              )
+            : Center(
+                child:
+                    Icon(Icons.checkroom, size: iconSize, color: _accent)),
       ),
     );
   }
 
+  // ---- テキスト部 ----
+
   Widget _trendRow(List<String> trend) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text('🔥', style: TextStyle(fontSize: 13)),
         const SizedBox(width: 6),
@@ -110,14 +166,14 @@ class ShareCardContent extends StatelessWidget {
           child: Wrap(
             spacing: 6,
             runSpacing: 6,
-            children:
-                trend.map((t) => _pill('#$t', accent: true)).toList(),
+            children: trend.map((t) => _pill('#$t', accent: true)).toList(),
           ),
         ),
       ],
     );
   }
 
+  /// アイテム単体カード：名前＋カテゴリ＋色/季節/シーン。
   List<Widget> _itemBody() {
     final catLine = <String>[
       payload.category ?? '',
@@ -130,7 +186,10 @@ class ShareCardContent extends StatelessWidget {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-            color: _ink, fontSize: 21, fontWeight: FontWeight.w800, height: 1.2),
+            color: _ink,
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+            height: 1.2),
       ),
       if (catLine.isNotEmpty) ...[
         const SizedBox(height: 4),
@@ -154,40 +213,41 @@ class ShareCardContent extends StatelessWidget {
     ];
   }
 
-  List<Widget> _logBody() {
-    final names = payload.itemNames.take(5).toList();
+  /// グリッド型カード：短いタイトル＋アイテム名の縦リスト＋メモ。
+  List<Widget> _gridBody() {
+    final names = payload.itemNames.take(4).toList();
     final more = payload.itemNames.length - names.length;
     return [
-      if (payload.title.isNotEmpty)
-        Text(
-          payload.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-              color: _ink, fontSize: 18, fontWeight: FontWeight.w800),
-        ),
-      if (payload.weatherLabel != null && payload.weatherLabel!.isNotEmpty) ...[
-        const SizedBox(height: 4),
-        Text('天気: ${payload.weatherLabel}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: _muted, fontSize: 12)),
-      ],
+      Text(
+        payload.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+            color: _ink,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            height: 1.2),
+      ),
       if (names.isNotEmpty) ...[
         const SizedBox(height: 6),
-        Text(
-          more > 0 ? '${names.join(' / ')} ほか$more点' : names.join(' / '),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: _ink, fontSize: 13, height: 1.4),
-        ),
+        ...names.map((n) => Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(n,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: _ink, fontSize: 12.5, height: 1.25)),
+            )),
+        if (more > 0)
+          Text('ほか$more点',
+              style: const TextStyle(color: _muted, fontSize: 11.5)),
       ],
       if (payload.memo != null && payload.memo!.trim().isNotEmpty) ...[
         const SizedBox(height: 6),
         Text('メモ: ${payload.memo!.trim()}',
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: _muted, fontSize: 12, height: 1.4)),
+            style: const TextStyle(color: _muted, fontSize: 12)),
       ],
     ];
   }
@@ -198,8 +258,8 @@ class ShareCardContent extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text(label,
-              style: const TextStyle(color: _muted, fontSize: 11)),
+          child:
+              Text(label, style: const TextStyle(color: _muted, fontSize: 11)),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -221,6 +281,8 @@ class ShareCardContent extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
               color: accent ? _accent : _ink,
               fontSize: 11,

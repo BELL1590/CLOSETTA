@@ -1,0 +1,38 @@
+# Hotfix: 共有カードを参考画像ベースの複数アイテム画像グリッド型に修正
+
+対象: コーデ（AIコーデ/コーデ詳細）・着用記録の共有カード。アイテム単体カードは1枚レイアウトを維持。
+
+## 方式
+
+完成コーデ画像を AI 生成しない。登録済みアイテム画像を Flutter でグリッド配置し、
+テキスト・タグを Widget 描画 → RepaintBoundary で PNG 化 → share_plus で共有する。
+
+## レイアウト（参考画像: 涼やか通勤スタイルコーデ.png）
+
+- 上部左に大きめの CLOSETTA（右上の英字種別ラベルは削除）
+- 着用記録は CLOSETTA の下に 📅日付
+- アイテム画像グリッド:
+  - 1枚: 大きく1枚 / 2枚: 2カラム / 3枚: 大2+小1 / 4枚以上: 大2+右列に小2（最大4枚）
+- 🔥 + #付き trend_tags ピル（最大3件・空なら非表示）
+- 短いタイトル（`compactShareTitle` で整形）
+- アイテム名の縦リスト（item.name 優先・最大4件・5件以上は「ほかN点」）
+- メモ（着用記録・1行 ellipsis）
+- 下部に CLOSETTA / my closet, my style. / #CLOSETTA（URL・二次元コードなし）
+
+## タイトル整形（compactShareTitle・AI非呼び出し）
+
+- 固定変換: 通勤+真夏/涼→「涼やか通勤コーデ」、デート→「お出かけデートコーデ」、
+  カフェ→「カフェコーデ」、きれいめ→「きれいめコーデ」
+- それ以外: ！/!/。を除去して14文字超は「…」で切り詰め
+
+## 画像
+
+- `ShareCardPayload.items`（グリッド用・`gridItems` で最大4件）を追加
+- Sheet 側で解決: local preview → imageLocalPath → 署名付きURL（storagePath）→ 旧 imageUrl
+- 共有時は最大4枚を precacheImage してからキャプチャ（失敗しても placeholder で継続）
+- ShareCardContent は解決済み `List<ImageProvider?>` を受け取る（Widget内で非同期解決しない）
+
+## 表示しないもの
+
+- 天気の長文（weatherLabel は保持するがカードに描画しない）
+- カテゴリだけの羅列（itemNames は item.name 優先、fallback のみカテゴリ）

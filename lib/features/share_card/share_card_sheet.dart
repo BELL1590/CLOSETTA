@@ -8,14 +8,15 @@ import 'package:screenshot/screenshot.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/share_card_payload.dart';
+import '../../data/models/wardrobe_item.dart';
 import '../../domain/services/analytics_service.dart';
 import '../../shared/widgets/app_button.dart';
 import 'widgets/share_card_content.dart';
 
-/// 共有カードのプレビュー BottomSheet を開く（Phase 5.36 / Hotfix）。
+/// 共有カードのプレビュー BottomSheet を開く（Phase 5.36 / Hotfix グリッド型）。
 ///
 /// アイテム詳細 / 着用記録 / コーデ から共通で呼ぶ。
-/// フロー: プレビュー →「共有する」→ 画像 precache → PNG生成 → OS共有シート。
+/// フロー: プレビュー →「共有する」→ 画像 precache（最大4枚）→ PNG生成 → OS共有シート。
 Future<void> showShareCardSheet(
   BuildContext context,
   WidgetRef ref,
@@ -48,13 +49,17 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
   final _shot = ScreenshotController();
   bool _busy = false;
 
-  /// 表示用の画像を解決する（ローカル→署名付きURL→旧URL）。
-  /// storagePath は署名付きURLを watch し、解決後に自動で差し替わる。
-  ImageProvider? _resolveImage() {
-    final payload = widget.payload;
-    final item = payload.item;
-    if (item == null) return null;
+  String? _storagePathOf(WardrobeItem it) {
+    final p = it.imageStoragePath;
+    if (p != null && p.isNotEmpty) return p;
+    final t = it.thumbnailStoragePath;
+    if (t != null && t.isNotEmpty) return t;
+    return null;
+  }
 
+  /// 1アイテム分の画像を解決（ローカル→署名付きURL→旧URL）。
+  /// signedUrl は呼び出し側で解決して渡す（build では watch、共有時は future）。
+  ImageProvider? _resolveFor(WardrobeItem item, String? signedUrl) {
     final localPreview =
         ref.read(recentImagePreviewCacheProvider).pathFor(item.id);
     if (localPreview != null &&
@@ -62,21 +67,34 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
         File(localPreview).existsSync()) {
       return FileImage(File(localPreview));
     }
-    final localPath = payload.imageLocalPath;
-    if (localPath != null && File(localPath).existsSync()) {
+    final localPath = item.imageLocalPath;
+    if (localPath != null &&
+        localPath.isNotEmpty &&
+        File(localPath).existsSync()) {
       return FileImage(File(localPath));
     }
-    final storagePath = payload.imageStoragePath;
+    final storagePath = _storagePathOf(item);
     if (storagePath != null) {
-      final url = ref.watch(wardrobeSignedUrlProvider(storagePath)).valueOrNull;
-      if (url != null && url.isNotEmpty) {
-        return CachedNetworkImageProvider(url, cacheKey: storagePath);
+      if (signedUrl != null && signedUrl.isNotEmpty) {
+        return CachedNetworkImageProvider(signedUrl, cacheKey: storagePath);
       }
-      return null; // 解決中は placeholder（解決後に再build で差し替わる）
+      return null; // 署名付きURL解決中は placeholder（解決後に再buildで差し替わる）
     }
-    final url = payload.imageUrl;
-    if (url != null) return CachedNetworkImageProvider(url, cacheKey: url);
+    final url = item.imageUrl;
+    if (url != null && url.isNotEmpty) {
+      return CachedNetworkImageProvider(url, cacheKey: url);
+    }
     return null;
+  }
+
+  /// build 用：gridItems と同順で解決した画像リスト。
+  List<ImageProvider?> _resolveImages() {
+    return widget.payload.gridItems.map((it) {
+      final path = _storagePathOf(it);
+      final url =
+          path == null ? null : ref.watch(wardrobeSignedUrlProvider(path)).valueOrNull;
+      return _resolveFor(it, url);
+    }).toList();
   }
 
   Future<void> _share() async {
@@ -88,24 +106,38 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
     final repo = ref.read(shareCardRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    final storagePath = widget.payload.imageStoragePath;
+    final container = ProviderScope.containerOf(context, listen: false);
+    // await 前に、キャプチャ対象（最大4枚）の解決状態を確定しておく
+    final targets = widget.payload.gridItems;
+    final paths = targets.map(_storagePathOf).toList();
+    final resolved = <ImageProvider?>[];
+    for (var i = 0; i < targets.length; i++) {
+      final path = paths[i];
+      final url = path == null
+          ? null
+          : ref.read(wardrobeSignedUrlProvider(path)).valueOrNull;
+      resolved.add(_resolveFor(targets[i], url));
+    }
     try {
-      // キャプチャ前に画像を確実に用意する（placeholder化を防ぐ）。
-      ImageProvider? provider = _resolveImage();
-      if (provider == null && storagePath != null) {
-        // 署名付きURL未解決なら解決を待ってから使う（失敗しても継続）。
-        try {
-          final url =
-              await ref.read(wardrobeSignedUrlProvider(storagePath).future);
-          if (url != null && url.isNotEmpty) {
-            provider = CachedNetworkImageProvider(url, cacheKey: storagePath);
-          }
-        } catch (_) {/* 画像なしで継続 */}
-      }
-      if (provider != null && mounted) {
-        try {
-          await precacheImage(provider, context);
-        } catch (_) {/* 画像読み込み失敗でも継続 */}
+      // キャプチャ前に画像を precache する（placeholder化を防ぐ）
+      for (var i = 0; i < resolved.length && i < 4; i++) {
+        var provider = resolved[i];
+        final path = paths[i];
+        if (provider == null && path != null) {
+          // 署名付きURL未解決なら解決を待ってから使う（失敗しても継続）
+          try {
+            final url =
+                await container.read(wardrobeSignedUrlProvider(path).future);
+            if (url != null && url.isNotEmpty) {
+              provider = CachedNetworkImageProvider(url, cacheKey: path);
+            }
+          } catch (_) {/* 画像なしで継続 */}
+        }
+        if (provider != null && mounted) {
+          try {
+            await precacheImage(provider, context);
+          } catch (_) {/* 画像読み込み失敗でも継続 */}
+        }
       }
 
       final file = await render.renderToFile(_shot);
@@ -139,7 +171,7 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final image = _resolveImage();
+    final images = _resolveImages();
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.only(
@@ -162,7 +194,7 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
                   controller: _shot,
                   child: ShareCardContent(
                     payload: widget.payload,
-                    image: image,
+                    images: images,
                   ),
                 ),
               ),

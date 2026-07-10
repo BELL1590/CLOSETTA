@@ -207,6 +207,72 @@ void main() {
     });
   });
 
+  group('sortShareCardItemsForGrid（カテゴリ順・共有カード専用）', () {
+    test('トップス → ボトムス → 靴 → バッグ の順になる', () {
+      final input = [
+        _item(id: 'a', name: 'バッグ1', main: 'バッグ'),
+        _item(id: 'b', name: '靴1', main: '靴'),
+        _item(id: 'c', name: 'パンツ1', main: 'ボトムス'),
+        _item(id: 'd', name: 'シャツ1', main: 'トップス'),
+      ];
+      final sorted = sortShareCardItemsForGrid(input);
+      expect(sorted.map((e) => e.itemName).toList(),
+          ['シャツ1', 'パンツ1', '靴1', 'バッグ1']);
+      // 元リストは破壊しない
+      expect(input.first.itemName, 'バッグ1');
+    });
+
+    test('アウターが先頭・ワンピースはトップスとボトムスの間', () {
+      final sorted = sortShareCardItemsForGrid([
+        _item(id: 'a', name: 'P', main: 'ボトムス'),
+        _item(id: 'b', name: 'W', main: 'ワンピース'),
+        _item(id: 'c', name: 'T', main: 'トップス'),
+        _item(id: 'd', name: 'J', main: 'アウター'),
+      ]);
+      expect(sorted.map((e) => e.itemName).toList(), ['J', 'T', 'W', 'P']);
+    });
+
+    test('小物はバッグの後ろ・未知カテゴリは最後', () {
+      final sorted = sortShareCardItemsForGrid([
+        _item(id: 'a', name: 'X', main: '謎カテゴリ'),
+        _item(id: 'b', name: 'K', main: '小物'),
+        _item(id: 'c', name: 'B', main: 'バッグ'),
+      ]);
+      expect(sorted.map((e) => e.itemName).toList(), ['B', 'K', 'X']);
+    });
+
+    test('同カテゴリ内は元の順番を維持（stable）', () {
+      final sorted = sortShareCardItemsForGrid([
+        _item(id: 'a', name: 'T1', main: 'トップス'),
+        _item(id: 'b', name: 'B1', main: 'バッグ'),
+        _item(id: 'c', name: 'T2', main: 'トップス'),
+        _item(id: 'd', name: 'T3', main: 'トップス'),
+      ]);
+      expect(sorted.map((e) => e.itemName).toList(), ['T1', 'T2', 'T3', 'B1']);
+    });
+
+    test('gridItems / itemNames がカテゴリ順になる（fromOutfit / fromWearLog）', () {
+      final input = [
+        _item(id: 'a', name: 'バッグ1', main: 'バッグ'),
+        _item(id: 'b', name: '靴1', main: '靴'),
+        _item(id: 'c', name: 'パンツ1', main: 'ボトムス'),
+        _item(id: 'd', name: 'シャツ1', main: 'トップス'),
+        _item(id: 'e', name: '小物1', main: '小物'),
+      ];
+      final outfit = ShareCardPayload.fromOutfit(title: 'コーデ', items: input);
+      expect(outfit.gridItems.map((e) => e.itemName).toList(),
+          ['シャツ1', 'パンツ1', '靴1', 'バッグ1']); // 最大4件維持
+      expect(outfit.itemNames,
+          ['シャツ1', 'パンツ1', '靴1', 'バッグ1', '小物1']);
+
+      final log = ShareCardPayload.fromWearLog(
+          dateLabel: '2026.07.10', items: input);
+      expect(log.gridItems.map((e) => e.itemName).toList(),
+          ['シャツ1', 'パンツ1', '靴1', 'バッグ1']);
+      expect(log.itemNames.first, 'シャツ1');
+    });
+  });
+
   group('compactShareTitle', () {
     test('固定変換（通勤/デート/カフェ/きれいめ）', () {
       expect(compactShareTitle('真夏日の通勤も快適に！ 涼やかモードカジュアルコーデ'),

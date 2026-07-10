@@ -24,6 +24,51 @@ String compactShareTitle(String title) {
   return '${String.fromCharCodes(runes.take(14))}…';
 }
 
+/// 共有カード表示専用のカテゴリ順位（Hotfix・見た目の自然さ優先）。
+/// DB 保存順・クローゼット一覧・着用記録本体の表示順には影響しない。
+/// taxonomy（wardrobe_taxonomy.dart）の実値に合わせている。
+int shareCardCategoryRank(String? category) {
+  switch (category) {
+    case 'アウター':
+      return 10;
+    case 'トップス':
+      return 20;
+    case 'ワンピース':
+      return 30;
+    case 'ボトムス':
+      return 40;
+    case '靴':
+      return 50;
+    case 'バッグ':
+      return 60;
+    case '小物':
+      return 70;
+    case '雨具':
+      return 72;
+    case '防寒具':
+      return 74;
+    case 'その他':
+      return 80;
+    default:
+      return 999; // 未知カテゴリは最後
+  }
+}
+
+/// 共有カードの画像グリッド/アイテム名一覧用にカテゴリ順へ並べ替える。
+/// 同カテゴリ内は元の順番を維持（stable）。元リストは変更しない。
+List<WardrobeItem> sortShareCardItemsForGrid(List<WardrobeItem> items) {
+  final indexed = [
+    for (var i = 0; i < items.length; i++) (index: i, item: items[i]),
+  ];
+  indexed.sort((a, b) {
+    final aRank = shareCardCategoryRank(a.item.mainCategory);
+    final bRank = shareCardCategoryRank(b.item.mainCategory);
+    if (aRank != bRank) return aRank.compareTo(bRank);
+    return a.index.compareTo(b.index);
+  });
+  return [for (final e in indexed) e.item];
+}
+
 /// 共有カードの表示内容を統一して持つ Payload（Phase 5.36）。
 ///
 /// アイテム詳細 / 着用記録 / コーデ から生成し、`ShareCardContent` が描画する。
@@ -170,6 +215,9 @@ class ShareCardPayload {
     String? memo,
     String? weatherLabel,
   }) {
+    // 共有カード表示専用のカテゴリ順（元リスト・保存順は変更しない）。
+    final sorted = sortShareCardItemsForGrid(items);
+
     bool hasImage(WardrobeItem i) =>
         (i.imageStoragePath != null && i.imageStoragePath!.isNotEmpty) ||
         (i.thumbnailStoragePath != null && i.thumbnailStoragePath!.isNotEmpty) ||
@@ -177,17 +225,17 @@ class ShareCardPayload {
         (i.imageLocalPath != null && i.imageLocalPath!.isNotEmpty);
 
     WardrobeItem? primary;
-    for (final i in items) {
+    for (final i in sorted) {
       if (hasImage(i)) {
         primary = i;
         break;
       }
     }
-    primary ??= items.isNotEmpty ? items.first : null;
+    primary ??= sorted.isNotEmpty ? sorted.first : null;
 
-    // trend_tags は全アイテム横断で重複排除（保存順を維持）。
+    // trend_tags は全アイテム横断で重複排除（カテゴリ順に沿った順）。
     final tags = <String>[];
-    for (final i in items) {
+    for (final i in sorted) {
       for (final t in i.trendTags) {
         final v = t.trim();
         if (v.isNotEmpty && !tags.contains(v)) tags.add(v);
@@ -198,8 +246,8 @@ class ShareCardPayload {
       type: type,
       title: title,
       item: primary,
-      items: items,
-      itemNames: items
+      items: sorted,
+      itemNames: sorted
           .map((i) => (i.itemName != null && i.itemName!.trim().isNotEmpty)
               ? i.itemName!.trim()
               : i.mainCategory)

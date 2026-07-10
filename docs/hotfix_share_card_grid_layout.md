@@ -36,3 +36,11 @@
 
 - 天気の長文（weatherLabel は保持するがカードに描画しない）
 - カテゴリだけの羅列（itemNames は item.name 優先、fallback のみカテゴリ）
+
+## カテゴリ順ソート（追記 Hotfix）
+
+- 共有カード（コーデ/着用記録）の gridItems・itemNames・trend_tags 集約順は
+  `sortShareCardItemsForGrid` によるカテゴリ順:
+  アウター → トップス → ワンピース → ボトムス → 靴 → バッグ → 小物 → 雨具 → 防寒具 → その他 → 未知(最後)
+- 同カテゴリ内は元の順番を維持（stable）。元リスト・DB保存順・一覧表示順は変更しない。
+- アイテム単体カードは対象外。

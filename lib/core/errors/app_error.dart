@@ -49,12 +49,13 @@ class AiInvalidResponseError extends AppError {
       : super(code: 'AI_INVALID_RESPONSE');
 }
 
-/// 画像タグ付け補助の利用上限（Phase 5.32・クレジットとは別枠）。
-/// Free 30回 / Premium 1000回（登録上限と同数・累計）。
+/// 画像タグ付け補助の利用上限（Phase 5.32 / Hotfix・クレジットとは別枠）。
+/// 判定は「現在の登録アイテム数」（Free 30 / Premium 1000）。
+/// アイテムを削除して登録枠が空けば再度使える。
 class ImageTaggingLimitReachedError extends LimitReachedError {
   const ImageTaggingLimitReachedError(
-      [super.message = '画像入力補助の上限に達しました。手入力での登録は引き続き利用できます。'])
-      : super(code: 'IMAGE_TAGGING_LIMIT_REACHED');
+      [super.message = '登録できるアイテム数の上限に達しています。不要なアイテムを削除すると再度使えます。'])
+      : super(code: 'IMAGE_TAGGING_ITEM_LIMIT_REACHED');
 }
 
 /// 画像が大きすぎる（Phase 5.32・decode後1MB超）。

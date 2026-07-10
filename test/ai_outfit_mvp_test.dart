@@ -139,5 +139,46 @@ void main() {
       expect(find.text('もう1案'), findsOneWidget);
       expect(find.text('共有'), findsOneWidget);
     });
+
+    testWidgets('生成成功で成功SnackBarが出て、数秒後に自動で消える（Hotfix）',
+        (tester) async {
+      await tester.pumpWidget(const ProviderScope(
+        child: MaterialApp(home: AiOutfitScreen()),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('コーデを提案してもらう'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(); // SnackBar 表示フレーム
+
+      expect(find.text('AIコーデを作成しました'), findsOneWidget);
+
+      // 入場アニメを完了させてから duration を経過させる（タイマーは入場後に開始）。
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('AIコーデを作成しました'), findsNothing);
+    });
+
+    testWidgets('連続生成しても成功SnackBarは重ならない（Hotfix）', (tester) async {
+      await tester.pumpWidget(const ProviderScope(
+        child: MaterialApp(home: AiOutfitScreen()),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('コーデを提案してもらう'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump();
+      expect(find.text('AIコーデを作成しました'), findsOneWidget);
+
+      // もう1案（連続生成）: clearSnackBars で1つだけになる
+      await tester.tap(find.text('もう1案'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump();
+      expect(find.text('AIコーデを作成しました'), findsOneWidget);
+    });
   });
 }

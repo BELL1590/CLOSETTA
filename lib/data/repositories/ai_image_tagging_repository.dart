@@ -11,8 +11,8 @@ import '../../features/item_form/models/ai_image_tagging_candidate.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
 
-/// AI画像タグ付け（Phase 5.32・登録補助AI）。
-/// - AIクレジットは消費しない（上限は feature_usage_logs の累計回数）
+/// AI画像タグ付け（Phase 5.32 / Hotfix・登録補助AI）。
+/// - AIクレジットは消費しない（上限は「現在の登録アイテム数」で判定＝削除で回復）
 /// - 画像は縮小済み JPEG bytes を base64 で送る（1MB以下）
 /// - APIキー・base64画像はログに出さない
 class AiImageTaggingRepository {
@@ -77,9 +77,11 @@ class AiImageTaggingRepository {
   static Object mapTaggingError(
       String? code, Map<String, dynamic> map, int? status) {
     final message = (map['message'] ?? map['error'])?.toString();
-    if (code == 'IMAGE_TAGGING_LIMIT_REACHED' || status == 402) {
-      return ImageTaggingLimitReachedError(
-          message ?? '画像入力補助の上限に達しました。手入力での登録は引き続き利用できます。');
+    if (code == 'IMAGE_TAGGING_ITEM_LIMIT_REACHED' ||
+        code == 'IMAGE_TAGGING_LIMIT_REACHED' ||
+        status == 402) {
+      return ImageTaggingLimitReachedError(message ??
+          '登録できるアイテム数の上限に達しています。不要なアイテムを削除すると再度使えます。');
     }
     if (code == 'IMAGE_TOO_LARGE' || status == 413) {
       return ImageTooLargeError(message ?? '画像が大きすぎます（1MB以下にしてください）');
@@ -104,10 +106,12 @@ class AiImageTaggingRepository {
   AiImageTaggingCandidate _mockAnalyze() {
     final m = MockData.instance;
     final limit = m.user.isPremium ? 1000 : 30;
-    if (m.imageTaggingUsed >= limit) {
+    // 上限判定は「現在の登録アイテム数」（Hotfix）。累計回数では判定しない。
+    final currentItems = m.taggingItemCountOverride ?? m.items.length;
+    if (currentItems >= limit) {
       throw const ImageTaggingLimitReachedError();
     }
-    m.imageTaggingUsed++;
+    m.imageTaggingUsed++; // 記録用（監査/費用ログ相当・上限判定には使わない）
     return AiImageTaggingCandidate(
       name: '白いブラウス',
       category: 'トップス',
@@ -117,7 +121,8 @@ class AiImageTaggingRepository {
       scenes: const ['通勤', '休日'],
       memo: '軽い印象のトップスとして使いやすそうです',
       trendTags: const ['シアー素材'], // mock（Phase 5.34B・seed の active 相当）
-      used: m.imageTaggingUsed,
+      // used は「このアイテム登録後の枠使用数」を表す（Edge と同じ意味）。
+      used: currentItems + 1,
       limit: limit,
     );
   }

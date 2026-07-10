@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   tearDown(() {
     MockData.instance.imageTaggingUsed = 0;
+    MockData.instance.taggingItemCountOverride = null;
     MockData.instance.user =
         MockData.instance.user.copyWith(plan: 'free');
   });
@@ -80,35 +81,59 @@ void main() {
     final repo = AiImageTaggingRepository();
     final bytes = Uint8List.fromList(List.filled(100, 1));
 
-    test('解析で使用回数が増え、候補が返る（クレジットは減らない）', () async {
+    test('解析で候補が返り、記録が増える（クレジットは減らない）', () async {
       final creditBefore = MockData.instance.credit.total;
+      final expectedUsed = MockData.instance.items.length + 1;
       final c = await repo.analyzeImage(
           requestId: 'r1', imageBytes: bytes, mimeType: 'image/jpeg');
       expect(c.category, 'トップス');
-      expect(MockData.instance.imageTaggingUsed, 1);
-      expect(c.used, 1);
-      expect(c.limit, 30); // Free は 30回
+      expect(MockData.instance.imageTaggingUsed, 1); // 監査記録は増える
+      expect(c.limit, 30); // Free は 30点
+      expect(c.used, expectedUsed); // 登録枠の使用数（現在件数+1）
       // AIクレジットは非消費
       expect(MockData.instance.credit.total, creditBefore);
     });
 
-    test('Free 30回で上限（ImageTaggingLimitReachedError）', () async {
-      MockData.instance.imageTaggingUsed = 30;
+    test('Free 現在アイテム29点なら使える', () async {
+      MockData.instance.taggingItemCountOverride = 29;
+      final c = await repo.analyzeImage(
+          requestId: 'r2', imageBytes: bytes, mimeType: 'image/jpeg');
+      expect(c.limit, 30);
+      expect(c.used, 30);
+    });
+
+    test('Free 現在アイテム30点なら新規AI入力補助は使えない', () async {
+      MockData.instance.taggingItemCountOverride = 30;
       expect(
         () => repo.analyzeImage(
-            requestId: 'r2', imageBytes: bytes, mimeType: 'image/jpeg'),
+            requestId: 'r3', imageBytes: bytes, mimeType: 'image/jpeg'),
         throwsA(isA<ImageTaggingLimitReachedError>()),
       );
     });
 
-    test('Premium は 1000回まで', () async {
+    test('累計利用が30回以上でも、現在アイテム29点なら使える（累計非依存）', () async {
+      MockData.instance.imageTaggingUsed = 50;
+      MockData.instance.taggingItemCountOverride = 29;
+      final c = await repo.analyzeImage(
+          requestId: 'r4', imageBytes: bytes, mimeType: 'image/jpeg');
+      expect(c.limit, 30);
+    });
+
+    test('Premium 999点は使える / 1000点は使えない', () async {
       MockData.instance.user =
           MockData.instance.user.copyWith(plan: 'premium');
-      MockData.instance.imageTaggingUsed = 30; // Free 上限超でも通る
+      MockData.instance.taggingItemCountOverride = 999;
       final c = await repo.analyzeImage(
-          requestId: 'r3', imageBytes: bytes, mimeType: 'image/jpeg');
+          requestId: 'r5', imageBytes: bytes, mimeType: 'image/jpeg');
       expect(c.limit, 1000);
-      expect(c.used, 31);
+      expect(c.used, 1000);
+
+      MockData.instance.taggingItemCountOverride = 1000;
+      expect(
+        () => repo.analyzeImage(
+            requestId: 'r6', imageBytes: bytes, mimeType: 'image/jpeg'),
+        throwsA(isA<ImageTaggingLimitReachedError>()),
+      );
     });
   });
 
@@ -194,7 +219,7 @@ void main() {
       expect(find.text('春・夏'), findsOneWidget);
       expect(find.text('通勤・休日'), findsOneWidget);
       expect(find.text('白いブラウス'), findsOneWidget);
-      expect(find.text('画像入力補助 4 / 30回'), findsOneWidget);
+      expect(find.text('アイテム登録枠 4 / 30点'), findsOneWidget);
 
       await tester.tap(find.text('反映する'));
       expect(applied, true);

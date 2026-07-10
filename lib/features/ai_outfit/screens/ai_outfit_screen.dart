@@ -46,6 +46,19 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     super.dispose();
   }
 
+  /// SnackBar を短時間・重複なしで表示する（Hotfix: 通知残留・重なり防止）。
+  /// 既存の通知を消してから表示し、`duration` で自動消滅させる。
+  void _snack(ScaffoldMessengerState messenger, String text,
+      {int seconds = 4}) {
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(
+        content: Text(text),
+        duration: Duration(seconds: seconds),
+        behavior: SnackBarBehavior.floating,
+      ));
+  }
+
   Future<void> _generate() async {
     // 生成ボタンは AppButton(loading: _loading) のため、_loading 中のみ disabled。
     if (_loading) {
@@ -70,8 +83,7 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       debugPrint('[ai-outfit-ui] アイテム一覧の取得に失敗（事前チェック中断）: $e');
       debugPrint('$st');
       if (mounted) {
-        messenger.showSnackBar(const SnackBar(
-            content: Text('アイテム一覧を取得できませんでした。通信状態を確認してもう一度お試しください。')));
+        _snack(messenger, 'アイテム一覧を取得できませんでした。通信状態を確認してもう一度お試しください。');
       }
       return;
     }
@@ -81,11 +93,11 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     if (owned.length < _minItems) {
       debugPrint('[ai-outfit-ui] アイテム不足のため生成中止（クレジット消費なし）: '
           '現在${owned.length}件 / 必要$_minItems件');
-      messenger.showSnackBar(SnackBar(
-        content: Text('AIコーデを作るには、もう少しアイテム登録が必要です。\n'
-            '現在${owned.length}件・あと${_minItems - owned.length}件。'
-            'トップス・ボトムス・靴などを登録してからお試しください。'),
-      ));
+      _snack(
+          messenger,
+          'AIコーデを作るには、もう少しアイテム登録が必要です。\n'
+          '現在${owned.length}件・あと${_minItems - owned.length}件。'
+          'トップス・ボトムス・靴などを登録してからお試しください。');
       return;
     }
 
@@ -116,13 +128,15 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       analytics.log(AppEvents.aiOutfitGenerated,
           properties: {'scene': _scene, 'score': result.score});
       setState(() => _result = result);
+      // 成功通知は短時間で自動消滅（2秒・重複なし）。
+      if (mounted) _snack(messenger, 'AIコーデを作成しました', seconds: 2);
     } on NotEnoughItemsError catch (e) {
       debugPrint('[ai-outfit-ui] サーバー側アイテム不足: ${e.message}');
       if (mounted) {
-        messenger.showSnackBar(const SnackBar(
-          content: Text('AIコーデを作るには、もう少しアイテム登録が必要です。\n'
-              'トップス・ボトムス・靴などを登録してからお試しください。'),
-        ));
+        _snack(
+            messenger,
+            'AIコーデを作るには、もう少しアイテム登録が必要です。\n'
+            'トップス・ボトムス・靴などを登録してからお試しください。');
       }
     } on InsufficientCreditError catch (e) {
       // 残高不足（消費されていない）。簡易案内（本格Paywallは別Phase・§3-4）。
@@ -130,11 +144,11 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       debugPrint('[ai-outfit-ui] クレジット不足: ${e.message} '
           '現在残高=${balance?.total ?? '不明'}');
       if (mounted) {
-        messenger.showSnackBar(SnackBar(
-          content: Text('AIクレジットが不足しています'
-              '${balance != null ? '（残り${balance.total}回）' : ''}。\n'
-              'リワードで回復するか、今後追加予定のプランをご利用ください。'),
-        ));
+        _snack(
+            messenger,
+            'AIクレジットが不足しています'
+            '${balance != null ? '（残り${balance.total}回）' : ''}。\n'
+            'リワードで回復するか、今後追加予定のプランをご利用ください。');
       }
     } on AiProviderError catch (e) {
       // プロバイダー障害（モデル404等）。サーバー側で返却済み → 残高表示を更新
@@ -142,20 +156,20 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
           '${e.message} reason=${e.reason}');
       invalidateAiCreditState(container);
       if (mounted) {
-        messenger.showSnackBar(const SnackBar(
-          content: Text('AIプロバイダーに接続できませんでした。\n'
-              'AIクレジットは返却されました。時間をおいてもう一度お試しください。'),
-        ));
+        _snack(
+            messenger,
+            'AIプロバイダーに接続できませんでした。\n'
+            'AIクレジットは返却されました。時間をおいてもう一度お試しください。');
       }
     } on AiInvalidResponseError catch (e) {
       // サーバー側で返却済み → 残高表示を更新
       debugPrint('[ai-outfit-ui] AI応答不正（クレジット返却済み）: ${e.message}');
       invalidateAiCreditState(container);
       if (mounted) {
-        messenger.showSnackBar(const SnackBar(
-          content: Text('AIコーデの作成に失敗しました。\n'
-              'AIクレジットは返却されました。時間をおいてもう一度お試しください。'),
-        ));
+        _snack(
+            messenger,
+            'AIコーデの作成に失敗しました。\n'
+            'AIクレジットは返却されました。時間をおいてもう一度お試しください。');
       }
     } catch (e, st) {
       // 通信失敗等。返却状況は不明なので残高を再取得して案内。
@@ -163,8 +177,7 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       debugPrint('$st');
       invalidateAiCreditState(container);
       if (mounted) {
-        messenger.showSnackBar(
-            SnackBar(content: Text('生成に失敗しました: ${humanizeError(e)}')));
+        _snack(messenger, '生成に失敗しました: ${humanizeError(e)}');
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -201,6 +214,7 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     final outfitRepo = ref.read(outfitRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
     final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final id = await outfitRepo.saveAiOutfit(_result!, scene: _scene);
       analytics.log(AppEvents.aiOutfitSaved);
@@ -208,9 +222,13 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       if (!mounted) return;
       if (mounted) {
         final itemIds = _result!.items.map((e) => e.itemId).toList();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        // 既存通知を消してから表示（重なり防止）。操作用アクション付きのため 4 秒。
+        messenger
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(
             content: const Text('コーデを保存しました'),
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
             action: SnackBarAction(
               label: '着用記録',
               onPressed: () => context.push(RouteNames.wearLog, extra: {
@@ -218,13 +236,11 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
                 'item_ids': itemIds,
               }),
             ),
-          ),
-        );
+          ));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('保存に失敗しました: $e')));
+        _snack(messenger, '保存に失敗しました: $e');
       }
     }
   }

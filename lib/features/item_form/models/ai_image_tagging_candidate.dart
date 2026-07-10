@@ -14,7 +14,7 @@ class AiImageTaggingCandidate {
   final List<String> trendTags;
   final List<String> warnings;
 
-  /// 使用回数（今回を含む累計） / 上限。
+  /// 登録枠の使用数（この登録を含む・Free 30 / Premium 1000）と上限。
   final int used;
   final int limit;
 

@@ -42,7 +42,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('使用状況'), findsOneWidget);
-    expect(find.text('10 / 30 件'), findsOneWidget);
+    // Hotfix: アイテム登録枠を主表示（「画像入力補助 n / 30回」は廃止）
+    expect(find.text('アイテム登録数'), findsOneWidget);
+    expect(find.text('10 / 30点'), findsOneWidget);
+    expect(find.text('AI入力補助は登録枠内で利用できます'), findsOneWidget);
+    expect(find.textContaining('画像入力補助'), findsNothing);
+    expect(find.textContaining('/ 30回'), findsNothing);
     // Phase 5.21：購入予定メモ数（Free 20件）
     expect(find.text('購入予定メモ'), findsOneWidget);
     expect(find.text('2 / 20 件'), findsOneWidget);
@@ -61,7 +66,7 @@ void main() {
     ]));
     await tester.pumpAndSettle();
 
-    expect(find.text('180 / 1000 件'), findsOneWidget);
+    expect(find.text('180 / 1000点'), findsOneWidget);
     expect(find.text('5 / 200 件'), findsOneWidget);
     expect(find.text('プレミアム'), findsOneWidget);
     expect(find.text('プレミアム機能は準備中です'), findsNothing);

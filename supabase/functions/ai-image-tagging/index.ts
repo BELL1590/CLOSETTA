@@ -7,8 +7,9 @@
 // 服の画像から登録候補（カテゴリ/サブカテゴリ/色/季節/シーン/名前/メモ）を
 // Gemini Vision で推定する「登録補助AI」。
 //  - AIクレジットは消費しない（consume/refund は使わない）
-//  - 利用記録は feature_usage_logs（feature_name=image_tagging）
-//  - 上限: Free 30回 / Premium 1000回（登録上限と同数・累計）
+//  - 利用記録は feature_usage_logs（feature_name=image_tagging・監査/費用用）
+//  - 上限: Free 30 / Premium 1000。判定は「現在の登録アイテム数」で行う
+//    （累計利用回数では判定しない。削除で枠が空けば再利用できる）
 //  - 自動保存しない（候補を返すだけ。反映はユーザー確認後に Flutter 側）
 //  - APIキー・base64画像・signed URL はログに出さない
 // =============================================================
@@ -322,7 +323,9 @@ Deno.serve(async (req) => {
   const source =
     (body.context?.source ?? "wardrobe_item_form").toString().slice(0, 64);
 
-  // 3) plan と利用回数（累計）で上限判定
+  // 3) plan と「現在の登録アイテム数」で上限判定（Hotfix）。
+  //    累計利用回数（feature_usage_logs）ではなく wardrobe_items の現在件数で判定するため、
+  //    アイテムを削除して枠が空けば AI 入力補助を再度使える。
   const service = createClient(supabaseUrl, serviceKey);
   const planStart = mark();
   const { data: userRow } = await service
@@ -331,25 +334,25 @@ Deno.serve(async (req) => {
   const plan = (userRow?.plan as string) ?? "free";
   const limit = plan === "premium" ? PREMIUM_LIMIT : FREE_LIMIT;
 
+  // 現在の登録アイテム数（アーカイブ済みは除外＝アプリの登録枠と同じ数え方）。
   const countStart = mark();
   const { count, error: countErr } = await service
-    .from("feature_usage_logs")
+    .from("wardrobe_items")
     .select("*", { count: "exact", head: true })
     .eq("user_id", userId)
-    .eq("feature_name", FEATURE);
+    .eq("is_archived", false);
   countMs = mark() - countStart;
   if (countErr) {
-    console.error("[ai-image-tagging] usage count failed:", countErr.message);
+    console.error("[ai-image-tagging] item count failed:", countErr.message);
     return json({ success: false, code: "INTERNAL_ERROR" }, 500);
   }
   const used = count ?? 0;
   if (used >= limit) {
     return json({
       success: false,
-      code: "IMAGE_TAGGING_LIMIT_REACHED",
-      message: plan === "premium"
-        ? "画像入力補助の上限に達しました。手入力での登録は引き続き利用できます。"
-        : "無料プランの画像入力補助は30回までです。手入力での登録は引き続き利用できます。",
+      code: "IMAGE_TAGGING_ITEM_LIMIT_REACHED",
+      message:
+        "登録できるアイテム数の上限に達しています。不要なアイテムを削除すると再度使えます。",
       usage: { used, limit },
     }, 402);
   }

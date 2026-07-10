@@ -69,7 +69,7 @@ class AiTaggingCandidatePreview extends StatelessWidget {
         ],
         if (c.limit > 0) ...[
           const SizedBox(height: 8),
-          Text('画像入力補助 ${c.used} / ${c.limit}回',
+          Text('アイテム登録枠 ${c.used} / ${c.limit}点',
               style:
                   const TextStyle(fontSize: 11, color: AppColors.textSub)),
         ],

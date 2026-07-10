@@ -93,12 +93,12 @@ void main() {
 
   group('ShareCardContent', () {
     testWidgets('trend_tags があればトレンド行を表示する', (tester) async {
-      await tester.pumpWidget(_wrap(ShareCardContent(
+      await tester.pumpWidget(_wrap(const ShareCardContent(
         payload: ShareCardPayload(
           type: ShareCardType.item,
           title: '白シャツ',
           subtitle: 'トップス / シャツ',
-          trendTags: const ['シアー素材', 'リネン'],
+          trendTags: ['シアー素材', 'リネン'],
         ),
       )));
       expect(find.text('白シャツ'), findsOneWidget);

@@ -37,8 +37,12 @@ class MockData {
   final Map<String, String> aiConsumedBuckets = {};
   final Set<String> aiRefundedRequests = {};
 
-  /// 画像タグ付け補助の累計使用回数（Phase 5.32・クレジット非消費）。
+  /// 画像タグ付け補助の累計使用回数（Phase 5.32・クレジット非消費・監査用）。
   int imageTaggingUsed = 0;
+
+  /// テスト用: AI入力補助の上限判定に使う「現在の登録アイテム数」を上書きする。
+  /// null なら `items.length` を使う（Hotfix・アイテム数連動の上限判定を検証するため）。
+  int? taggingItemCountOverride;
 
   // --- 天気（埼玉県 さいたま市＝県庁所在地）---
   WeatherForecast weather = const WeatherForecast(

@@ -56,21 +56,17 @@ class _UsageContent extends ConsumerWidget {
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
 
-          _row('登録アイテム', svc.itemLabel(summary), summary.itemUsageRate),
+          _row('アイテム登録数', '${summary.itemCount} / ${summary.maxItems}点',
+              summary.itemUsageRate),
+          const SizedBox(height: 6),
+          // Hotfix: AI入力補助は累計回数ではなく登録枠に連動する。
+          const Text('AI入力補助は登録枠内で利用できます',
+              style: TextStyle(color: AppColors.textSub, fontSize: 12)),
           const SizedBox(height: 12),
 
           // Phase 5.21：購入予定メモ数（画像容量は表示しない）
           _row('購入予定メモ', svc.purchaseMemoLabel(summary),
               summary.memoUsageRate),
-          const SizedBox(height: 12),
-
-          // Phase 5.32：AI画像タグ付け補助（クレジットとは別枠・累計）
-          _row(
-              '画像入力補助',
-              '${summary.imageTaggingCount} / ${summary.maxImageTagging}回',
-              summary.maxImageTagging <= 0
-                  ? 0
-                  : summary.imageTaggingCount / summary.maxImageTagging),
           const SizedBox(height: 12),
 
           Row(

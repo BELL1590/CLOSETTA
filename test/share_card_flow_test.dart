@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:closetta/data/models/share_card_payload.dart';
 import 'package:closetta/data/models/wardrobe_item.dart';
@@ -33,6 +34,16 @@ WardrobeItem _item({
 Widget _wrap(Widget child) => ProviderScope(
       child: MaterialApp(home: Scaffold(body: child)),
     );
+
+/// 1x1 の最小 PNG（画像プロバイダのテスト用）。
+Uint8List _tinyPng() => Uint8List.fromList(const [
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+      0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+      0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+      0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ]);
 
 void main() {
   group('ShareCardPayload', () {
@@ -89,28 +100,63 @@ void main() {
       );
       expect(ShareCardPayload.fromItem(_item()).displayTrendTags, isEmpty);
     });
+
+    test('画像パス/URL の getter を保持する', () {
+      const withPath = WardrobeItem(
+        id: 'p1',
+        userId: 'u1',
+        mainCategory: 'トップス',
+        imageStoragePath: 'user/p1.jpg',
+      );
+      final p = ShareCardPayload.fromItem(withPath);
+      expect(p.imageStoragePath, 'user/p1.jpg');
+      expect(p.imageUrl, isNull);
+
+      const withUrl = WardrobeItem(
+        id: 'p2',
+        userId: 'u1',
+        mainCategory: 'トップス',
+        imageUrl: 'https://example.com/p2.jpg',
+      );
+      final p2 = ShareCardPayload.fromItem(withUrl);
+      expect(p2.imageUrl, 'https://example.com/p2.jpg');
+      expect(p2.imageStoragePath, isNull);
+    });
   });
 
   group('ShareCardContent', () {
-    testWidgets('trend_tags があればトレンド行を表示する', (tester) async {
+    testWidgets('trend_tags があればピルで表示する（# 付き）', (tester) async {
       await tester.pumpWidget(_wrap(const ShareCardContent(
         payload: ShareCardPayload(
           type: ShareCardType.item,
           title: '白シャツ',
           subtitle: 'トップス / シャツ',
+          category: 'トップス',
+          subCategory: 'シャツ',
+          colors: ['白'],
+          seasons: ['春', '夏'],
           trendTags: ['シアー素材', 'リネン'],
         ),
       )));
       expect(find.text('白シャツ'), findsOneWidget);
-      expect(find.textContaining('トレンド:'), findsOneWidget);
-      expect(find.textContaining('シアー素材'), findsOneWidget);
+      expect(find.text('#シアー素材'), findsOneWidget);
+      expect(find.text('#リネン'), findsOneWidget);
+      // カテゴリ・色・季節も表示される
+      expect(find.text('トップス / シャツ'), findsOneWidget);
+      expect(find.text('白'), findsOneWidget);
+      expect(find.text('春'), findsOneWidget);
+      // CLOSETTA 透かし
+      expect(find.text('my closet, my style.'), findsOneWidget);
+      expect(find.text('#CLOSETTA'), findsOneWidget);
     });
 
     testWidgets('trend_tags が空ならトレンド行を表示しない', (tester) async {
       await tester.pumpWidget(_wrap(const ShareCardContent(
         payload: ShareCardPayload(type: ShareCardType.item, title: 'バッグ'),
       )));
-      expect(find.textContaining('トレンド:'), findsNothing);
+      expect(find.text('🔥'), findsNothing);
+      expect(find.textContaining('#'), findsWidgets); // #CLOSETTA は出る
+      expect(find.text('#シアー素材'), findsNothing);
     });
 
     testWidgets('trend_tags は4件以上でも3件までしか出さない', (tester) async {
@@ -121,17 +167,29 @@ void main() {
           trendTags: ['タグ1', 'タグ2', 'タグ3', 'タグ4'],
         ),
       )));
-      expect(find.textContaining('タグ3'), findsOneWidget);
-      expect(find.textContaining('タグ4'), findsNothing);
+      expect(find.text('#タグ3'), findsOneWidget);
+      expect(find.text('#タグ4'), findsNothing);
     });
 
-    testWidgets('画像がなくてもカードを描画できる（クラッシュしない）', (tester) async {
+    testWidgets('画像なし（image=null）でも placeholder で描画できる', (tester) async {
       await tester.pumpWidget(_wrap(const ShareCardContent(
         payload: ShareCardPayload(type: ShareCardType.item, title: '画像なし'),
       )));
       expect(find.text('画像なし'), findsOneWidget);
       expect(find.byIcon(Icons.checkroom), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('image を渡すと Image ウィジェットで表示する', (tester) async {
+      final img = MemoryImage(_tinyPng());
+      await tester.pumpWidget(_wrap(ShareCardContent(
+        payload: const ShareCardPayload(type: ShareCardType.item, title: '画像あり'),
+        image: img,
+      )));
+      final images = tester.widgetList<Image>(find.byType(Image));
+      expect(images.any((w) => identical(w.image, img)), isTrue);
+      // placeholder アイコンは出ない
+      expect(find.byIcon(Icons.checkroom), findsNothing);
     });
   });
 
@@ -189,6 +247,21 @@ void main() {
       final render =
           read('lib/domain/services/share_card_render_service.dart');
       expect(render.contains('Share.shareXFiles'), true);
+    });
+
+    test('キャプチャ前に画像を precache して安定化する', () {
+      final sheet = read('lib/features/share_card/share_card_sheet.dart');
+      expect(sheet.contains('precacheImage'), true);
+      // 署名付きURLを解決してから使う（storagePath→signed URL）
+      expect(sheet.contains('wardrobeSignedUrlProvider'), true);
+      // 画像読み込み失敗でも共有を継続する（catch）
+      expect(sheet.contains('画像読み込み失敗でも継続'), true);
+    });
+
+    test('共有時に AI を呼ばない（share-card-text / generateText 不使用）', () {
+      final sheet = read('lib/features/share_card/share_card_sheet.dart');
+      expect(sheet.contains('generateText'), false);
+      expect(sheet.contains('share-card-text'), false);
     });
 
     test('共有カード導線に「準備中」文言が残っていない', () {

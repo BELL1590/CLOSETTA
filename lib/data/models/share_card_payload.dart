@@ -48,6 +48,29 @@ class ShareCardPayload {
   List<String> get displayTrendTags =>
       trendTags.where((t) => t.trim().isNotEmpty).take(3).toList();
 
+  /// 代表アイテムの Storage パス（詳細画像優先→サムネイル）。署名付きURL解決に使う。
+  String? get imageStoragePath {
+    final it = item;
+    if (it == null) return null;
+    final p = it.imageStoragePath;
+    if (p != null && p.isNotEmpty) return p;
+    final t = it.thumbnailStoragePath;
+    if (t != null && t.isNotEmpty) return t;
+    return null;
+  }
+
+  /// 旧来のネットワーク画像 URL（あれば）。
+  String? get imageUrl =>
+      (item?.imageUrl != null && item!.imageUrl!.isNotEmpty)
+          ? item!.imageUrl
+          : null;
+
+  /// 端末ローカル画像パス（登録直後プレビュー等）。
+  String? get imageLocalPath =>
+      (item?.imageLocalPath != null && item!.imageLocalPath!.isNotEmpty)
+          ? item!.imageLocalPath
+          : null;
+
   /// アイテム詳細の共有カード。
   factory ShareCardPayload.fromItem(WardrobeItem item) {
     final name = (item.itemName != null && item.itemName!.trim().isNotEmpty)

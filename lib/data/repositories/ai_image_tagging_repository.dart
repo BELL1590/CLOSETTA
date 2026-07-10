@@ -11,8 +11,14 @@ import '../../features/item_form/models/ai_image_tagging_candidate.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
 
+/// AI画像タグ付けの実行モード（Hotfix）。
+/// - create: 新規登録。現在の登録アイテム数で上限判定する。
+/// - edit: 既存アイテムの再解析。本人所有なら上限判定をスキップ（Edge で所有確認）。
+enum AiImageTaggingMode { create, edit }
+
 /// AI画像タグ付け（Phase 5.32 / Hotfix・登録補助AI）。
 /// - AIクレジットは消費しない（上限は「現在の登録アイテム数」で判定＝削除で回復）
+/// - 編集（本人所有）は上限をスキップ（mode=edit + itemId を送る）
 /// - 画像は縮小済み JPEG bytes を base64 で送る（1MB以下）
 /// - APIキー・base64画像はログに出さない
 class AiImageTaggingRepository {
@@ -23,21 +29,28 @@ class AiImageTaggingRepository {
     required String requestId,
     required Uint8List imageBytes,
     required String mimeType,
+    AiImageTaggingMode mode = AiImageTaggingMode.create,
+    String? itemId,
   }) async {
-    if (Env.useMock) return _mockAnalyze();
+    // edit は既存アイテムの再解析。itemId は必須（Edge で本人所有を確認）。
+    final isEdit = mode == AiImageTaggingMode.edit;
+    if (Env.useMock) return _mockAnalyze(isEdit: isEdit, itemId: itemId);
 
     if (imageBytes.length > maxImageBytes) {
       throw const ImageTooLargeError();
     }
     try {
       debugPrint('[image-tagging] invoke ai-image-tagging '
-          'requestId=$requestId bytes=${imageBytes.length} mime=$mimeType');
+          'requestId=$requestId mode=${mode.name} itemId=${itemId ?? '-'} '
+          'bytes=${imageBytes.length} mime=$mimeType');
       final fnSw = Stopwatch()..start();
       final res = await SupabaseClientProvider.client.functions
           .invoke('ai-image-tagging', body: {
         'requestId': requestId,
         'imageBase64': base64Encode(imageBytes),
         'mimeType': mimeType,
+        'mode': isEdit ? 'edit' : 'create',
+        'itemId': isEdit ? itemId : null,
         'context': {'source': 'wardrobe_item_form'},
       });
       fnSw.stop();
@@ -77,6 +90,9 @@ class AiImageTaggingRepository {
   static Object mapTaggingError(
       String? code, Map<String, dynamic> map, int? status) {
     final message = (map['message'] ?? map['error'])?.toString();
+    if (code == 'IMAGE_TAGGING_ITEM_NOT_OWNED' || status == 403) {
+      return ImageTaggingItemNotOwnedError(message ?? 'このアイテムを編集できません。');
+    }
     if (code == 'IMAGE_TAGGING_ITEM_LIMIT_REACHED' ||
         code == 'IMAGE_TAGGING_LIMIT_REACHED' ||
         status == 402) {
@@ -103,12 +119,20 @@ class AiImageTaggingRepository {
   }
 
   // ---- モック（Env.useMock 時） ----
-  AiImageTaggingCandidate _mockAnalyze() {
+  AiImageTaggingCandidate _mockAnalyze({bool isEdit = false, String? itemId}) {
     final m = MockData.instance;
     final limit = m.user.isPremium ? 1000 : 30;
     // 上限判定は「現在の登録アイテム数」（Hotfix）。累計回数では判定しない。
     final currentItems = m.taggingItemCountOverride ?? m.items.length;
-    if (currentItems >= limit) {
+    if (isEdit) {
+      // 編集は本人所有の既存アイテム再解析。itemId 必須・所有確認（他人/未存在は拒否）。
+      final owned =
+          itemId != null && m.items.any((i) => i.id == itemId && !i.isArchived);
+      if (!owned) {
+        throw const ImageTaggingItemNotOwnedError();
+      }
+      // 上限判定はスキップ（枠が満杯でも再解析できる）。
+    } else if (currentItems >= limit) {
       throw const ImageTaggingLimitReachedError();
     }
     m.imageTaggingUsed++; // 記録用（監査/費用ログ相当・上限判定には使わない）

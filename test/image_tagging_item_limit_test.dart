@@ -39,4 +39,40 @@ void main() {
       expect(fn.contains('refund_ai_credit'), false);
     });
   });
+
+  group('ai-image-tagging: 編集時は上限スキップ（本人所有確認）', () {
+    test('mode を parse し、未指定は create（後方互換）', () {
+      expect(fn.contains('body.mode === "edit" ? "edit" : "create"'), true);
+    });
+
+    test('edit は本人所有確認（user_id 一致・is_archived=false）を行う', () {
+      expect(fn.contains('if (mode === "edit")'), true);
+      // 所有確認クエリ（id + user_id + is_archived）
+      expect(fn.contains('.eq("id", itemId)'), true);
+      expect(fn.contains('.eq("user_id", userId)'), true);
+      expect(fn.contains('editAllowed = true'), true);
+    });
+
+    test('itemId なし / 未所有は 403 で拒否', () {
+      expect(fn.contains('IMAGE_TAGGING_ITEM_NOT_OWNED'), true);
+      expect(fn.contains('}, 403)'), true);
+    });
+
+    test('上限判定は create のみ（editAllowed ならスキップ）', () {
+      expect(fn.contains('if (!editAllowed && used >= limit)'), true);
+    });
+
+    test('mode はログに出す（itemId は可・秘密情報は出さない）', () {
+      expect(fn.contains('mode=\${mode}'), true);
+      // JWT / service_role / base64 はログに出さない
+      final logLines = fn
+          .split('\n')
+          .where((l) =>
+              l.contains('console.log') || l.contains('console.error'))
+          .join('\n');
+      for (final secret in ['jwt', 'serviceKey', 'imageBase64', 'apiKey']) {
+        expect(logLines.contains(secret), false, reason: secret);
+      }
+    });
+  });
 }

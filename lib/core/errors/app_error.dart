@@ -51,11 +51,18 @@ class AiInvalidResponseError extends AppError {
 
 /// 画像タグ付け補助の利用上限（Phase 5.32 / Hotfix・クレジットとは別枠）。
 /// 判定は「現在の登録アイテム数」（Free 30 / Premium 1000）。
-/// アイテムを削除して登録枠が空けば再度使える。
+/// アイテムを削除して登録枠が空けば再度使える。編集（本人所有）は上限をスキップ。
 class ImageTaggingLimitReachedError extends LimitReachedError {
   const ImageTaggingLimitReachedError(
       [super.message = '登録できるアイテム数の上限に達しています。不要なアイテムを削除すると再度使えます。'])
       : super(code: 'IMAGE_TAGGING_ITEM_LIMIT_REACHED');
+}
+
+/// 編集対象アイテムを本人が所有していない（他人/未存在/アーカイブ済み）。
+/// Edge Function の 403 IMAGE_TAGGING_ITEM_NOT_OWNED に対応（Hotfix）。
+class ImageTaggingItemNotOwnedError extends AppError {
+  const ImageTaggingItemNotOwnedError([super.message = 'このアイテムを編集できません。'])
+      : super(code: 'IMAGE_TAGGING_ITEM_NOT_OWNED');
 }
 
 /// 画像が大きすぎる（Phase 5.32・decode後1MB超）。

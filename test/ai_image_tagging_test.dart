@@ -75,6 +75,14 @@ void main() {
       expect(AiImageTaggingRepository.mapTaggingError(null, {}, 422),
           isA<AiInvalidResponseError>());
     });
+    test('403 / ITEM_NOT_OWNED → ImageTaggingItemNotOwnedError', () {
+      expect(
+          AiImageTaggingRepository.mapTaggingError(
+              'IMAGE_TAGGING_ITEM_NOT_OWNED', {}, 403),
+          isA<ImageTaggingItemNotOwnedError>());
+      expect(AiImageTaggingRepository.mapTaggingError(null, {}, 403),
+          isA<ImageTaggingItemNotOwnedError>());
+    });
   });
 
   group('AiImageTaggingRepository（mock）', () {
@@ -102,12 +110,51 @@ void main() {
       expect(c.used, 30);
     });
 
-    test('Free 現在アイテム30点なら新規AI入力補助は使えない', () async {
+    test('Free 現在アイテム30点なら新規AI入力補助は使えない（create）', () async {
       MockData.instance.taggingItemCountOverride = 30;
       expect(
         () => repo.analyzeImage(
             requestId: 'r3', imageBytes: bytes, mimeType: 'image/jpeg'),
         throwsA(isA<ImageTaggingLimitReachedError>()),
+      );
+    });
+
+    test('編集は本人所有itemIdなら上限到達中でも使える（edit）', () async {
+      MockData.instance.taggingItemCountOverride = 30; // 上限到達
+      final ownId = MockData.instance.items.first.id;
+      final c = await repo.analyzeImage(
+        requestId: 'r3e',
+        imageBytes: bytes,
+        mimeType: 'image/jpeg',
+        mode: AiImageTaggingMode.edit,
+        itemId: ownId,
+      );
+      expect(c.category, 'トップス');
+      expect(c.limit, 30);
+    });
+
+    test('編集で itemId なしは拒否（ItemNotOwned）', () async {
+      MockData.instance.taggingItemCountOverride = 5;
+      expect(
+        () => repo.analyzeImage(
+            requestId: 'r3n',
+            imageBytes: bytes,
+            mimeType: 'image/jpeg',
+            mode: AiImageTaggingMode.edit),
+        throwsA(isA<ImageTaggingItemNotOwnedError>()),
+      );
+    });
+
+    test('編集で他人/存在しない itemId は拒否（ItemNotOwned）', () async {
+      MockData.instance.taggingItemCountOverride = 5;
+      expect(
+        () => repo.analyzeImage(
+            requestId: 'r3x',
+            imageBytes: bytes,
+            mimeType: 'image/jpeg',
+            mode: AiImageTaggingMode.edit,
+            itemId: 'not-a-real-id'),
+        throwsA(isA<ImageTaggingItemNotOwnedError>()),
       );
     });
 

@@ -10,6 +10,8 @@
 //  - 利用記録は feature_usage_logs（feature_name=image_tagging・監査/費用用）
 //  - 上限: Free 30 / Premium 1000。判定は「現在の登録アイテム数」で行う
 //    （累計利用回数では判定しない。削除で枠が空けば再利用できる）
+//  - mode=edit（本人所有の既存アイテム再解析）は上限判定をスキップする。
+//    所有確認は Edge 側で必須（他人/未存在/アーカイブ済みは 403 で拒否）。
 //  - 自動保存しない（候補を返すだけ。反映はユーザー確認後に Flutter 側）
 //  - APIキー・base64画像・signed URL はログに出さない
 // =============================================================
@@ -254,8 +256,8 @@ Deno.serve(async (req) => {
   // 段階別の内訳を1行で出す（requestId 単位・秘密情報なし）。
   const logPerf = (model: string, outcome: string) => {
     console.log(
-      `[perf][ai-image-tagging] requestId=${requestId} model=${model} ` +
-        `outcome=${outcome} auth_ms=${r(authMs)} ` +
+      `[perf][ai-image-tagging] requestId=${requestId} mode=${mode} ` +
+        `model=${model} outcome=${outcome} auth_ms=${r(authMs)} ` +
         `plan_usage_ms=${r(planMs + countMs)} usage_count_ms=${r(countMs)} ` +
         `usage_insert_ms=${r(insertMs)} gemini_ms=${r(geminiMs)} ` +
         `parse_ms=${r(parseMs)} total_ms=${r(performance.now() - t0)}`,
@@ -284,6 +286,8 @@ Deno.serve(async (req) => {
     requestId?: string;
     imageBase64?: string;
     mimeType?: string;
+    mode?: string;
+    itemId?: string;
     context?: { source?: string };
   } = {};
   try {
@@ -296,6 +300,12 @@ Deno.serve(async (req) => {
       400,
     );
   }
+  // 新規登録 / 編集の区別（後方互換: 未指定は create / null）。
+  const mode = body.mode === "edit" ? "edit" : "create";
+  const itemId =
+    typeof body.itemId === "string" && body.itemId.trim().length > 0
+      ? body.itemId.trim().slice(0, 64)
+      : null;
   const mimeType = (body.mimeType ?? "").trim().toLowerCase();
   if (!ALLOWED_MIME.includes(mimeType)) {
     return json({
@@ -334,7 +344,40 @@ Deno.serve(async (req) => {
   const plan = (userRow?.plan as string) ?? "free";
   const limit = plan === "premium" ? PREMIUM_LIMIT : FREE_LIMIT;
 
+  // mode=edit は「本人所有の既存アイテムの再解析」なので、上限判定をスキップする。
+  // ただし所有確認は必ず Edge 側で行う（他人/存在しない/アーカイブ済みは拒否）。
+  let editAllowed = false;
+  if (mode === "edit") {
+    if (!itemId) {
+      return json({
+        success: false,
+        code: "IMAGE_TAGGING_ITEM_NOT_OWNED",
+        message: "このアイテムを編集できません。",
+      }, 403);
+    }
+    const { data: ownRow, error: ownErr } = await service
+      .from("wardrobe_items")
+      .select("id")
+      .eq("id", itemId)
+      .eq("user_id", userId)
+      .eq("is_archived", false)
+      .maybeSingle();
+    if (ownErr) {
+      console.error("[ai-image-tagging] ownership check failed:", ownErr.message);
+      return json({ success: false, code: "INTERNAL_ERROR" }, 500);
+    }
+    if (!ownRow) {
+      return json({
+        success: false,
+        code: "IMAGE_TAGGING_ITEM_NOT_OWNED",
+        message: "このアイテムを編集できません。",
+      }, 403);
+    }
+    editAllowed = true;
+  }
+
   // 現在の登録アイテム数（アーカイブ済みは除外＝アプリの登録枠と同じ数え方）。
+  // create 時のみ上限判定（edit で本人所有が確認できた場合はスキップ）。
   const countStart = mark();
   const { count, error: countErr } = await service
     .from("wardrobe_items")
@@ -347,7 +390,7 @@ Deno.serve(async (req) => {
     return json({ success: false, code: "INTERNAL_ERROR" }, 500);
   }
   const used = count ?? 0;
-  if (used >= limit) {
+  if (!editAllowed && used >= limit) {
     return json({
       success: false,
       code: "IMAGE_TAGGING_ITEM_LIMIT_REACHED",
@@ -511,7 +554,8 @@ Deno.serve(async (req) => {
       .slice(0, 5)
     : [];
 
-  console.log(`[ai-image-tagging] requestId=${requestId} ok ` +
+  console.log(`[ai-image-tagging] requestId=${requestId} mode=${mode} ` +
+    `itemId=${itemId ?? "-"} ok ` +
     `category=${category} trendTags=${trendTags.length}`);
   logPerf(cfg.model, "success");
 

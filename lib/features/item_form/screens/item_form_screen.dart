@@ -15,6 +15,7 @@ import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/usage_summary.dart';
 import '../../../data/models/wardrobe_item.dart';
+import '../../../data/repositories/ai_image_tagging_repository.dart';
 import '../../../shared/services/image_compression_service.dart';
 import '../../../shared/services/image_pick_service.dart';
 import '../../../shared/services/wardrobe_image_storage_service.dart';
@@ -304,6 +305,11 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         requestId: requestId,
         imageBytes: compressed.bytes,
         mimeType: compressed.mimeType,
+        // 編集（既存アイテム）は本人所有の再解析として上限をスキップさせる。
+        mode: _isEdit
+            ? AiImageTaggingMode.edit
+            : AiImageTaggingMode.create,
+        itemId: _isEdit ? widget.item!.id : null,
       );
       totalSw.stop();
       debugPrint('[perf][image-tagging] requestId=$requestId '
@@ -321,6 +327,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       if (apply != true || !mounted) return;
       _applyCandidate(candidate);
       _showSnack('画像から候補を入力しました。内容を確認してください。');
+    } on ImageTaggingItemNotOwnedError catch (e) {
+      _showSnack(e.message);
     } on ImageTaggingLimitReachedError catch (e) {
       _showSnack(e.message);
     } catch (e) {

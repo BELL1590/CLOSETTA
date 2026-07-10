@@ -35,10 +35,13 @@
 - 「アイテム登録数 n / 30点」を主表示にし、補足「AI入力補助は登録枠内で利用できます」を追加。
 - `UsageRepository` は表示用の `feature_usage_logs` 累計クエリを廃止（不要な往復を削減）。
 
-## Known Issues
+## 追記: 編集時の上限スキップ（Known Issue 解消）
 
-- 新規登録 / 編集の区別（`mode` / `itemId`）は今回未対応。MVPでは全て「新規登録扱い」で
-  現在アイテム数により判定する。したがって上限（例: Free 30/30）に達した状態で
-  既存アイテムを編集して再解析する場合も上限メッセージになる（手入力での編集は可能）。
-  将来対応する場合は request body に `mode: "edit"` / `itemId` を追加し、本人所有の
-  `itemId` のときは件数判定をスキップする（本人以外/未存在は拒否）。
+- request body に `mode`（create/edit）と `itemId` を追加。
+- `mode=edit` かつ本人所有（`user_id` 一致・`is_archived=false`）の `itemId` のときは、
+  アイテム数上限に達していても再解析を許可（上限判定をスキップ）。
+- `mode=edit` で `itemId` なし / 他人 / 未存在 / アーカイブ済みは `403 IMAGE_TAGGING_ITEM_NOT_OWNED`
+  （文言「このアイテムを編集できません。」）で拒否。所有確認は必ず Edge 側で実施。
+- `mode` 未指定は `create`（後方互換）。`feature_usage_logs` 記録・AIクレジット非消費は維持。
+- Flutter: `AiImageTaggingMode {create, edit}` を追加し、`ItemFormScreen` は
+  `_isEdit` に応じて `mode`/`itemId` を送信。403 は専用文言を表示。

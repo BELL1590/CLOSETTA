@@ -37,6 +37,16 @@
 - 天気の長文（weatherLabel は保持するがカードに描画しない）
 - カテゴリだけの羅列（itemNames は item.name 優先、fallback のみカテゴリ）
 
+## アイテム表示名整形・カテゴリ別 BoxFit（追記 Hotfix）
+
+- `compactShareItemName`: 共有カードの itemNames を整形（DBは変更しない）。
+  優先順位 = 整形済み name → subCategory → category の自然名（靴→シューズ / 空→アイテム）。
+  name は、ブランド前置き（Latin含む）や14文字超のときだけ代表パターン（ドローストリングバッグ/
+  スニーカー/ワイドパンツ等）へ短縮。短い日本語名（ドットトップス等）はそのまま活かす。
+- `shareCardImageFitForCategory`: 服（アウター/トップス/ワンピース/ボトムス/雨具/防寒具/未知）は
+  `BoxFit.cover`、靴/バッグ/小物は `BoxFit.contain`（見切れ防止）。
+  contain タイルは薄ベージュ背景（#EFE7DD）+ 8px パディングで中央寄せ。
+
 ## カテゴリ順ソート（追記 Hotfix）
 
 - 共有カード（コーデ/着用記録）の gridItems・itemNames・trend_tags 集約順は

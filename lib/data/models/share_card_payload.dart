@@ -24,6 +24,72 @@ String compactShareTitle(String title) {
   return '${String.fromCharCodes(runes.take(14))}…';
 }
 
+/// 共有カード用アイテム名の短縮に使う代表パターン（後半に含まれれば自然名にする）。
+const _shareCardNamePatterns = <String>[
+  'ドローストリングバッグ',
+  'ショルダーバッグ',
+  'トートバッグ',
+  'ハンドバッグ',
+  'バックパック',
+  'レインシューズ',
+  'スニーカー',
+  'サンダル',
+  'パンプス',
+  'ブーツ',
+  'ローファー',
+  'ワイドパンツ',
+  'デニムパンツ',
+  'スラックス',
+  'Tシャツ',
+  'ブラウス',
+  'カットソー',
+  'ニット',
+  'シャツ',
+  'ワンピース',
+  'ジャケット',
+  'カーディガン',
+  'コート',
+];
+
+/// 共有カード表示専用のアイテム表示名を整形する（AIは呼ばない・DBは変更しない）。
+/// 優先順位: 整形済み name → subCategory → category の自然名 → 「アイテム」。
+String compactShareItemName({
+  required String? name,
+  required String? category,
+  required String? subCategory,
+}) {
+  final cleanedName = (name ?? '').trim();
+  if (cleanedName.isNotEmpty) {
+    return _shortenLongItemName(cleanedName);
+  }
+  final cleanedSub = (subCategory ?? '').trim();
+  if (cleanedSub.isNotEmpty) return cleanedSub;
+
+  final cleanedCategory = (category ?? '').trim();
+  return switch (cleanedCategory) {
+    '靴' => 'シューズ',
+    '' => 'アイテム',
+    _ => cleanedCategory,
+  };
+}
+
+/// 長い名前・ブランド前置きを、代表パターンの自然名に短縮する。
+/// 短くて説明的な日本語名（例「ドットトップス」）はそのまま活かす。
+String _shortenLongItemName(String value) {
+  final runes = value.runes.toList();
+  final hasLatin = RegExp('[A-Za-z]').hasMatch(value); // ブランド前置き想定
+  final isLong = runes.length > 14;
+  if (!hasLatin && !isLong) return value;
+  // 長い/ブランド付きのときだけ、後半の代表パターンで自然な短名にする。
+  for (final pattern in _shareCardNamePatterns) {
+    if (value.contains(pattern)) return pattern;
+  }
+  if (runes.length > 18) {
+    return '${String.fromCharCodes(runes.take(18))}…';
+  }
+  return value;
+}
+
 /// 共有カード表示専用のカテゴリ順位（Hotfix・見た目の自然さ優先）。
 /// DB 保存順・クローゼット一覧・着用記録本体の表示順には影響しない。
 /// taxonomy（wardrobe_taxonomy.dart）の実値に合わせている。
@@ -248,9 +314,11 @@ class ShareCardPayload {
       item: primary,
       items: sorted,
       itemNames: sorted
-          .map((i) => (i.itemName != null && i.itemName!.trim().isNotEmpty)
-              ? i.itemName!.trim()
-              : i.mainCategory)
+          .map((i) => compactShareItemName(
+                name: i.itemName,
+                category: i.mainCategory,
+                subCategory: i.subCategory,
+              ))
           .toList(),
       trendTags: tags,
       dateLabel: dateLabel,

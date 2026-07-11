@@ -271,6 +271,79 @@ void main() {
           ['シャツ1', 'パンツ1', '靴1', 'バッグ1']);
       expect(log.itemNames.first, 'シャツ1');
     });
+
+    test('itemNames は name 空なら subCategory 優先（カテゴリ生表示を避ける）', () {
+      final p = ShareCardPayload.fromOutfit(title: 'コーデ', items: [
+        _item(id: 'a', name: '', main: 'トップス', sub: 'Tシャツ'),
+        _item(id: 'b', name: '', main: 'ボトムス', sub: 'ワイドパンツ'),
+        _item(id: 'c', name: '', main: '靴', sub: 'スニーカー'),
+        _item(id: 'd', name: 'aeae clothes archive ドローストリングバッグ', main: 'バッグ', sub: 'ドローストリングバッグ'),
+      ]);
+      // カテゴリ順 + 表示名整形
+      expect(p.itemNames,
+          ['Tシャツ', 'ワイドパンツ', 'スニーカー', 'ドローストリングバッグ']);
+    });
+  });
+
+  group('compactShareItemName（共有カード表示名）', () {
+    test('name があれば name を使う', () {
+      expect(
+          compactShareItemName(
+              name: 'お気に入りニット', category: 'トップス', subCategory: 'ニット'),
+          'お気に入りニット');
+    });
+
+    test('ブランド前置きの長い名前は代表パターンに短縮', () {
+      expect(
+          compactShareItemName(
+              name: 'aeae clothes archive ドローストリングバッグ',
+              category: 'バッグ',
+              subCategory: 'ドローストリングバッグ'),
+          'ドローストリングバッグ');
+    });
+
+    test('パターン非該当の18文字超は…で短縮', () {
+      final r = compactShareItemName(
+          name: 'あ' * 25, category: 'トップス', subCategory: null);
+      expect(r.endsWith('…'), true);
+      expect(r.runes.length, 19);
+    });
+
+    test('name 空なら subCategory を優先', () {
+      expect(
+          compactShareItemName(name: '', category: 'ボトムス', subCategory: 'ワイドパンツ'),
+          'ワイドパンツ');
+      expect(
+          compactShareItemName(name: null, category: '靴', subCategory: 'スニーカー'),
+          'スニーカー');
+    });
+
+    test('name/subCategory 空なら category（靴→シューズ・空→アイテム）', () {
+      expect(
+          compactShareItemName(name: null, category: 'トップス', subCategory: null),
+          'トップス');
+      expect(compactShareItemName(name: '', category: '靴', subCategory: ''),
+          'シューズ');
+      expect(compactShareItemName(name: null, category: null, subCategory: null),
+          'アイテム');
+    });
+  });
+
+  group('shareCardImageFitForCategory', () {
+    test('服系は cover', () {
+      for (final c in ['トップス', 'ボトムス', 'アウター', 'ワンピース', '防寒具', '雨具']) {
+        expect(shareCardImageFitForCategory(c), BoxFit.cover, reason: c);
+      }
+    });
+    test('靴・バッグ・小物は contain', () {
+      for (final c in ['靴', 'バッグ', '小物']) {
+        expect(shareCardImageFitForCategory(c), BoxFit.contain, reason: c);
+      }
+    });
+    test('未知カテゴリは cover', () {
+      expect(shareCardImageFitForCategory('謎'), BoxFit.cover);
+      expect(shareCardImageFitForCategory(null), BoxFit.cover);
+    });
   });
 
   group('compactShareTitle', () {
@@ -343,6 +416,26 @@ void main() {
       expect(find.text('2026.07.10'), findsOneWidget);
       expect(find.text('今日のコーデ記録'), findsOneWidget);
       expect(find.textContaining('メモ: 友達とカフェランチ'), findsOneWidget);
+    });
+
+    testWidgets('カテゴリ別に BoxFit（服=cover / バッグ=contain）を適用する',
+        (tester) async {
+      final img = MemoryImage(_tinyPng());
+      final p = ShareCardPayload.fromOutfit(title: 'コーデ', items: [
+        _item(id: 't', name: 'トップスA', main: 'トップス'),
+        _item(id: 'b', name: 'バッグA', main: 'バッグ'),
+      ]);
+      // gridItems はカテゴリ順（トップス→バッグ）。同順で画像を渡す。
+      await tester.pumpWidget(_wrap(ShareCardContent(
+        payload: p,
+        images: [img, img],
+      )));
+      final fits = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((w) => w.fit)
+          .toList();
+      expect(fits.contains(BoxFit.cover), isTrue);
+      expect(fits.contains(BoxFit.contain), isTrue);
     });
 
     testWidgets('weatherLabel の長文をカードに出さない', (tester) async {

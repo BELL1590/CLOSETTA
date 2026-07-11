@@ -2,6 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/share_card_payload.dart';
 
+/// 共有カード画像グリッドのカテゴリ別 BoxFit（Hotfix）。
+/// 服は cover（カード映え）、靴/バッグ/小物は contain（見切れ防止）。
+BoxFit shareCardImageFitForCategory(String? category) {
+  switch (category) {
+    case '靴':
+    case 'バッグ':
+    case '小物':
+      return BoxFit.contain;
+    default:
+      return BoxFit.cover;
+  }
+}
+
 /// 共有カードの中身（PNG化対象・参考画像ベースのグリッド型）。
 ///
 /// - コーデ/着用記録は登録アイテム画像を最大4枚のグリッドで並べる
@@ -24,6 +37,7 @@ class ShareCardContent extends StatelessWidget {
   static const _ink = Color(0xFF3B2F2A);
   static const _muted = Color(0xFF8A7A72);
   static const _chipBg = Color(0xFFEBE1D6);
+  static const _tileContainBg = Color(0xFFEFE7DD);
   static const _accent = Color(0xFFB07A5B);
 
   bool get _isItem => payload.type == ShareCardType.item;
@@ -82,8 +96,14 @@ class ShareCardContent extends StatelessWidget {
   Widget _imageArea() {
     final tiles = payload.gridItems;
     ImageProvider? at(int i) => i < images.length ? images[i] : null;
+    BoxFit fitAt(int i) => i < tiles.length
+        ? shareCardImageFitForCategory(tiles[i].mainCategory)
+        : BoxFit.cover;
+    Widget tileAt(int i, {double iconSize = 36}) =>
+        _tile(at(i), fit: fitAt(i), iconSize: iconSize);
+
     if (_isItem || tiles.length <= 1) {
-      return _tile(at(0), iconSize: 60);
+      return tileAt(0, iconSize: 60);
     }
     const gap = SizedBox(width: 10);
     switch (tiles.length) {
@@ -91,9 +111,9 @@ class ShareCardContent extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _tile(at(0))),
+            Expanded(child: tileAt(0)),
             gap,
-            Expanded(child: _tile(at(1))),
+            Expanded(child: tileAt(1)),
           ],
         );
       case 3:
@@ -101,11 +121,11 @@ class ShareCardContent extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(flex: 3, child: _tile(at(0))),
+            Expanded(flex: 3, child: tileAt(0)),
             gap,
-            Expanded(flex: 3, child: _tile(at(1))),
+            Expanded(flex: 3, child: tileAt(1)),
             gap,
-            Expanded(flex: 2, child: _tile(at(2), iconSize: 26)),
+            Expanded(flex: 2, child: tileAt(2, iconSize: 26)),
           ],
         );
       default:
@@ -113,17 +133,17 @@ class ShareCardContent extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(flex: 3, child: _tile(at(0))),
+            Expanded(flex: 3, child: tileAt(0)),
             gap,
-            Expanded(flex: 3, child: _tile(at(1))),
+            Expanded(flex: 3, child: tileAt(1)),
             gap,
             Expanded(
               flex: 2,
               child: Column(
                 children: [
-                  Expanded(child: _tile(at(2), iconSize: 26)),
+                  Expanded(child: tileAt(2, iconSize: 26)),
                   const SizedBox(height: 10),
-                  Expanded(child: _tile(at(3), iconSize: 26)),
+                  Expanded(child: tileAt(3, iconSize: 26)),
                 ],
               ),
             ),
@@ -132,17 +152,22 @@ class ShareCardContent extends StatelessWidget {
     }
   }
 
-  Widget _tile(ImageProvider? image, {double iconSize = 36}) {
+  Widget _tile(ImageProvider? image,
+      {double iconSize = 36, BoxFit fit = BoxFit.cover}) {
+    final isContain = fit == BoxFit.contain;
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Container(
         width: double.infinity,
         height: double.infinity,
-        color: _chipBg,
+        // contain は余白が出るため、カードになじむ少し濃い薄ベージュを敷く。
+        color: isContain ? _tileContainBg : _chipBg,
+        // 小物・靴・バッグは端に張り付かないよう少し余白を入れる。
+        padding: isContain ? const EdgeInsets.all(8) : EdgeInsets.zero,
         child: image != null
             ? Image(
                 image: image,
-                fit: BoxFit.cover,
+                fit: fit,
                 errorBuilder: (_, __, ___) => Center(
                     child: Icon(Icons.checkroom,
                         size: iconSize, color: _accent)),

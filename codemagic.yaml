@@ -126,6 +126,35 @@ workflows:
           }
           echo "Google iOS plist configuration validated"
 
+      # Sign in with Apple entitlement の検証（Phase 5.38）。
+      # Apple Developer 側で App ID の Sign in with Apple を有効化し、
+      # Provisioning Profile に entitlement が含まれている必要がある。
+      - name: Apple Sign In entitlement の検証
+        script: |
+          set -euo pipefail
+
+          ENTITLEMENTS="ios/Runner/Runner.entitlements"
+
+          test -f "$ENTITLEMENTS" || {
+            echo "Runner.entitlements is missing"
+            exit 1
+          }
+
+          /usr/libexec/PlistBuddy \
+            -c "Print :com.apple.developer.applesignin:0" \
+            "$ENTITLEMENTS" | grep -qx "Default" || {
+              echo "Sign in with Apple entitlement is missing"
+              exit 1
+            }
+
+          grep -q "CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;" \
+            ios/Runner.xcodeproj/project.pbxproj || {
+              echo "CODE_SIGN_ENTITLEMENTS is not wired in Xcode project"
+              exit 1
+            }
+
+          echo "Sign in with Apple entitlement validated"
+
       - name: Keychain 初期化
         script: |
           set -e

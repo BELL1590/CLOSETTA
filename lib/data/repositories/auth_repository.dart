@@ -108,16 +108,45 @@ class AuthRepository {
     if (tokens == null) return SocialSignInResult.cancelled;
     if (!Env.isSupabaseConfigured) return SocialSignInResult.notConfigured;
     try {
+      debugPrint('[auth][apple] stage=supabase-token');
       await SupabaseClientProvider.auth.signInWithIdToken(
         provider: OAuthProvider.apple,
         idToken: tokens.idToken,
         nonce: tokens.rawNonce,
       );
+      debugPrint('[auth][apple] stage=session');
+      // 氏名は初回認証時のみ返る。取得できた場合だけ metadata へ保存
+      // （失敗してもログインは成功扱い）。
+      await _saveAppleNameOnFirstLogin(tokens);
       return SocialSignInResult.success;
     } catch (e, st) {
       // 秘密情報（idToken / nonce 等）はログに出さない。
       logAuthError('[auth] sign in with apple failed:', e, st);
       rethrow;
+    }
+  }
+
+  /// Apple の氏名を初回ログイン時のみ user metadata へ保存する。
+  /// 既存 full_name がある場合は上書きしない。2回目以降の null は正常。
+  Future<void> _saveAppleNameOnFirstLogin(AppleSignInTokens tokens) async {
+    final given = tokens.givenName?.trim() ?? '';
+    final family = tokens.familyName?.trim() ?? '';
+    final parts = [if (family.isNotEmpty) family, if (given.isNotEmpty) given];
+    if (parts.isEmpty) return;
+    try {
+      final meta = SupabaseClientProvider.auth.currentUser?.userMetadata ??
+          const <String, dynamic>{};
+      final existing = meta['full_name']?.toString().trim();
+      if (existing != null && existing.isNotEmpty) return; // 既存名を上書きしない
+      await SupabaseClientProvider.auth.updateUser(UserAttributes(data: {
+        'full_name': parts.join(' '),
+        if (given.isNotEmpty) 'given_name': given,
+        if (family.isNotEmpty) 'family_name': family,
+      }));
+      debugPrint('[auth][apple] 氏名 metadata 保存（初回のみ）');
+    } catch (e, st) {
+      // 氏名保存の失敗でログインを失敗にしない。
+      logAuthError('[auth][apple] name metadata save failed:', e, st);
     }
   }
 

@@ -21,10 +21,17 @@ class AppleSignInTokens {
   final String idToken;
   final String rawNonce;
   final String? displayName;
+
+  /// Apple が初回認証時のみ返す氏名（2回目以降は null で正常）。
+  final String? givenName;
+  final String? familyName;
+
   const AppleSignInTokens({
     required this.idToken,
     required this.rawNonce,
     this.displayName,
+    this.givenName,
+    this.familyName,
   });
 }
 
@@ -88,9 +95,12 @@ class DefaultSocialSignInService implements SocialSignInService {
 
   @override
   Future<AppleSignInTokens?> signInWithApple() async {
+    // nonce は Apple へ SHA-256、Supabase へ raw を渡す（値はログに出さない）。
+    debugPrint('[auth][apple] stage=nonce');
     final rawNonce = _generateNonce();
     final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
     try {
+      debugPrint('[auth][apple] stage=authenticate');
       final credential = await SignInWithApple.getAppleIDCredential(
         scopes: const [
           AppleIDAuthorizationScopes.email,
@@ -99,21 +109,37 @@ class DefaultSocialSignInService implements SocialSignInService {
         nonce: hashedNonce,
       );
       final idToken = credential.identityToken;
-      if (idToken == null) {
+      debugPrint('[auth][apple] stage=apple-token '
+          'identityToken=${idToken != null ? 'あり' : 'なし'}');
+      if (idToken == null || idToken.isEmpty) {
         throw const SocialSignInException(
-            'apple', 'identityToken を取得できませんでした');
+            'apple', 'Apple認証情報を取得できませんでした。');
       }
-      final name = [credential.givenName, credential.familyName]
+      final given = credential.givenName?.trim();
+      final family = credential.familyName?.trim();
+      final name = [given, family]
           .where((e) => e != null && e.isNotEmpty)
           .join(' ');
       return AppleSignInTokens(
         idToken: idToken,
         rawNonce: rawNonce,
         displayName: name.isEmpty ? null : name,
+        givenName: (given == null || given.isEmpty) ? null : given,
+        familyName: (family == null || family.isEmpty) ? null : family,
       );
     } on SignInWithAppleAuthorizationException catch (e) {
-      if (e.code == AuthorizationErrorCode.canceled) return null; // キャンセル
-      rethrow;
+      if (e.code == AuthorizationErrorCode.canceled) {
+        debugPrint('[auth][apple] canceled');
+        return null; // キャンセル（UIエラーにしない）
+      }
+      debugPrint('[auth][apple] failed '
+          'type=SignInWithAppleAuthorizationException code=${e.code.name}');
+      throw const SocialSignInException('apple', 'Appleログインに失敗しました。');
+    } on PlatformException catch (e) {
+      // entitlement / capability 不備等。クラッシュではなく UI エラーへ。
+      debugPrint('[auth][apple] failed type=PlatformException code=${e.code}');
+      throw SocialSignInException(
+          'apple', 'Appleログインを開始できませんでした（${e.code}）');
     }
   }
 

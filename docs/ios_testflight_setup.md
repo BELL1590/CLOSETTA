@@ -173,32 +173,33 @@ Site URL / Redirect URLs: closetta://auth-callback
 
 ---
 
-## Sign in with Apple の iOS 設定メモ
+## Sign in with Apple の iOS 設定（Phase 5.38 で実装済み）
 
-- Apple ログインボタンは **iOS / macOS のみ表示**、Android は Google のみ
-  （`lib/features/auth/widgets/social_login_buttons.dart`）。コード側は問題なし。
-- `Sign in with Apple` capability は **App ID 側で有効化**が必要
-  （Apple Developer が Active 後）。
-- Xcode / Codemagic 署名時に **Runner.entitlements** に
-  `com.apple.developer.applesignin`（`Default`）を追加する。
-  - 本リポジトリでは capability 未プロビジョニング状態で署名を壊さないよう、
-    entitlements はまだ project に組み込んでいない（Active 後に Xcode の
-    Signing & Capabilities で「+ Capability → Sign in with Apple」を追加、
-    または Codemagic の署名ステップで付与する）。
+リポジトリ側は完了:
 
-  entitlements の内容（追加時の参考）:
+- `ios/Runner/Runner.entitlements`（`com.apple.developer.applesignin` = `Default`）
+- pbxproj の Debug/Profile/Release に `CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;`
+- Codemagic に entitlement 検証ステップ（`Sign in with Apple entitlement validated`）
+- Apple ボタンは **iOS / macOS のみ表示**、Android は Google のみ
+- nonce: Apple へ SHA-256 / Supabase へ raw（`signInWithIdToken(provider: apple)`）
+- 氏名は初回のみ user metadata（full_name/given_name/family_name）へ保存
+  （既存 full_name は上書きしない・保存失敗でもログイン成功扱い）
 
-  ```xml
-  <?xml version="1.0" encoding="UTF-8"?>
-  <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-    "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-  <plist version="1.0">
-  <dict>
-    <key>com.apple.developer.applesignin</key>
-    <array><string>Default</string></array>
-  </dict>
-  </plist>
-  ```
+ユーザー側で必要な作業（Active 後）:
+
+1. Apple Developer → Identifiers → `jp.closetta.app` → Capabilities →
+   **Sign in with Apple を有効化**（Primary App ID / Notification Endpoint 空欄）
+2. Provisioning Profile を再生成（Codemagic の `fetch-signing-files` は
+   `--create` 付きのため、古い Profile が entitlement を含まない場合は
+   Apple Developer 側で無効化してから再ビルドすると確実）
+3. Supabase Dashboard → Authentication → Providers → **Apple を Enable** し、
+   Client IDs に `jp.closetta.app` を登録（Team ID ではなく Bundle ID）。
+   UI が Secret 必須の場合は Sign in with Apple Key（.p8）から Client Secret を
+   生成して Supabase にのみ設定する。**.p8 はリポジトリ・Codemagic・アプリに置かない。**
+
+> `Provisioning profile doesn't include the com.apple.developer.applesignin
+> entitlement` が出た場合は、App ID の capability 有効化 → Profile 再生成 →
+> 再ビルドの順で解消する（コード追加だけでは直らない）。
 
 ---
 

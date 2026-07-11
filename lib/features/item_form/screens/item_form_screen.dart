@@ -345,11 +345,13 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     setState(() {
       if (CategoryConstants.mainCategories.contains(c.category)) {
         _mainCategory = c.category;
-        // サブカテゴリはカテゴリ配下の既知値のみ採用（未知は null）
-        _subCategory = (c.subCategory != null &&
-                WardrobeTaxonomy.isKnownSubcategory(c.category, c.subCategory))
-            ? c.subCategory
-            : null;
+        // サブカテゴリはカテゴリ配下の既知値のみ採用（未知は null・DB保存しない）
+        final validSub = c.subCategoryFor(c.category);
+        if (c.subCategory != null && validSub == null) {
+          debugPrint('[image-tagging] subCategory rejected '
+              'category=${c.category} subCategory=${c.subCategory}');
+        }
+        _subCategory = validSub;
       }
       if (c.colors.isNotEmpty) _color.text = c.colors.first;
       _seasons
@@ -363,6 +365,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       // トレンドタグ（Edge 側で active のみにフィルタ済み・Phase 5.34B）
       _trendTags = List.of(c.trendTags);
     });
+    debugPrint('[item-form] apply-ai category=$_mainCategory '
+        'subCategory=${_subCategory ?? 'null'}');
   }
 
   Future<void> _save() async {
@@ -470,6 +474,10 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       }
 
       if (mounted) setState(() => _saveStage = 'アイテム情報を登録しています...');
+      // 実機確認用：保存直前の category / subCategory（個人情報・画像は出さない）
+      debugPrint('[item-form] save mode=${_isEdit ? 'edit' : 'create'} '
+          'itemId=$itemId category=$_mainCategory '
+          'subCategory=${_subCategory ?? 'null'}');
       final dbSw = Stopwatch()..start();
       if (_isEdit) {
         await repo.updateItem(itemId, item);

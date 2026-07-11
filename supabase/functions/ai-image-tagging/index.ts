@@ -62,6 +62,45 @@ const CATEGORIES = [
   "トップス", "ボトムス", "ワンピース", "アウター", "靴",
   "バッグ", "小物", "雨具", "防寒具", "その他",
 ];
+// カテゴリ別サブカテゴリ（Flutter 側 wardrobe_taxonomy.dart の DB 保存値と同一。
+// AI にはこの一覧から選ばせ、一覧外はサーバー側で null に正規化する）。
+const SUB_CATEGORIES: Record<string, string[]> = {
+  "トップス": ["Tシャツ", "カットソー", "シャツ", "ブラウス", "ニット",
+    "カーディガン", "スウェット", "パーカー", "キャミソール", "タンクトップ",
+    "ベスト", "その他トップス"],
+  "ボトムス": ["デニム", "パンツ", "スラックス", "ショートパンツ", "スカート",
+    "ロングスカート", "レギンス", "その他ボトムス"],
+  "ワンピース": ["ワンピース", "シャツワンピース", "ニットワンピース",
+    "キャミワンピース", "ジャンパースカート", "ドレス", "その他ワンピース"],
+  "アウター": ["ジャケット", "コート", "トレンチコート", "ダウン", "ブルゾン",
+    "カーディガン", "ジレ", "その他アウター"],
+  "靴": ["スニーカー", "パンプス", "サンダル", "ブーツ", "ローファー",
+    "フラットシューズ", "ヒール", "その他シューズ"],
+  "バッグ": ["ハンドバッグ", "ショルダーバッグ", "トートバッグ", "リュック",
+    "クラッチバッグ", "ミニバッグ", "その他バッグ"],
+  "小物": ["帽子", "マフラー", "ストール", "ベルト", "財布", "時計", "メガネ",
+    "サングラス", "アクセサリー", "ヘアアクセサリー", "その他小物"],
+  "雨具": ["折りたたみ傘", "レインコート", "レインシューズ", "その他雨具"],
+  "防寒具": ["マフラー", "手袋", "ニット帽", "ヒートインナー", "その他防寒具"],
+  "その他": ["その他"],
+};
+
+// AI が返した subCategory を taxonomy の DB 保存値へ正規化する。
+// 一覧外は部分一致で救済（例: ニットセーター → ニット）し、無理なら null。
+function normalizeSubCategory(category: string, sub: unknown): string | null {
+  if (sub == null) return null;
+  const value = String(sub).trim().slice(0, 40);
+  if (!value) return null;
+  const allowed = SUB_CATEGORIES[category] ?? [];
+  if (allowed.includes(value)) return value;
+  const hit = allowed.find((s) =>
+    !s.startsWith("その他") && (value.includes(s) || s.includes(value)));
+  if (hit) return hit;
+  console.log(
+    `[ai-image-tagging] subCategory rejected category=${category} subCategory=${value}`,
+  );
+  return null;
+}
 const COLORS = [
   "白", "黒", "グレー", "ベージュ", "ブラウン", "ネイビー", "ブルー",
   "レッド", "ピンク", "グリーン", "イエロー", "オレンジ", "パープル",
@@ -460,7 +499,9 @@ Deno.serve(async (req) => {
                     "JSONのみ。Markdown、説明文、コードブロックは禁止。" +
                     "キーは必ずダブルクォート付き。 " +
                     `{"name":string|null,"category":${JSON.stringify(CATEGORIES)}のいずれか,` +
-                    `"subCategory":string|null,"colors":${JSON.stringify(COLORS)}から選ぶ配列,` +
+                    `"subCategory":categoryに対応する次の一覧から必ず選ぶ（該当なしはnull）` +
+                    `${JSON.stringify(SUB_CATEGORIES)},` +
+                    `"colors":${JSON.stringify(COLORS)}から選ぶ配列,` +
                     `"seasons":${JSON.stringify(SEASONS)}から選ぶ配列,` +
                     `"scenes":${JSON.stringify(SCENES)}から選ぶ配列,` +
                     '"memo":string|null,"trendTags":string[],' +
@@ -565,9 +606,7 @@ Deno.serve(async (req) => {
     candidate: {
       name: ai.name == null ? null : String(ai.name).slice(0, 60),
       category,
-      subCategory: ai.subCategory == null
-        ? null
-        : String(ai.subCategory).slice(0, 40),
+      subCategory: normalizeSubCategory(category, ai.subCategory),
       colors,
       seasons,
       scenes,

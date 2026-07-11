@@ -1,3 +1,5 @@
+import '../../../shared/data/wardrobe_taxonomy.dart';
+
 /// AI画像タグ付けの候補（Phase 5.32）。ai-image-tagging の出力に対応。
 /// 自動保存はしない：ユーザーが確認・反映して初めてフォームに入る。
 class AiImageTaggingCandidate {
@@ -47,18 +49,32 @@ class AiImageTaggingCandidate {
         ? v.whereType<String>().where((e) => e.isNotEmpty).toList()
         : const [];
     int toI(dynamic v) => (v is num) ? v.toInt() : 0;
+    // 空文字・空白のみは null に正規化（subCategory 欠落と同じ扱い）
+    String? nullableStr(dynamic v) {
+      final t = v?.toString().trim();
+      return (t == null || t.isEmpty) ? null : t;
+    }
+
     return AiImageTaggingCandidate(
-      name: c['name']?.toString(),
+      name: nullableStr(c['name']),
       category: (c['category'] ?? 'その他').toString(),
-      subCategory: c['subCategory']?.toString(),
+      subCategory: nullableStr(c['subCategory']),
       colors: strs(c['colors']),
       seasons: strs(c['seasons']),
       scenes: strs(c['scenes']),
-      memo: c['memo']?.toString(),
+      memo: nullableStr(c['memo']),
       trendTags: strictStrs(c['trendTags']),
       warnings: strs(map['warnings']),
       used: toI(usage['used']),
       limit: toI(usage['limit']),
     );
+  }
+
+  /// フォーム反映用：指定カテゴリ配下で有効な subCategory を返す（無効は null）。
+  /// 無効値を DB に保存しないための最終防御。
+  String? subCategoryFor(String category) {
+    final s = subCategory;
+    if (s == null) return null;
+    return WardrobeTaxonomy.isKnownSubcategory(category, s) ? s : null;
   }
 }

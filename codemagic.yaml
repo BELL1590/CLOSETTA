@@ -1,6 +1,19 @@
 # =============================================================
 # CLOSETTA iOS クラウドビルド / TestFlight 配信
 # Bundle ID: jp.closetta.app
+#
+# Codemagic Variable groups:
+#   supabase
+#     - SUPABASE_URL
+#     - SUPABASE_ANON_KEY
+#
+#   ios_signing
+#     - CERTIFICATE_PRIVATE_KEY
+#
+#   google_oauth
+#     - IOS_GOOGLE_CLIENT_ID
+#     - IOS_GOOGLE_REVERSED_CLIENT_ID
+#     - GOOGLE_SERVER_CLIENT_ID
 # =============================================================
 
 workflows:
@@ -16,188 +29,322 @@ workflows:
       groups:
         - supabase
         - ios_signing
+        - google_oauth
+
       vars:
         BUNDLE_ID: "jp.closetta.app"
+
       flutter: stable
-      xcode: latest
+      xcode: 26.4
       cocoapods: default
 
     scripts:
+      # ---------------------------------------------------------
+      # 1. 必須環境変数の存在チェック
+      # ---------------------------------------------------------
+      - name: 必須環境変数の存在チェック
+        script: |
+          set -euo pipefail
+
+          require_env() {
+            local name="$1"
+            if [ -z "${!name:-}" ]; then
+              echo "ERROR: ${name} is missing"
+              exit 1
+            fi
+          }
+
+          require_env "SUPABASE_URL"
+          require_env "SUPABASE_ANON_KEY"
+          require_env "CERTIFICATE_PRIVATE_KEY"
+          require_env "IOS_GOOGLE_CLIENT_ID"
+          require_env "IOS_GOOGLE_REVERSED_CLIENT_ID"
+          require_env "GOOGLE_SERVER_CLIENT_ID"
+
+          echo "Required environment variables are present"
+          echo "Google OAuth environment variables are present"
+
+      # ---------------------------------------------------------
+      # 2. Flutter依存関係
+      # ---------------------------------------------------------
       - name: Flutter パッケージ取得
         script: |
-          set -e
+          set -euo pipefail
           flutter pub get
 
+      # ---------------------------------------------------------
+      # 3. 品質チェック
+      # ---------------------------------------------------------
       - name: 静的解析
         script: |
-          set -e
+          set -euo pipefail
           flutter analyze
 
       - name: テスト
         script: |
-          set -e
+          set -euo pipefail
           flutter test
 
-      # iOS Google ログインに必要な3変数の存在チェック（値そのものは出力しない）。
-      # 欠けたまま IPA を作ると実機で GIDSignIn がクラッシュするため fail-fast。
-      - name: Google OAuth 環境変数の存在チェック
-        script: |
-          set -euo pipefail
-
-          test -n "${IOS_GOOGLE_CLIENT_ID:-}" || {
-            echo "IOS_GOOGLE_CLIENT_ID is missing"
-            exit 1
-          }
-          test -n "${IOS_GOOGLE_REVERSED_CLIENT_ID:-}" || {
-            echo "IOS_GOOGLE_REVERSED_CLIENT_ID is missing"
-            exit 1
-          }
-          test -n "${GOOGLE_SERVER_CLIENT_ID:-}" || {
-            echo "GOOGLE_SERVER_CLIENT_ID is missing"
-            exit 1
-          }
-          echo "Google OAuth environment variables are present"
-
-      # GIDClientID（iOS Client ID）/ GIDServerClientID（Web Client ID）と
-      # Reversed Client ID の URL Scheme を Info.plist に確実に注入する。
-      # 既存の closetta ディープリンク（CFBundleURLTypes:0）は壊さず、
-      # Google 用は専用の URLType（index 1）として追加する。
+      # ---------------------------------------------------------
+      # 4. iOS Google Sign-In設定の注入
+      #
+      # 既存のclosettaディープリンクや他のURL Schemeを保持し、
+      # 既存Google Schemeだけを安全に置換する。
+      # ---------------------------------------------------------
       - name: Google iOS 設定を Info.plist に注入
         script: |
           set -euo pipefail
 
-          PLIST="ios/Runner/Info.plist"
+          export PLIST_PATH="$CM_BUILD_DIR/ios/Runner/Info.plist"
 
-          set_or_add_string() {
-            local key="$1"
-            local value="$2"
-            if /usr/libexec/PlistBuddy -c "Print :$key" "$PLIST" >/dev/null 2>&1; then
-              /usr/libexec/PlistBuddy -c "Set :$key $value" "$PLIST"
-            else
-              /usr/libexec/PlistBuddy -c "Add :$key string $value" "$PLIST"
-            fi
+          test -f "$PLIST_PATH" || {
+            echo "ERROR: Info.plist not found"
+            exit 1
           }
 
-          set_or_add_string "GIDClientID" "$IOS_GOOGLE_CLIENT_ID"
-          set_or_add_string "GIDServerClientID" "$GOOGLE_SERVER_CLIENT_ID"
+          /usr/bin/python3 <<'PY'
+          import os
+          import plistlib
+          import sys
 
-          if ! /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:1" "$PLIST" >/dev/null 2>&1; then
-            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1 dict" "$PLIST"
-            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleTypeRole string Editor" "$PLIST"
-            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes array" "$PLIST"
-            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
-          else
-            /usr/libexec/PlistBuddy -c "Set :CFBundleURLTypes:1:CFBundleURLSchemes:0 $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
-          fi
+          path = os.environ["PLIST_PATH"]
+          ios_client_id = os.environ["IOS_GOOGLE_CLIENT_ID"].strip()
+          server_client_id = os.environ["GOOGLE_SERVER_CLIENT_ID"].strip()
+          reversed_client_id = os.environ["IOS_GOOGLE_REVERSED_CLIENT_ID"].strip()
+
+          with open(path, "rb") as file:
+              plist = plistlib.load(file)
+
+          plist["GIDClientID"] = ios_client_id
+          plist["GIDServerClientID"] = server_client_id
+
+          url_types = plist.get("CFBundleURLTypes", [])
+          if not isinstance(url_types, list):
+              print("ERROR: CFBundleURLTypes is not an array")
+              sys.exit(1)
+
+          # 既存のGoogle URL Typeだけを削除し、
+          # closettaや他サービスのURL Typeはそのまま維持する。
+          preserved_url_types = []
+          for entry in url_types:
+              if not isinstance(entry, dict):
+                  preserved_url_types.append(entry)
+                  continue
+
+              schemes = entry.get("CFBundleURLSchemes", [])
+              if not isinstance(schemes, list):
+                  schemes = []
+
+              is_google = any(
+                  isinstance(scheme, str)
+                  and scheme.startswith("com.googleusercontent.apps.")
+                  for scheme in schemes
+              )
+
+              if not is_google:
+                  preserved_url_types.append(entry)
+
+          preserved_url_types.append({
+              "CFBundleTypeRole": "Editor",
+              "CFBundleURLName": "Google Sign-In",
+              "CFBundleURLSchemes": [reversed_client_id],
+          })
+
+          plist["CFBundleURLTypes"] = preserved_url_types
+
+          with open(path, "wb") as file:
+              plistlib.dump(
+                  plist,
+                  file,
+                  fmt=plistlib.FMT_XML,
+                  sort_keys=False,
+              )
+          PY
 
           echo "Google iOS plist keys injected"
 
-      # 注入結果の形式検証（値はログに出さない）。
+      # ---------------------------------------------------------
+      # 5. Google Sign-In設定の検証
+      # ---------------------------------------------------------
       - name: Google iOS 設定の形式検証
         script: |
           set -euo pipefail
 
-          PLIST="ios/Runner/Info.plist"
+          export PLIST_PATH="$CM_BUILD_DIR/ios/Runner/Info.plist"
 
-          IOS_ID=$(/usr/libexec/PlistBuddy -c "Print :GIDClientID" "$PLIST")
-          SERVER_ID=$(/usr/libexec/PlistBuddy -c "Print :GIDServerClientID" "$PLIST")
-          SCHEME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:1:CFBundleURLSchemes:0" "$PLIST")
-          DEEPLINK=$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:0:CFBundleURLSchemes:0" "$PLIST")
+          /usr/bin/python3 <<'PY'
+          import os
+          import plistlib
+          import sys
 
-          [[ "$IOS_ID" == *.apps.googleusercontent.com ]] || {
-            echo "Invalid GIDClientID format"
-            exit 1
-          }
-          [[ "$SERVER_ID" == *.apps.googleusercontent.com ]] || {
-            echo "Invalid GIDServerClientID format"
-            exit 1
-          }
-          [[ "$SCHEME" == com.googleusercontent.apps.* ]] || {
-            echo "Invalid Google URL scheme format"
-            exit 1
-          }
-          [[ "$IOS_ID" != "$SERVER_ID" ]] || {
-            echo "GIDClientID and GIDServerClientID must differ (iOS vs Web client)"
-            exit 1
-          }
-          [[ "$DEEPLINK" == "closetta" ]] || {
-            echo "closetta deep link scheme was broken by injection"
-            exit 1
-          }
-          echo "Google iOS plist configuration validated"
+          path = os.environ["PLIST_PATH"]
 
-      # Sign in with Apple entitlement の検証（Phase 5.38）。
-      # Apple Developer 側で App ID の Sign in with Apple を有効化し、
-      # Provisioning Profile に entitlement が含まれている必要がある。
+          with open(path, "rb") as file:
+              plist = plistlib.load(file)
+
+          ios_client_id = str(plist.get("GIDClientID", "")).strip()
+          server_client_id = str(plist.get("GIDServerClientID", "")).strip()
+          expected_scheme = os.environ["IOS_GOOGLE_REVERSED_CLIENT_ID"].strip()
+
+          if not ios_client_id.endswith(".apps.googleusercontent.com"):
+              print("ERROR: Invalid GIDClientID format")
+              sys.exit(1)
+
+          if not server_client_id.endswith(".apps.googleusercontent.com"):
+              print("ERROR: Invalid GIDServerClientID format")
+              sys.exit(1)
+
+          if ios_client_id == server_client_id:
+              print(
+                  "ERROR: GIDClientID and GIDServerClientID "
+                  "must differ (iOS vs Web client)"
+              )
+              sys.exit(1)
+
+          expected_from_ios_id = (
+              "com.googleusercontent.apps."
+              + ios_client_id.removesuffix(".apps.googleusercontent.com")
+          )
+
+          if expected_scheme != expected_from_ios_id:
+              print(
+                  "ERROR: IOS_GOOGLE_REVERSED_CLIENT_ID "
+                  "does not match IOS_GOOGLE_CLIENT_ID"
+              )
+              sys.exit(1)
+
+          all_schemes = []
+          for entry in plist.get("CFBundleURLTypes", []):
+              if not isinstance(entry, dict):
+                  continue
+              schemes = entry.get("CFBundleURLSchemes", [])
+              if isinstance(schemes, list):
+                  all_schemes.extend(
+                      scheme for scheme in schemes
+                      if isinstance(scheme, str)
+                  )
+
+          if "closetta" not in all_schemes:
+              print("ERROR: closetta deep link scheme is missing")
+              sys.exit(1)
+
+          if expected_scheme not in all_schemes:
+              print("ERROR: Google reversed client ID scheme is missing")
+              sys.exit(1)
+
+          google_scheme_count = sum(
+              1 for scheme in all_schemes
+              if scheme.startswith("com.googleusercontent.apps.")
+          )
+          if google_scheme_count != 1:
+              print("ERROR: Google URL scheme is duplicated")
+              sys.exit(1)
+
+          print("Google iOS plist configuration validated")
+          PY
+
+      # ---------------------------------------------------------
+      # 6. Sign in with Apple entitlement検証
+      # ---------------------------------------------------------
       - name: Apple Sign In entitlement の検証
         script: |
           set -euo pipefail
 
-          ENTITLEMENTS="ios/Runner/Runner.entitlements"
+          ENTITLEMENTS="$CM_BUILD_DIR/ios/Runner/Runner.entitlements"
+          PBXPROJ="$CM_BUILD_DIR/ios/Runner.xcodeproj/project.pbxproj"
 
           test -f "$ENTITLEMENTS" || {
-            echo "Runner.entitlements is missing"
+            echo "ERROR: Runner.entitlements is missing"
             exit 1
           }
 
-          /usr/libexec/PlistBuddy \
-            -c "Print :com.apple.developer.applesignin:0" \
-            "$ENTITLEMENTS" | grep -qx "Default" || {
-              echo "Sign in with Apple entitlement is missing"
-              exit 1
-            }
+          test -f "$PBXPROJ" || {
+            echo "ERROR: project.pbxproj is missing"
+            exit 1
+          }
 
-          grep -q "CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;" \
-            ios/Runner.xcodeproj/project.pbxproj || {
-              echo "CODE_SIGN_ENTITLEMENTS is not wired in Xcode project"
-              exit 1
-            }
+          APPLE_SIGN_IN_VALUE=$(
+            /usr/libexec/PlistBuddy \
+              -c "Print :com.apple.developer.applesignin:0" \
+              "$ENTITLEMENTS"
+          )
+
+          [ "$APPLE_SIGN_IN_VALUE" = "Default" ] || {
+            echo "ERROR: Sign in with Apple entitlement is missing"
+            exit 1
+          }
+
+          ENTITLEMENT_REFERENCE_COUNT=$(
+            grep -c \
+              "CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;" \
+              "$PBXPROJ" || true
+          )
+
+          [ "$ENTITLEMENT_REFERENCE_COUNT" -ge 3 ] || {
+            echo "ERROR: CODE_SIGN_ENTITLEMENTS is not set for all build configurations"
+            exit 1
+          }
 
           echo "Sign in with Apple entitlement validated"
 
+      # ---------------------------------------------------------
+      # 7. iOS署名
+      # ---------------------------------------------------------
       - name: Keychain 初期化
         script: |
-          set -e
+          set -euo pipefail
           keychain initialize
 
       - name: 署名ファイル取得
         script: |
-          set -e
-
-          if [ -z "${CERTIFICATE_PRIVATE_KEY:-}" ]; then
-            echo "ERROR: CERTIFICATE_PRIVATE_KEY が未設定です。"
-            echo "Codemagic の Environment variables に ios_signing グループを作り、CERTIFICATE_PRIVATE_KEY を Secret で追加してください。"
-            exit 1
-          fi
+          set -euo pipefail
 
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
             --create \
             --verbose
 
-      - name: 証明書をKeychainへ追加
+      - name: 証明書を Keychain へ追加
         script: |
-          set -e
+          set -euo pipefail
           keychain add-certificates
 
-      - name: Xcode署名設定
+      - name: Xcode 署名設定
         script: |
-          set -e
+          set -euo pipefail
           xcode-project use-profiles
 
+          test -f "/Users/builder/export_options.plist" || {
+            echo "ERROR: export_options.plist was not generated"
+            exit 1
+          }
+
+      # ---------------------------------------------------------
+      # 8. IPAビルド
+      # ---------------------------------------------------------
       - name: IPA ビルド
         script: |
-          set -e
+          set -euo pipefail
 
           flutter build ipa --release \
-            --build-number=$BUILD_NUMBER \
-            --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
-            --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}" \
-            --dart-define=GOOGLE_SERVER_CLIENT_ID="${GOOGLE_SERVER_CLIENT_ID:-}" \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID" \
             --export-options-plist=/Users/builder/export_options.plist
+
+          IPA_COUNT=$(find build/ios/ipa -maxdepth 1 -name "*.ipa" | wc -l | tr -d ' ')
+
+          [ "$IPA_COUNT" -ge 1 ] || {
+            echo "ERROR: IPA was not generated"
+            exit 1
+          }
+
+          echo "IPA build succeeded"
 
     artifacts:
       - build/ios/ipa/*.ipa
+      - build/ios/archive/*.xcarchive
       - /tmp/xcodebuild_logs/*.log
       - flutter_drive.log
 

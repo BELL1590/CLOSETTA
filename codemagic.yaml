@@ -38,32 +38,93 @@ workflows:
           set -e
           flutter test
 
-      - name: Google REVERSED_CLIENT_ID を Info.plist に注入（任意）
+      # iOS Google ログインに必要な3変数の存在チェック（値そのものは出力しない）。
+      # 欠けたまま IPA を作ると実機で GIDSignIn がクラッシュするため fail-fast。
+      - name: Google OAuth 環境変数の存在チェック
         script: |
-          set -e
+          set -euo pipefail
 
-          if [ -n "${IOS_GOOGLE_REVERSED_CLIENT_ID:-}" ]; then
-            echo "IOS_GOOGLE_REVERSED_CLIENT_ID を Info.plist に注入します"
+          test -n "${IOS_GOOGLE_CLIENT_ID:-}" || {
+            echo "IOS_GOOGLE_CLIENT_ID is missing"
+            exit 1
+          }
+          test -n "${IOS_GOOGLE_REVERSED_CLIENT_ID:-}" || {
+            echo "IOS_GOOGLE_REVERSED_CLIENT_ID is missing"
+            exit 1
+          }
+          test -n "${GOOGLE_SERVER_CLIENT_ID:-}" || {
+            echo "GOOGLE_SERVER_CLIENT_ID is missing"
+            exit 1
+          }
+          echo "Google OAuth environment variables are present"
 
-            /usr/libexec/PlistBuddy -c \
-              "Add :CFBundleURLTypes array" ios/Runner/Info.plist || true
+      # GIDClientID（iOS Client ID）/ GIDServerClientID（Web Client ID）と
+      # Reversed Client ID の URL Scheme を Info.plist に確実に注入する。
+      # 既存の closetta ディープリンク（CFBundleURLTypes:0）は壊さず、
+      # Google 用は専用の URLType（index 1）として追加する。
+      - name: Google iOS 設定を Info.plist に注入
+        script: |
+          set -euo pipefail
 
-            /usr/libexec/PlistBuddy -c \
-              "Add :CFBundleURLTypes:0 dict" ios/Runner/Info.plist || true
+          PLIST="ios/Runner/Info.plist"
 
-            /usr/libexec/PlistBuddy -c \
-              "Add :CFBundleURLTypes:0:CFBundleTypeRole string Editor" ios/Runner/Info.plist || true
+          set_or_add_string() {
+            local key="$1"
+            local value="$2"
+            if /usr/libexec/PlistBuddy -c "Print :$key" "$PLIST" >/dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c "Set :$key $value" "$PLIST"
+            else
+              /usr/libexec/PlistBuddy -c "Add :$key string $value" "$PLIST"
+            fi
+          }
 
-            /usr/libexec/PlistBuddy -c \
-              "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" ios/Runner/Info.plist || true
+          set_or_add_string "GIDClientID" "$IOS_GOOGLE_CLIENT_ID"
+          set_or_add_string "GIDServerClientID" "$GOOGLE_SERVER_CLIENT_ID"
 
-            /usr/libexec/PlistBuddy -c \
-              "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $IOS_GOOGLE_REVERSED_CLIENT_ID" ios/Runner/Info.plist || true
-
-            echo "injected REVERSED_CLIENT_ID"
+          if ! /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:1" "$PLIST" >/dev/null 2>&1; then
+            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1 dict" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleTypeRole string Editor" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes array" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
           else
-            echo "IOS_GOOGLE_REVERSED_CLIENT_ID 未設定のためスキップ"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleURLTypes:1:CFBundleURLSchemes:0 $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
           fi
+
+          echo "Google iOS plist keys injected"
+
+      # 注入結果の形式検証（値はログに出さない）。
+      - name: Google iOS 設定の形式検証
+        script: |
+          set -euo pipefail
+
+          PLIST="ios/Runner/Info.plist"
+
+          IOS_ID=$(/usr/libexec/PlistBuddy -c "Print :GIDClientID" "$PLIST")
+          SERVER_ID=$(/usr/libexec/PlistBuddy -c "Print :GIDServerClientID" "$PLIST")
+          SCHEME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:1:CFBundleURLSchemes:0" "$PLIST")
+          DEEPLINK=$(/usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:0:CFBundleURLSchemes:0" "$PLIST")
+
+          [[ "$IOS_ID" == *.apps.googleusercontent.com ]] || {
+            echo "Invalid GIDClientID format"
+            exit 1
+          }
+          [[ "$SERVER_ID" == *.apps.googleusercontent.com ]] || {
+            echo "Invalid GIDServerClientID format"
+            exit 1
+          }
+          [[ "$SCHEME" == com.googleusercontent.apps.* ]] || {
+            echo "Invalid Google URL scheme format"
+            exit 1
+          }
+          [[ "$IOS_ID" != "$SERVER_ID" ]] || {
+            echo "GIDClientID and GIDServerClientID must differ (iOS vs Web client)"
+            exit 1
+          }
+          [[ "$DEEPLINK" == "closetta" ]] || {
+            echo "closetta deep link scheme was broken by injection"
+            exit 1
+          }
+          echo "Google iOS plist configuration validated"
 
       - name: Keychain 初期化
         script: |

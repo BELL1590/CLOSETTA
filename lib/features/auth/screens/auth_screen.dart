@@ -81,6 +81,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     Future<SocialSignInResult> Function() run, {
     String provider = 'Google',
   }) async {
+    if (_busy) return; // 多重タップ・同時ログイン処理の禁止
     setState(() {
       _socialLoading = true;
       _error = null;

@@ -93,8 +93,14 @@ Codemagic の Environment variables（Secure）に設定する。リポジトリ
 APP_STORE_CONNECT_ISSUER_ID
 APP_STORE_CONNECT_KEY_IDENTIFIER
 APP_STORE_CONNECT_PRIVATE_KEY     # .p8 の中身
-IOS_GOOGLE_REVERSED_CLIENT_ID     # Google iOS OAuth 作成後。未取得なら空でOK
+IOS_GOOGLE_CLIENT_ID              # Google「iOS」OAuth Client ID（必須）
+IOS_GOOGLE_REVERSED_CLIENT_ID     # 上記の反転 URL Scheme（必須）
 ```
+
+> Hotfix（iOS Googleログインクラッシュ対策）以降、上記2つと
+> `GOOGLE_SERVER_CLIENT_ID` は**必須**。欠けているとビルドが
+> 「Google OAuth environment variables are present」チェックで fail する
+> （未設定のまま IPA を作ると実機で GIDSignIn がクラッシュするため）。
 
 グループ `supabase`（実機で本番挙動を確認する場合）:
 
@@ -117,29 +123,25 @@ Google Cloud Console → 認証情報 → OAuth クライアント ID を作成 
 取得: iOS Client ID / REVERSED_CLIENT_ID
 ```
 
-反映方法（どちらか）:
+反映方法（Codemagic 注入・一本化）:
 
-- **推奨A（docs 手順・手動）**: 取得した `REVERSED_CLIENT_ID` を
-  `ios/Runner/Info.plist` の `CFBundleURLTypes` に **2つ目の dict** として追加する。
+`IOS_GOOGLE_CLIENT_ID` / `IOS_GOOGLE_REVERSED_CLIENT_ID` /
+`GOOGLE_SERVER_CLIENT_ID` を Codemagic の Secret に設定すると、
+`codemagic.yaml` のビルド前スクリプトが Info.plist へ確実に注入・検証する。
 
-  ```xml
-  <dict>
-    <key>CFBundleTypeRole</key><string>Editor</string>
-    <key>CFBundleURLSchemes</key>
-    <array>
-      <string>com.googleusercontent.apps.XXXXXXXX-XXXX</string>
-    </array>
-  </dict>
-  ```
+```text
+GIDClientID        ← IOS_GOOGLE_CLIENT_ID（iOS Client ID）
+GIDServerClientID  ← GOOGLE_SERVER_CLIENT_ID（Web Client ID）
+CFBundleURLTypes:1 ← IOS_GOOGLE_REVERSED_CLIENT_ID（com.googleusercontent.apps....）
+```
 
-  既存の `closetta` スキームの dict は消さず、**追加**する。
+注入後に形式検証も行う（*.apps.googleusercontent.com / 反転scheme /
+iOS≠Web / closetta ディープリンク維持）。3変数のいずれかが欠けると
+ビルドは fail-fast する。
 
-- **推奨B（Codemagic 注入）**: `IOS_GOOGLE_REVERSED_CLIENT_ID` を Secret に入れると
-  `codemagic.yaml` のビルド前スクリプトが Info.plist に自動注入する
-  （値が空ならスキップ）。
-
-> 現状は値未取得のため Info.plist にプレースホルダーは置いていない
-> （空スキームはビルド/起動を壊すため）。
+> Info.plist に Client ID の実値はコミットしない（CI 注入のみ）。
+> GIDClientID 無しの IPA は「Googleで続ける」押下時にネイティブ
+> （GIDSignIn）が NSException でクラッシュするため、この注入は必須。
 
 ---
 

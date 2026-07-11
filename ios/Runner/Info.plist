@@ -30,8 +30,10 @@
 	<key>NSCameraUsageDescription</key>
 	<string>服や購入予定アイテムの写真を撮影するためにカメラを使用します。</string>
 	<!-- 認証のメール確認リンク Deep Link（closetta://auth-callback）。
-	     Google の REVERSED_CLIENT_ID はまだ未取得のため追加しない
-	     （取得後に docs/ios_testflight_setup.md の手順で別 URLType を追記）。 -->
+	     Google ログイン用の GIDClientID / GIDServerClientID と
+	     Reversed Client ID の URLType（index 1）は、Codemagic ビルド時に
+	     PlistBuddy で注入する（codemagic.yaml「Google iOS 設定を Info.plist に注入」）。
+	     Secret 実値はリポジトリへコミットしない。 -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

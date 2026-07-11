@@ -43,9 +43,11 @@
   優先順位 = 整形済み name → subCategory → category の自然名（靴→シューズ / 空→アイテム）。
   name は、ブランド前置き（Latin含む）や14文字超のときだけ代表パターン（ドローストリングバッグ/
   スニーカー/ワイドパンツ等）へ短縮。短い日本語名（ドットトップス等）はそのまま活かす。
-- `shareCardImageFitForCategory`: 服（アウター/トップス/ワンピース/ボトムス/雨具/防寒具/未知）は
-  `BoxFit.cover`、靴/バッグ/小物は `BoxFit.contain`（見切れ防止）。
-  contain タイルは薄ベージュ背景（#EFE7DD）+ 8px パディングで中央寄せ。
+- 画像 Fit は「カテゴリ × 枠サイズ」で決定（`shareCardImageFit` / `shareCardImagePadding`）:
+  - 大枠（左・中央）: 服=cover、靴/バッグ/小物=contain（薄ベージュ #EFE7DD 背景 + 4px padding）
+  - 小枠（右上・右下）: 全カテゴリ cover・padding 0（極端に小さくならないよう視認性優先）
+- subCategory は `ShareCardPayload` が完全な `WardrobeItem` を保持するため欠落しない。
+  itemNames は name→subCategory→category自然名の順で、subCategory があれば category を出さない。
 
 ## カテゴリ順ソート（追記 Hotfix）
 

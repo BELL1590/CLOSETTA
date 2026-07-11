@@ -346,6 +346,35 @@ void main() {
     });
   });
 
+  group('shareCardImageFit（枠サイズ考慮）', () {
+    BoxFit fit(String? c, ShareCardImageSlotSize s) =>
+        shareCardImageFit(category: c, slotSize: s);
+    test('大枠: 服=cover / 靴・バッグ=contain', () {
+      expect(fit('トップス', ShareCardImageSlotSize.large), BoxFit.cover);
+      expect(fit('靴', ShareCardImageSlotSize.large), BoxFit.contain);
+      expect(fit('バッグ', ShareCardImageSlotSize.large), BoxFit.contain);
+    });
+    test('小枠: 全カテゴリ cover（靴/バッグ/小物も）', () {
+      for (final c in ['靴', 'バッグ', '小物', 'トップス']) {
+        expect(fit(c, ShareCardImageSlotSize.small), BoxFit.cover, reason: c);
+      }
+    });
+    test('padding: 小枠=0 / 大枠contain=4 / 大枠cover=0', () {
+      expect(
+          shareCardImagePadding(
+              category: '靴', slotSize: ShareCardImageSlotSize.small),
+          EdgeInsets.zero);
+      expect(
+          shareCardImagePadding(
+              category: '靴', slotSize: ShareCardImageSlotSize.large),
+          const EdgeInsets.all(4));
+      expect(
+          shareCardImagePadding(
+              category: 'トップス', slotSize: ShareCardImageSlotSize.large),
+          EdgeInsets.zero);
+    });
+  });
+
   group('compactShareTitle', () {
     test('固定変換（通勤/デート/カフェ/きれいめ）', () {
       expect(compactShareTitle('真夏日の通勤も快適に！ 涼やかモードカジュアルコーデ'),
@@ -436,6 +465,28 @@ void main() {
           .toList();
       expect(fits.contains(BoxFit.cover), isTrue);
       expect(fits.contains(BoxFit.contain), isTrue);
+    });
+
+    testWidgets('小枠の靴/バッグは cover、大枠の靴/バッグは contain', (tester) async {
+      final img = MemoryImage(_tinyPng());
+      // 服なしの小物系4枚 → 靴(大),バッグ(大),小物(小),小物(小)
+      final p = ShareCardPayload.fromOutfit(title: 'コーデ', items: [
+        _item(id: 's', name: '靴A', main: '靴'),
+        _item(id: 'b', name: 'バッグA', main: 'バッグ'),
+        _item(id: 'k1', name: '小物A', main: '小物'),
+        _item(id: 'k2', name: '小物B', main: '小物'),
+      ]);
+      await tester.pumpWidget(_wrap(ShareCardContent(
+        payload: p,
+        images: [img, img, img, img],
+      )));
+      final fits = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((w) => w.fit)
+          .toList();
+      // 大枠の靴/バッグ = contain（2枚）、小枠の小物 = cover（2枚）
+      expect(fits.where((f) => f == BoxFit.contain).length, 2);
+      expect(fits.where((f) => f == BoxFit.cover).length, 2);
     });
 
     testWidgets('weatherLabel の長文をカードに出さない', (tester) async {

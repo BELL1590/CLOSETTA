@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/share_card_payload.dart';
 
-/// 共有カード画像グリッドのカテゴリ別 BoxFit（Hotfix）。
-/// 服は cover（カード映え）、靴/バッグ/小物は contain（見切れ防止）。
+/// 共有カード画像タイルの枠サイズ（Hotfix）。
+enum ShareCardImageSlotSize { large, small }
+
+/// カテゴリ別 BoxFit（大枠向け）。服は cover、靴/バッグ/小物は contain。
 BoxFit shareCardImageFitForCategory(String? category) {
   switch (category) {
     case '靴':
@@ -13,6 +15,27 @@ BoxFit shareCardImageFitForCategory(String? category) {
     default:
       return BoxFit.cover;
   }
+}
+
+/// 枠サイズも考慮した BoxFit（Hotfix）。
+/// 小枠は視認性優先で全カテゴリ cover。大枠はカテゴリ依存。
+BoxFit shareCardImageFit({
+  required String? category,
+  required ShareCardImageSlotSize slotSize,
+}) {
+  if (slotSize == ShareCardImageSlotSize.small) return BoxFit.cover;
+  return shareCardImageFitForCategory(category);
+}
+
+/// 枠サイズ・カテゴリに応じたタイル内 padding（contain の大枠のみ 4px）。
+EdgeInsets shareCardImagePadding({
+  required String? category,
+  required ShareCardImageSlotSize slotSize,
+}) {
+  if (slotSize == ShareCardImageSlotSize.small) return EdgeInsets.zero;
+  return shareCardImageFitForCategory(category) == BoxFit.contain
+      ? const EdgeInsets.all(4)
+      : EdgeInsets.zero;
 }
 
 /// 共有カードの中身（PNG化対象・参考画像ベースのグリッド型）。
@@ -96,14 +119,21 @@ class ShareCardContent extends StatelessWidget {
   Widget _imageArea() {
     final tiles = payload.gridItems;
     ImageProvider? at(int i) => i < images.length ? images[i] : null;
-    BoxFit fitAt(int i) => i < tiles.length
-        ? shareCardImageFitForCategory(tiles[i].mainCategory)
-        : BoxFit.cover;
-    Widget tileAt(int i, {double iconSize = 36}) =>
-        _tile(at(i), fit: fitAt(i), iconSize: iconSize);
+    String? catAt(int i) => i < tiles.length ? tiles[i].mainCategory : null;
+    Widget tileAt(int i, ShareCardImageSlotSize slot, {double iconSize = 36}) {
+      final cat = catAt(i);
+      return _tile(
+        at(i),
+        fit: shareCardImageFit(category: cat, slotSize: slot),
+        padding: shareCardImagePadding(category: cat, slotSize: slot),
+        iconSize: iconSize,
+      );
+    }
 
+    const large = ShareCardImageSlotSize.large;
+    const small = ShareCardImageSlotSize.small;
     if (_isItem || tiles.length <= 1) {
-      return tileAt(0, iconSize: 60);
+      return tileAt(0, large, iconSize: 60);
     }
     const gap = SizedBox(width: 10);
     switch (tiles.length) {
@@ -111,9 +141,9 @@ class ShareCardContent extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: tileAt(0)),
+            Expanded(child: tileAt(0, large)),
             gap,
-            Expanded(child: tileAt(1)),
+            Expanded(child: tileAt(1, large)),
           ],
         );
       case 3:
@@ -121,11 +151,11 @@ class ShareCardContent extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(flex: 3, child: tileAt(0)),
+            Expanded(flex: 3, child: tileAt(0, large)),
             gap,
-            Expanded(flex: 3, child: tileAt(1)),
+            Expanded(flex: 3, child: tileAt(1, large)),
             gap,
-            Expanded(flex: 2, child: tileAt(2, iconSize: 26)),
+            Expanded(flex: 2, child: tileAt(2, small, iconSize: 26)),
           ],
         );
       default:
@@ -133,17 +163,17 @@ class ShareCardContent extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(flex: 3, child: tileAt(0)),
+            Expanded(flex: 3, child: tileAt(0, large)),
             gap,
-            Expanded(flex: 3, child: tileAt(1)),
+            Expanded(flex: 3, child: tileAt(1, large)),
             gap,
             Expanded(
               flex: 2,
               child: Column(
                 children: [
-                  Expanded(child: tileAt(2, iconSize: 26)),
+                  Expanded(child: tileAt(2, small, iconSize: 26)),
                   const SizedBox(height: 10),
-                  Expanded(child: tileAt(3, iconSize: 26)),
+                  Expanded(child: tileAt(3, small, iconSize: 26)),
                 ],
               ),
             ),
@@ -153,7 +183,9 @@ class ShareCardContent extends StatelessWidget {
   }
 
   Widget _tile(ImageProvider? image,
-      {double iconSize = 36, BoxFit fit = BoxFit.cover}) {
+      {double iconSize = 36,
+      BoxFit fit = BoxFit.cover,
+      EdgeInsets padding = EdgeInsets.zero}) {
     final isContain = fit == BoxFit.contain;
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -162,8 +194,7 @@ class ShareCardContent extends StatelessWidget {
         height: double.infinity,
         // contain は余白が出るため、カードになじむ少し濃い薄ベージュを敷く。
         color: isContain ? _tileContainBg : _chipBg,
-        // 小物・靴・バッグは端に張り付かないよう少し余白を入れる。
-        padding: isContain ? const EdgeInsets.all(8) : EdgeInsets.zero,
+        padding: padding,
         child: image != null
             ? Image(
                 image: image,

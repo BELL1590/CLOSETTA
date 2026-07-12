@@ -47,10 +47,6 @@ workflows:
             echo "IOS_GOOGLE_CLIENT_ID is missing"
             exit 1
           }
-          test -n "${IOS_GOOGLE_REVERSED_CLIENT_ID:-}" || {
-            echo "IOS_GOOGLE_REVERSED_CLIENT_ID is missing"
-            exit 1
-          }
           test -n "${GOOGLE_SERVER_CLIENT_ID:-}" || {
             echo "GOOGLE_SERVER_CLIENT_ID is missing"
             exit 1
@@ -64,6 +60,18 @@ workflows:
 
           PLIST="ios/Runner/Info.plist"
 
+          # OAuth IDに空白や改行は不要なので除去する。
+          IOS_ID="$(printf '%s' "$IOS_GOOGLE_CLIENT_ID" | tr -d '[:space:]')"
+          SERVER_ID="$(printf '%s' "$GOOGLE_SERVER_CLIENT_ID" | tr -d '[:space:]')"
+
+          [[ "$IOS_ID" == *.apps.googleusercontent.com ]] || {
+            echo "Invalid IOS_GOOGLE_CLIENT_ID format"
+            exit 1
+          }
+
+          # Reversed Client IDはiOS Client IDから必ず自動生成する。
+          GOOGLE_URL_SCHEME="com.googleusercontent.apps.${IOS_ID%.apps.googleusercontent.com}"
+
           set_or_add_string() {
             local key="$1"
             local value="$2"
@@ -75,23 +83,23 @@ workflows:
             fi
           }
 
-          set_or_add_string "GIDClientID" "$IOS_GOOGLE_CLIENT_ID"
-          set_or_add_string "GIDServerClientID" "$GOOGLE_SERVER_CLIENT_ID"
+          set_or_add_string "GIDClientID" "$IOS_ID"
+          set_or_add_string "GIDServerClientID" "$SERVER_ID"
 
           if ! /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:1" "$PLIST" >/dev/null 2>&1; then
             /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1 dict" "$PLIST"
             /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleTypeRole string Editor" "$PLIST"
             /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes array" "$PLIST"
-            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $GOOGLE_URL_SCHEME" "$PLIST"
           else
             if ! /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:1:CFBundleURLSchemes" "$PLIST" >/dev/null 2>&1; then
               /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes array" "$PLIST"
             fi
 
             if /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:1:CFBundleURLSchemes:0" "$PLIST" >/dev/null 2>&1; then
-              /usr/libexec/PlistBuddy -c "Set :CFBundleURLTypes:1:CFBundleURLSchemes:0 $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
+              /usr/libexec/PlistBuddy -c "Set :CFBundleURLTypes:1:CFBundleURLSchemes:0 $GOOGLE_URL_SCHEME" "$PLIST"
             else
-              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $GOOGLE_URL_SCHEME" "$PLIST"
             fi
           fi
 
@@ -131,7 +139,7 @@ workflows:
 
           EXPECTED_SCHEME="com.googleusercontent.apps.${IOS_ID%.apps.googleusercontent.com}"
           [[ "$SCHEME" == "$EXPECTED_SCHEME" ]] || {
-            echo "Google URL scheme does not match GIDClientID"
+            echo "Derived Google URL scheme validation failed"
             exit 1
           }
 
@@ -239,7 +247,7 @@ workflows:
           output = Path(os.environ["CM_BUILD_DIR"]) / ".closetta_dart_defines.json"
           output.write_text(
               json.dumps(
-                  {key: os.environ[key] for key in required},
+                  {key: os.environ[key].strip() for key in required},
                   ensure_ascii=False,
               ),
               encoding="utf-8",
@@ -274,18 +282,22 @@ workflows:
           ARCHIVED_IOS_ID=$(/usr/libexec/PlistBuddy -c "Print :GIDClientID" "$APP_PLIST")
           ARCHIVED_SERVER_ID=$(/usr/libexec/PlistBuddy -c "Print :GIDServerClientID" "$APP_PLIST")
 
-          [ "$ARCHIVED_IOS_ID" = "$IOS_GOOGLE_CLIENT_ID" ] || {
+          CLEAN_IOS_ID="$(printf '%s' "$IOS_GOOGLE_CLIENT_ID" | tr -d '[:space:]')"
+          CLEAN_SERVER_ID="$(printf '%s' "$GOOGLE_SERVER_CLIENT_ID" | tr -d '[:space:]')"
+          EXPECTED_GOOGLE_SCHEME="com.googleusercontent.apps.${CLEAN_IOS_ID%.apps.googleusercontent.com}"
+
+          [ "$ARCHIVED_IOS_ID" = "$CLEAN_IOS_ID" ] || {
             echo "Archived GIDClientID mismatch"
             exit 1
           }
-          [ "$ARCHIVED_SERVER_ID" = "$GOOGLE_SERVER_CLIENT_ID" ] || {
+          [ "$ARCHIVED_SERVER_ID" = "$CLEAN_SERVER_ID" ] || {
             echo "Archived GIDServerClientID mismatch"
             exit 1
           }
 
           ARCHIVED_GOOGLE_SCHEME=$(
             /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes" "$APP_PLIST" |
-            grep -F "$IOS_GOOGLE_REVERSED_CLIENT_ID" || true
+            grep -F "$EXPECTED_GOOGLE_SCHEME" || true
           )
 
           test -n "$ARCHIVED_GOOGLE_SCHEME" || {

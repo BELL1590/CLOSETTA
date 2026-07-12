@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart'
+    show debugPrint, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
@@ -47,18 +48,44 @@ abstract class SocialSignInService {
 class DefaultSocialSignInService implements SocialSignInService {
   const DefaultSocialSignInService();
 
+  /// iOS 実機か（テスト/Web/Android では false）。
+  bool get _isIOS =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
   GoogleSignIn _google() => GoogleSignIn(
         scopes: const ['email'],
+        // iOS はネイティブ GIDSignIn に iOS Client ID が必須。Android は null。
+        clientId: (_isIOS && Env.iosGoogleClientId.isNotEmpty)
+            ? Env.iosGoogleClientId
+            : null,
         serverClientId: Env.googleServerClientId.isEmpty
             ? null
             : Env.googleServerClientId,
       );
 
+  /// ネイティブ SDK を呼ぶ前に設定不足を検出する（クラッシュ回避）。
+  void _validateGoogleConfiguration() {
+    if (Env.googleServerClientId.trim().isEmpty) {
+      throw const SocialSignInException(
+          'google', 'Googleログインの設定が不足しています。');
+    }
+    // iOS は clientId 未設定だとネイティブ GIDSignIn がクラッシュする。
+    if (_isIOS && Env.iosGoogleClientId.trim().isEmpty) {
+      throw const SocialSignInException(
+          'google', 'Googleログインの設定が不足しています。');
+    }
+  }
+
   @override
   Future<GoogleSignInTokens?> signInWithGoogle() async {
-    // serverClientId の設定有無だけログ（値は出さない）。
-    debugPrint('[auth][google] stage=initialize serverClientId='
-        '${Env.googleServerClientId.isEmpty ? '未設定' : '設定済み'}');
+    // 設定不足なら SDK を呼ぶ前に安全に止める（NSInvalidArgumentException 回避）。
+    _validateGoogleConfiguration();
+    // 設定値の有無だけログ（Client ID 実値は出さない）。
+    debugPrint('[auth][google] stage=initialize '
+        'iosClientId=${_isIOS ? (Env.iosGoogleClientId.isEmpty ? '未設定' : '設定済み') : 'N/A'} '
+        'serverClientId=${Env.googleServerClientId.isEmpty ? '未設定' : '設定済み'}');
     try {
       debugPrint('[auth][google] stage=authenticate GoogleSignIn.signIn() 呼び出し');
       final account = await _google().signIn();

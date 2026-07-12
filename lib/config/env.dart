@@ -68,6 +68,18 @@ class Env {
     return fromDefine.isNotEmpty ? fromDefine : _googleServerClientIdDefault;
   }
 
+  /// Google native sign-in 用の iOS Client ID（GCP「iOS」タイプ・Bundle: jp.closetta.app）。
+  /// iOS では GoogleSignIn(clientId:) に明示的に渡す（未設定だとネイティブ
+  /// GIDSignIn が NSInvalidArgumentException でクラッシュするため）。
+  /// 公開情報の Client ID（Secret ではない）。優先度: .env → --dart-define。
+  /// 既定値は置かない（プロジェクト固有・空なら呼び出し側でガードする）。
+  static String get iosGoogleClientId {
+    final v = _dotenv('IOS_GOOGLE_CLIENT_ID');
+    if (v.isNotEmpty) return v;
+    return const String.fromEnvironment('IOS_GOOGLE_CLIENT_ID',
+        defaultValue: '');
+  }
+
   /// メール確認・パスワード再設定リンクの戻り先（Deep Link）。
   /// 既定は Deep Link スキーム（closetta://auth-callback）。localhost には戻さない。
   /// Supabase Dashboard の Site URL / Redirect URLs にも同値を登録すること。

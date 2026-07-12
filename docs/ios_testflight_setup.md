@@ -101,6 +101,14 @@ IOS_GOOGLE_REVERSED_CLIENT_ID     # 上記の反転 URL Scheme（必須）
 > `GOOGLE_SERVER_CLIENT_ID` は**必須**。欠けているとビルドが
 > 「Google OAuth environment variables are present」チェックで fail する
 > （未設定のまま IPA を作ると実機で GIDSignIn がクラッシュするため）。
+>
+> これらは Codemagic の **`google_oauth`** グループにまとめ、iOS ワークフローの
+> `environment.groups` に追加すること。`IOS_GOOGLE_CLIENT_ID` は Info.plist 注入に
+> 加えて `--dart-define=IOS_GOOGLE_CLIENT_ID` で Dart 側にも渡す
+> （`GoogleSignIn(clientId:)` に明示する。空だと iOS ネイティブが
+> `NSInvalidArgumentException` でクラッシュするため）。
+> ビルド後は Archive 内 `Runner.app/Info.plist` の GIDClientID / GIDServerClientID /
+> URL scheme も検証する（`Archived Google Sign-In configuration validated`）。
 
 グループ `supabase`（実機で本番挙動を確認する場合）:
 

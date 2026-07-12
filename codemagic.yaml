@@ -194,8 +194,47 @@ workflows:
             --build-number=$BUILD_NUMBER \
             --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
             --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}" \
+            --dart-define=IOS_GOOGLE_CLIENT_ID="${IOS_GOOGLE_CLIENT_ID:-}" \
             --dart-define=GOOGLE_SERVER_CLIENT_ID="${GOOGLE_SERVER_CLIENT_ID:-}" \
             --export-options-plist=/Users/builder/export_options.plist
+
+      # 完成した Runner.app の Info.plist を検証する（ソース plist だけでなく、
+      # 実際にアーカイブされた値が正しいことを確認）。Client ID 実値は出さない。
+      - name: Archive 内 Google iOS 設定の検証
+        script: |
+          set -euo pipefail
+
+          APP_PLIST=$(
+            find build/ios/archive \
+              -path "*.xcarchive/Products/Applications/*.app/Info.plist" \
+              -print -quit
+          )
+          test -n "$APP_PLIST" || {
+            echo "Archived Runner.app Info.plist not found"
+            exit 1
+          }
+
+          ARCHIVED_IOS_ID=$(/usr/libexec/PlistBuddy -c "Print :GIDClientID" "$APP_PLIST")
+          ARCHIVED_SERVER_ID=$(/usr/libexec/PlistBuddy -c "Print :GIDServerClientID" "$APP_PLIST")
+
+          [ "$ARCHIVED_IOS_ID" = "$IOS_GOOGLE_CLIENT_ID" ] || {
+            echo "Archived GIDClientID mismatch"
+            exit 1
+          }
+          [ "$ARCHIVED_SERVER_ID" = "$GOOGLE_SERVER_CLIENT_ID" ] || {
+            echo "Archived GIDServerClientID mismatch"
+            exit 1
+          }
+
+          ARCHIVED_GOOGLE_SCHEME=$(
+            /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes" "$APP_PLIST" |
+            grep -F "$IOS_GOOGLE_REVERSED_CLIENT_ID" || true
+          )
+          test -n "$ARCHIVED_GOOGLE_SCHEME" || {
+            echo "Archived Google URL scheme is missing"
+            exit 1
+          }
+          echo "Archived Google Sign-In configuration validated"
 
     artifacts:
       - build/ios/ipa/*.ipa

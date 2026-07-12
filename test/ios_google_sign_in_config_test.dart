@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:closetta/config/env.dart';
+import 'package:closetta/data/repositories/social_sign_in_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Hotfix: iOS Google ログインクラッシュ対策の設定 guardrail。
@@ -77,11 +80,69 @@ void main() {
       expect(cm.contains('Google iOS plist configuration validated'), true);
     });
 
-    test('IPA ビルドに GOOGLE_SERVER_CLIENT_ID の dart-define を渡す', () {
+    test('IPA ビルドに iOS/Web 両方の Client ID の dart-define を渡す', () {
+      expect(
+          cm.contains(
+              '--dart-define=IOS_GOOGLE_CLIENT_ID="\${IOS_GOOGLE_CLIENT_ID:-}"'),
+          true);
       expect(
           cm.contains(
               '--dart-define=GOOGLE_SERVER_CLIENT_ID="\${GOOGLE_SERVER_CLIENT_ID:-}"'),
           true);
+    });
+
+    test('google_oauth グループを使う', () {
+      expect(cm.contains('- google_oauth'), true);
+    });
+
+    test('Archive 内 Info.plist の検証ステップがある', () {
+      expect(cm.contains('Archived Runner.app Info.plist not found'), true);
+      expect(cm.contains('Archived GIDClientID mismatch'), true);
+      expect(cm.contains('Archived GIDServerClientID mismatch'), true);
+      expect(cm.contains('Archived Google URL scheme is missing'), true);
+      expect(cm.contains('Archived Google Sign-In configuration validated'),
+          true);
+    });
+  });
+
+  group('iOS Client ID の Dart 配線', () {
+    test('Env は IOS_GOOGLE_CLIENT_ID を String.fromEnvironment で読む', () {
+      final env = File('lib/config/env.dart').readAsStringSync();
+      expect(
+          env.contains(
+              "String.fromEnvironment('IOS_GOOGLE_CLIENT_ID'"),
+          true);
+      // iOS Client ID の既定値（実値）を直書きしていない
+      expect(env.contains('.apps.googleusercontent.com') &&
+          RegExp(r"_iosGoogleClientIdDefault\s*=").hasMatch(env), false);
+      // テスト環境では未設定
+      expect(Env.iosGoogleClientId, '');
+    });
+
+    test('GoogleSignIn は iOS で clientId、共通で serverClientId を渡す', () {
+      expect(svc.contains('clientId: (_isIOS && Env.iosGoogleClientId.isNotEmpty)'),
+          true);
+      expect(svc.contains('serverClientId: Env.googleServerClientId.isEmpty'),
+          true);
+    });
+
+    test('ネイティブ SDK 前に設定ガードがある（空なら signIn を呼ばない）', () {
+      expect(svc.contains('_validateGoogleConfiguration()'), true);
+      expect(svc.contains('Googleログインの設定が不足しています。'), true);
+    });
+
+    testWidgets('iOS で iOS Client ID が空なら SDK を呼ばず例外にする',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        // テスト環境は iosGoogleClientId 未設定 → ガードで例外（SDK 未呼び出し）。
+        await expectLater(
+          const DefaultSocialSignInService().signInWithGoogle(),
+          throwsA(isA<SocialSignInException>()),
+        );
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
   });
 

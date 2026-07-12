@@ -39,8 +39,6 @@ workflows:
           set -e
           flutter test
 
-      # iOS Google ログインに必要な3変数の存在チェック（値そのものは出力しない）。
-      # 欠けたまま IPA を作ると実機で GIDSignIn がクラッシュするため fail-fast。
       - name: Google OAuth 環境変数の存在チェック
         script: |
           set -euo pipefail
@@ -59,10 +57,6 @@ workflows:
           }
           echo "Google OAuth environment variables are present"
 
-      # GIDClientID（iOS Client ID）/ GIDServerClientID（Web Client ID）と
-      # Reversed Client ID の URL Scheme を Info.plist に確実に注入する。
-      # 既存の closetta ディープリンク（CFBundleURLTypes:0）は壊さず、
-      # Google 用は専用の URLType（index 1）として追加する。
       - name: Google iOS 設定を Info.plist に注入
         script: |
           set -euo pipefail
@@ -93,7 +87,6 @@ workflows:
 
           echo "Google iOS plist keys injected"
 
-      # 注入結果の形式検証（値はログに出さない）。
       - name: Google iOS 設定の形式検証
         script: |
           set -euo pipefail
@@ -127,9 +120,6 @@ workflows:
           }
           echo "Google iOS plist configuration validated"
 
-      # Sign in with Apple entitlement の検証（Phase 5.38）。
-      # Apple Developer 側で App ID の Sign in with Apple を有効化し、
-      # Provisioning Profile に entitlement が含まれている必要がある。
       - name: Apple Sign In entitlement の検証
         script: |
           set -euo pipefail
@@ -186,20 +176,13 @@ workflows:
           set -e
           xcode-project use-profiles
 
+      # 改行継続を使わず1コマンドにして、dart-defineがTarget file扱いされるのを防ぐ。
       - name: IPA ビルド
         script: |
-          set -e
+          set -euo pipefail
 
-          flutter build ipa --release \
-            --build-number=$BUILD_NUMBER \
-            --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
-            --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}" \
-            --dart-define=IOS_GOOGLE_CLIENT_ID="${IOS_GOOGLE_CLIENT_ID:-}" \
-            --dart-define=GOOGLE_SERVER_CLIENT_ID="${GOOGLE_SERVER_CLIENT_ID:-}" \
-            --export-options-plist=/Users/builder/export_options.plist
+          flutter build ipa --release --build-number="$BUILD_NUMBER" --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}" --dart-define=IOS_GOOGLE_CLIENT_ID="${IOS_GOOGLE_CLIENT_ID:-}" --dart-define=GOOGLE_SERVER_CLIENT_ID="${GOOGLE_SERVER_CLIENT_ID:-}" --export-options-plist=/Users/builder/export_options.plist
 
-      # 完成した Runner.app の Info.plist を検証する（ソース plist だけでなく、
-      # 実際にアーカイブされた値が正しいことを確認）。Client ID 実値は出さない。
       - name: Archive 内 Google iOS 設定の検証
         script: |
           set -euo pipefail

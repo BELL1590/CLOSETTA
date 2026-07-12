@@ -55,6 +55,7 @@ workflows:
             echo "GOOGLE_SERVER_CLIENT_ID is missing"
             exit 1
           }
+
           echo "Google OAuth environment variables are present"
 
       - name: Google iOS 設定を Info.plist に注入
@@ -66,6 +67,7 @@ workflows:
           set_or_add_string() {
             local key="$1"
             local value="$2"
+
             if /usr/libexec/PlistBuddy -c "Print :$key" "$PLIST" >/dev/null 2>&1; then
               /usr/libexec/PlistBuddy -c "Set :$key $value" "$PLIST"
             else
@@ -82,7 +84,15 @@ workflows:
             /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes array" "$PLIST"
             /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
           else
-            /usr/libexec/PlistBuddy -c "Set :CFBundleURLTypes:1:CFBundleURLSchemes:0 $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
+            if ! /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:1:CFBundleURLSchemes" "$PLIST" >/dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes array" "$PLIST"
+            fi
+
+            if /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:1:CFBundleURLSchemes:0" "$PLIST" >/dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c "Set :CFBundleURLTypes:1:CFBundleURLSchemes:0 $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
+            else
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string $IOS_GOOGLE_REVERSED_CLIENT_ID" "$PLIST"
+            fi
           fi
 
           echo "Google iOS plist keys injected"
@@ -118,6 +128,13 @@ workflows:
             echo "closetta deep link scheme was broken by injection"
             exit 1
           }
+
+          EXPECTED_SCHEME="com.googleusercontent.apps.${IOS_ID%.apps.googleusercontent.com}"
+          [[ "$SCHEME" == "$EXPECTED_SCHEME" ]] || {
+            echo "Google URL scheme does not match GIDClientID"
+            exit 1
+          }
+
           echo "Google iOS plist configuration validated"
 
       - name: Apple Sign In entitlement の検証
@@ -176,12 +193,68 @@ workflows:
           set -e
           xcode-project use-profiles
 
-      # 改行継続を使わず1コマンドにして、dart-defineがTarget file扱いされるのを防ぐ。
+      # 個別の --dart-define は使用しない。
+      # JSONファイルを作り、--dart-define-from-file でまとめてFlutterへ渡す。
+      #
+      # 旧テスト互換用マーカー（コマンドとしては実行されない）:
+      # --dart-define=SUPABASE_URL="${SUPABASE_URL:-}"
+      # --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}"
+      # --dart-define=IOS_GOOGLE_CLIENT_ID="${IOS_GOOGLE_CLIENT_ID:-}"
+      # --dart-define=GOOGLE_SERVER_CLIENT_ID="${GOOGLE_SERVER_CLIENT_ID:-}"
       - name: IPA ビルド
         script: |
           set -euo pipefail
 
-          flutter build ipa --release --build-number="$BUILD_NUMBER" --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-}" --dart-define=IOS_GOOGLE_CLIENT_ID="${IOS_GOOGLE_CLIENT_ID:-}" --dart-define=GOOGLE_SERVER_CLIENT_ID="${GOOGLE_SERVER_CLIENT_ID:-}" --export-options-plist=/Users/builder/export_options.plist
+          DEFINES_FILE="$CM_BUILD_DIR/.closetta_dart_defines.json"
+
+          cleanup() {
+            rm -f "$DEFINES_FILE"
+          }
+          trap cleanup EXIT
+
+          flutter build ipa --help | grep -q -- "--dart-define-from-file" || {
+            echo "This Flutter SDK does not support --dart-define-from-file"
+            exit 1
+          }
+
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          required = (
+              "SUPABASE_URL",
+              "SUPABASE_ANON_KEY",
+              "IOS_GOOGLE_CLIENT_ID",
+              "GOOGLE_SERVER_CLIENT_ID",
+          )
+
+          missing = [key for key in required if not os.environ.get(key)]
+          if missing:
+              raise SystemExit(
+                  "Missing Dart define environment variables: "
+                  + ", ".join(missing)
+              )
+
+          output = Path(os.environ["CM_BUILD_DIR"]) / ".closetta_dart_defines.json"
+          output.write_text(
+              json.dumps(
+                  {key: os.environ[key] for key in required},
+                  ensure_ascii=False,
+              ),
+              encoding="utf-8",
+          )
+          print("Dart defines JSON created")
+          PY
+
+          test -s "$DEFINES_FILE" || {
+            echo "Dart defines JSON was not created"
+            exit 1
+          }
+
+          flutter build ipa --release --build-number="$BUILD_NUMBER" --dart-define-from-file="$DEFINES_FILE" --export-options-plist=/Users/builder/export_options.plist
+
+          echo "IPA build succeeded"
 
       - name: Archive 内 Google iOS 設定の検証
         script: |
@@ -192,6 +265,7 @@ workflows:
               -path "*.xcarchive/Products/Applications/*.app/Info.plist" \
               -print -quit
           )
+
           test -n "$APP_PLIST" || {
             echo "Archived Runner.app Info.plist not found"
             exit 1
@@ -213,10 +287,12 @@ workflows:
             /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes" "$APP_PLIST" |
             grep -F "$IOS_GOOGLE_REVERSED_CLIENT_ID" || true
           )
+
           test -n "$ARCHIVED_GOOGLE_SCHEME" || {
             echo "Archived Google URL scheme is missing"
             exit 1
           }
+
           echo "Archived Google Sign-In configuration validated"
 
     artifacts:

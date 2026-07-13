@@ -62,6 +62,15 @@ Widget _preview(AppDesignTheme skin, {required bool selected}) {
         BoxShadow(color: Color(0x2933302B), offset: Offset(2, 2)),
       ];
       break;
+    case AppDesignTheme.closettaRose:
+      // アイボリー背景×くすみピンクの縁×弱いソフトシャドウ
+      bg = const Color(0xFFFFFAF6);
+      border = Border.all(color: const Color(0xFFC9787F));
+      shadow = const [
+        BoxShadow(
+            color: Color(0x0D000000), blurRadius: 8, offset: Offset(0, 3)),
+      ];
+      break;
     default:
       bg = const Color(0xFFF8F2EE);
       border = Border.all(color: const Color(0xFFE8D9D2));

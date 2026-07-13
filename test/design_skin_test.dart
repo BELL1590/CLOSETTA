@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:closetta/core/theme/app_design_theme.dart';
+import 'package:closetta/core/theme/app_theme.dart';
 import 'package:closetta/core/theme/app_theme_color.dart';
 import 'package:closetta/core/theme/color_tokens.dart';
 import 'package:closetta/data/datasources/mock/mock_data.dart';
@@ -39,8 +42,26 @@ void main() {
       expect(t.textMain, const Color(0xFF33302B));
     });
 
+    test('closettaRose はアイボリー背景・くすみピンクの装飾・ダークブラウン文字', () {
+      final t = ColorTokens.forTheme(
+          AppThemeColor.closettaPink, AppDesignTheme.closettaRose);
+      expect(t.background, const Color(0xFFFFFAF6));
+      expect(t.cardBackground, const Color(0xFFFFFFFF));
+      expect(t.surfaceSoft, const Color(0xFFF9F0EB));
+      expect(t.border, const Color(0xFFE9D8D1));
+      expect(t.selectedBackground, const Color(0xFFF3D6D4));
+      expect(t.textMain, const Color(0xFF3E302C));
+      expect(t.textSubtle, const Color(0xFF75645E));
+      // 背景はテーマカラー標準の背景と異なる（スキンが上書きする）
+      expect(t.background, isNot(ColorTokens.closettaPink.background));
+    });
+
     test('スキンでも primary 系はテーマカラーに従う（糸/インクの色替え）', () {
-      for (final skin in [AppDesignTheme.atelier, AppDesignTheme.notebook]) {
+      for (final skin in [
+        AppDesignTheme.atelier,
+        AppDesignTheme.notebook,
+        AppDesignTheme.closettaRose,
+      ]) {
         for (final color in AppThemeColor.values) {
           final t = ColorTokens.forTheme(color, skin);
           final base = ColorTokens.forColor(color);
@@ -72,7 +93,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('シートに選択肢3種が表示される', (tester) async {
+    testWidgets('シートに選択肢4種が表示される（Rose 含む）', (tester) async {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
 
@@ -84,6 +105,9 @@ void main() {
       expect(find.text('スタンダード'), findsWidgets);
       expect(find.text('洋裁室'), findsOneWidget);
       expect(find.text('クローゼット手帳'), findsOneWidget);
+      expect(find.text('CLOSETTA Rose'), findsOneWidget);
+      expect(find.text('やわらかなアイボリーと、くすみピンクを基調にしたデザイン'),
+          findsOneWidget);
       // 旧レイアウトテーマは出さない
       expect(find.text('コンパクト'), findsNothing);
       expect(find.text('ふんわり'), findsNothing);
@@ -120,6 +144,95 @@ void main() {
       expect(MockData.instance.user.designTheme, 'notebook');
       await scrollTo(tester, find.text('デザイン'));
       expect(find.text('現在：クローゼット手帳'), findsOneWidget);
+    });
+
+    testWidgets('CLOSETTA Rose を選ぶと保存され、他スキンへ戻せる（Phase UI-1）',
+        (tester) async {
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+
+      await scrollTo(tester, find.text('デザイン'));
+      await tester.tap(find.text('デザイン'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('CLOSETTA Rose'));
+      await tester.pumpAndSettle();
+
+      expect(MockData.instance.user.designTheme, 'closettaRose');
+      await scrollTo(tester, find.text('デザイン'));
+      expect(find.text('現在：CLOSETTA Rose'), findsOneWidget);
+
+      // 他スキン（スタンダード）へ戻せる
+      await tester.tap(find.text('デザイン'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('スタンダード').last);
+      await tester.pumpAndSettle();
+      expect(MockData.instance.user.designTheme, 'standard');
+    });
+  });
+
+  group('CLOSETTA Rose の ThemeData（Phase UI-1）', () {
+    test('scaffold / card / 入力欄 / CTA / BottomNav が Rose 用になる', () {
+      final tokens = ColorTokens.forTheme(
+          AppThemeColor.mint, AppDesignTheme.closettaRose);
+      final theme =
+          AppTheme.fromTokens(tokens, AppDesignTheme.closettaRose);
+
+      expect(theme.scaffoldBackgroundColor, const Color(0xFFFFFAF6));
+
+      final cardShape = theme.cardTheme.shape as RoundedRectangleBorder;
+      expect(cardShape.borderRadius,
+          BorderRadius.circular(AppDesignTheme.closettaRose.cardRadius));
+      expect(cardShape.side.color, const Color(0xFFE9D8D1));
+
+      final inputBorder =
+          theme.inputDecorationTheme.border as OutlineInputBorder;
+      expect(inputBorder.borderRadius, BorderRadius.circular(16));
+
+      // primary CTA はテーマカラー（mint）を使う
+      final buttonBg = theme.elevatedButtonTheme.style!.backgroundColor!
+          .resolve(const {});
+      expect(buttonBg, ColorTokens.mint.primary);
+      final buttonShape = theme.elevatedButtonTheme.style!.shape!
+          .resolve(const {}) as RoundedRectangleBorder;
+      expect(buttonShape.borderRadius, BorderRadius.circular(24));
+
+      // 文字は十分に濃いダークブラウン
+      expect(theme.textTheme.bodyMedium!.color, const Color(0xFF3E302C));
+
+      // BottomNav は Rose の surface（白）＋ muted 未選択色
+      expect(theme.bottomNavigationBarTheme.backgroundColor,
+          const Color(0xFFFFFFFF));
+      expect(theme.bottomNavigationBarTheme.unselectedItemColor,
+          const Color(0xFF75645E));
+    });
+
+    test('Rose のスキンパラメータ（角丸・弱い影・既存装飾なし）', () {
+      const rose = AppDesignTheme.closettaRose;
+      expect(rose.cardRadius, 22);
+      expect(rose.chipRadius, 12);
+      expect(rose.inputRadius, 16);
+      expect(rose.ctaRadius, 24);
+      expect(rose.hasSoftShadow, true);
+      expect(rose.hasHardShadow, false);
+      expect(rose.hasStitch, false);
+      expect(rose.serifDisplay, false);
+      // 既存スキンの CTA 角丸は従来値（inputRadius+2）を維持
+      expect(AppDesignTheme.standard.ctaRadius, 16);
+      expect(AppDesignTheme.atelier.ctaRadius, 6);
+      expect(AppDesignTheme.notebook.ctaRadius, 8);
+    });
+
+    test('migration 0020 が closettaRose を DB 制約に追加している', () {
+      final sql = File('supabase/migrations/0020_closetta_rose_skin.sql')
+          .readAsStringSync();
+      expect(sql.contains("'closettaRose'"), true);
+      // 既存値の互換を維持
+      for (final v in ['standard', 'compact', 'soft', 'atelier', 'notebook']) {
+        expect(sql.contains("'$v'"), true, reason: v);
+      }
+      expect(sql.contains('drop constraint if exists users_design_theme_check'),
+          true);
     });
   });
 }

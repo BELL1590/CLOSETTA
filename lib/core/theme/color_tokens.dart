@@ -188,6 +188,25 @@ class ColorTokens {
         textSubtle: const Color(0xFF7D776B),
       );
 
+  /// CLOSETTA Rose（Phase UI-1）：やわらかなアイボリー×くすみピンクの地。
+  /// アクセント（primary系）はテーマカラー選択に従う（既定はローズ系ピンク）。
+  ColorTokens _rose() => ColorTokens(
+        primary: primary,
+        primaryLight: primaryLight,
+        primaryDark: primaryDark,
+        accent: accent,
+        background: const Color(0xFFFFFAF6), // アイボリー
+        cardBackground: const Color(0xFFFFFFFF),
+        surface: const Color(0xFFFFFFFF),
+        surfaceSoft: const Color(0xFFF9F0EB),
+        inputBackground: const Color(0xFFFFFFFF),
+        border: const Color(0xFFE9D8D1),
+        selectedBorder: primary,
+        selectedBackground: const Color(0xFFF3D6D4), // くすみピンク（弱い装飾）
+        textMain: const Color(0xFF3E302C), // ダークブラウン
+        textSubtle: const Color(0xFF75645E),
+      );
+
   /// テーマカラー × スキン の最終トークン。
   static ColorTokens forTheme(AppThemeColor color, AppDesignTheme skin) {
     final base = forColor(color);
@@ -196,6 +215,8 @@ class ColorTokens {
         return base._atelier();
       case AppDesignTheme.notebook:
         return base._notebook();
+      case AppDesignTheme.closettaRose:
+        return base._rose();
       default:
         return base;
     }

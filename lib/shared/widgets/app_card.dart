@@ -49,6 +49,30 @@ class AppCard extends ConsumerWidget {
       );
     }
 
+    if (skin.hasSoftShadow) {
+      // Rose：白カード＋薄い境界線＋ごく弱いソフトシャドウ（強い黒影は禁止）。
+      final tokens = ref.watch(colorTokensProvider);
+      return Container(
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(skin.cardRadius),
+          border: Border.all(
+            color: tokens.border,
+            width: skin.cardBorderWidth,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(type: MaterialType.transparency, child: content),
+      );
+    }
+
     if (skin.hasHardShadow) {
       // 手帳：Card の影ではなくシール調のオフセット硬影を使う。
       final tokens = ref.watch(colorTokensProvider);

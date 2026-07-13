@@ -17,6 +17,10 @@ void main() {
       expect(AppDesignTheme.fromValue('atelier'), AppDesignTheme.atelier);
       expect(AppDesignTheme.fromValue('notebook'), AppDesignTheme.notebook);
     });
+    test('closettaRose を変換（Phase UI-1）', () {
+      expect(AppDesignTheme.fromValue('closettaRose'),
+          AppDesignTheme.closettaRose);
+    });
     test('null・未知値は standard', () {
       expect(AppDesignTheme.fromValue(null), AppDesignTheme.standard);
       expect(AppDesignTheme.fromValue('unknown'), AppDesignTheme.standard);
@@ -28,16 +32,22 @@ void main() {
       expect(AppDesignTheme.soft.label, 'ふんわり');
       expect(AppDesignTheme.atelier.label, '洋裁室');
       expect(AppDesignTheme.notebook.label, 'クローゼット手帳');
+      expect(AppDesignTheme.closettaRose.label, 'CLOSETTA Rose');
       expect(AppDesignTheme.compact.value, 'compact');
       expect(AppDesignTheme.atelier.value, 'atelier');
       expect(AppDesignTheme.notebook.value, 'notebook');
+      expect(AppDesignTheme.closettaRose.value, 'closettaRose');
     });
-    test('selectable は standard / atelier / notebook のみ', () {
+    test('selectable は standard / atelier / notebook / closettaRose', () {
       expect(AppDesignTheme.selectable, [
         AppDesignTheme.standard,
         AppDesignTheme.atelier,
         AppDesignTheme.notebook,
+        AppDesignTheme.closettaRose,
       ]);
+      // 保存値が他スキンと重複しない
+      final values = AppDesignTheme.values.map((e) => e.value).toSet();
+      expect(values.length, AppDesignTheme.values.length);
     });
   });
 
@@ -58,10 +68,12 @@ void main() {
       expect(DesignTokens.forTheme(AppDesignTheme.soft),
           same(DesignTokens.soft));
     });
-    test('スキン（atelier/notebook）は standard の余白を共有する', () {
+    test('スキン（atelier/notebook/closettaRose）は standard の余白を共有する', () {
       expect(DesignTokens.forTheme(AppDesignTheme.atelier),
           same(DesignTokens.standard));
       expect(DesignTokens.forTheme(AppDesignTheme.notebook),
+          same(DesignTokens.standard));
+      expect(DesignTokens.forTheme(AppDesignTheme.closettaRose),
           same(DesignTokens.standard));
     });
   });

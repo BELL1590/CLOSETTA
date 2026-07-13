@@ -72,7 +72,7 @@ class AppTheme {
           elevation: 0,
           minimumSize: const Size.fromHeight(52),
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(skin.inputRadius + 2)),
+              borderRadius: BorderRadius.circular(skin.ctaRadius)),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
@@ -82,7 +82,7 @@ class AppTheme {
           minimumSize: const Size.fromHeight(52),
           side: BorderSide(color: c.primary),
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(skin.inputRadius + 2)),
+              borderRadius: BorderRadius.circular(skin.ctaRadius)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -127,6 +127,18 @@ class AppTheme {
             const TextStyle(fontSize: 11, letterSpacing: -0.6),
       ),
       dividerTheme: DividerThemeData(color: c.border, space: 1),
+      dialogTheme: DialogThemeData(
+        backgroundColor: c.cardBackground,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(skin.cardRadius + 4)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: c.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+              top: Radius.circular(skin.cardRadius + 4)),
+        ),
+      ),
     );
   }
 }

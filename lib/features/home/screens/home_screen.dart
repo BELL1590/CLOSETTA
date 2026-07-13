@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/theme/app_design_theme.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_card.dart';
+import 'rose_home_view.dart';
 import '../widgets/ad_banner_placeholder.dart';
 import '../widgets/ai_credit_chip.dart';
 import '../widgets/closet_summary_card.dart';
@@ -20,6 +22,12 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // CLOSETTA Rose 選択時のみ専用レイアウト（Phase UI-2）。
+    // 既存スキンは従来ホームを維持し、ロジックは RoseHomeView と共有する。
+    if (ref.watch(designThemeProvider) == AppDesignTheme.closettaRose) {
+      return const RoseHomeView();
+    }
+
     final weatherAsync = ref.watch(todayWeatherProvider);
     final itemsAsync = ref.watch(allItemsProvider);
     final userAsync = ref.watch(currentProfileProvider);

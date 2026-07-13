@@ -8,7 +8,12 @@ void main() {
 
   test('アイテム詳細の編集ボタンは既存 item を渡して itemForm を開く', () {
     final s = read('lib/features/closet/screens/item_detail_screen.dart');
-    expect(s.contains("context.push(RouteNames.itemForm, extra: item)"), true);
+    expect(
+        s.contains('context.push(\n                            RouteNames.itemForm,\n                            extra: item)') ||
+            s.contains('context.push(RouteNames.itemForm, extra: item)'),
+        true);
+    // 削除結果（deleted）で詳細画面も閉じる
+    expect(s.contains("result == 'deleted'"), true);
   });
 
   test('ルーターは extra:WardrobeItem を ItemFormScreen(item:) に渡す', () {

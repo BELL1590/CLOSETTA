@@ -126,7 +126,14 @@ class ItemDetailScreen extends ConsumerWidget {
                         // await 前に container を退避（dispose 後も安全）
                         final container =
                             ProviderScope.containerOf(context, listen: false);
-                        await context.push(RouteNames.itemForm, extra: item);
+                        final result = await context.push(
+                            RouteNames.itemForm,
+                            extra: item);
+                        // Rose 編集画面の削除導線から削除された場合は詳細も閉じる
+                        if (result == 'deleted') {
+                          if (context.mounted) context.pop();
+                          return;
+                        }
                         container.invalidate(itemDetailProvider(itemId));
                         invalidateWardrobe(container);
                       },

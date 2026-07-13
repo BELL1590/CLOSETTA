@@ -10,6 +10,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/category_constants.dart';
 import '../../../core/providers.dart';
+import '../../../core/theme/app_design_theme.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/price_utils.dart';
@@ -522,8 +523,47 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     }
   }
 
+  /// 編集時のみ：既存の削除処理（Repository/キャッシュ破棄）を使う削除導線。
+  Future<void> _deleteFromForm() async {
+    // await 前に依存を退避（Phase 5.27）
+    final repo = ref.read(wardrobeRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final item = widget.item!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('このアイテムを削除しますか？'),
+        content: const Text('この操作は取り消せません。'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('キャンセル')),
+          TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('削除する',
+                  style: TextStyle(color: AppColors.warning))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await repo.deleteItem(item.id);
+    evictWardrobeImageCache(container,
+        imageStoragePath: item.imageStoragePath,
+        thumbnailStoragePath: item.thumbnailStoragePath,
+        itemId: item.id);
+    invalidateWardrobe(container);
+    // GoRouter でも Navigator.pop で push の Future に結果が返る
+    // （テスト時の素の MaterialApp でも動作する）。
+    if (mounted) Navigator.of(context).pop('deleted');
+  }
+
   @override
   Widget build(BuildContext context) {
+    // CLOSETTA Rose 選択時のみ専用レイアウト（Phase UI-4）。
+    // controllers・保存・AI解析・画像処理はこの State を共有（二重実装なし）。
+    if (ref.watch(designThemeProvider) == AppDesignTheme.closettaRose) {
+      return _buildRose(context);
+    }
     return Scaffold(
       appBar: AppBar(title: Text(_isEdit ? 'アイテムを編集' : 'アイテムを追加')),
       bottomNavigationBar: Padding(
@@ -672,6 +712,246 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
           const SizedBox(height: 12),
           AppTextField(label: 'メモ', controller: _memo, maxLines: 3),
           const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  // ---- CLOSETTA Rose 専用レイアウト（Phase UI-4）----
+  // 画像を主役に、入力をセクションカードで整理する。ロジックは共通。
+
+  Widget _buildRose(BuildContext context) {
+    final colors = ref.watch(colorTokensProvider);
+    return Scaffold(
+      backgroundColor: colors.background,
+      resizeToAvoidBottomInset: true,
+      appBar: AppBar(title: Text(_isEdit ? 'アイテムを編集' : 'アイテムを追加')),
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 8, 20, MediaQuery.of(context).padding.bottom + 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_saving)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(_saveStage,
+                    style:
+                        TextStyle(fontSize: 12, color: colors.textSubtle)),
+              ),
+            AppButton(
+              label: _saving
+                  ? _saveStage
+                  : (_isEdit ? '変更を保存' : 'アイテムを登録'),
+              loading: _saving,
+              onPressed: _save,
+            ),
+          ],
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          _roseImageArea(colors),
+          if (_imageCleared)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('保存すると画像を削除します',
+                  style: TextStyle(color: AppColors.warning, fontSize: 12)),
+            ),
+          const SizedBox(height: 16),
+          _roseAiCta(colors),
+          const SizedBox(height: 20),
+
+          _roseSection(colors, '基本情報', [
+            AppTextField(label: 'アイテム名', controller: _name, hint: '例: 白シャツ'),
+            const SizedBox(height: 12),
+            AppTextField(label: 'ブランド', controller: _brand),
+          ]),
+          _roseSection(colors, '分類', [
+            CategorySelector(
+                value: _mainCategory,
+                onChanged: (v) => setState(() {
+                      _mainCategory = v;
+                      if (!WardrobeTaxonomy.isKnownSubcategory(
+                          v, _subCategory)) {
+                        _subCategory = null;
+                      }
+                    })),
+            const SizedBox(height: 12),
+            SubcategorySelector(
+              mainCategory: _mainCategory,
+              value: _subCategory,
+              onChanged: (v) => setState(() => _subCategory = v),
+            ),
+            const SizedBox(height: 12),
+            AppTextField(label: '色', controller: _color, hint: '例: 白'),
+            const SizedBox(height: 12),
+            AppTextField(label: '柄', controller: _pattern),
+            const SizedBox(height: 12),
+            AppTextField(label: '素材', controller: _material),
+          ]),
+          _roseSection(colors, '着用条件', [
+            const SectionTitle('季節'),
+            MultiSelectChips(
+              options: AppConstants.seasons,
+              selected: _seasons,
+              onToggle: (o) => setState(() => _seasons.contains(o)
+                  ? _seasons.remove(o)
+                  : _seasons.add(o)),
+            ),
+            const SizedBox(height: 12),
+            const SectionTitle('シーン'),
+            MultiSelectChips(
+              options: AppConstants.scenes,
+              selected: _scenes,
+              onToggle: (o) => setState(() => _scenes.contains(o)
+                  ? _scenes.remove(o)
+                  : _scenes.add(o)),
+            ),
+            const SizedBox(height: 12),
+            const SectionTitle('新品 / 中古'),
+            SingleSelectChips(
+              options: AppConstants.conditions,
+              selected: _condition,
+              onSelect: (v) => setState(() => _condition = v ?? '新品'),
+            ),
+            const SizedBox(height: 12),
+            const SectionTitle('天候適性タグ'),
+            WeatherTagSelector(state: _tags, onChanged: () => setState(() {})),
+          ]),
+          _roseSection(colors, '購入情報', [
+            PriceInputField(controller: _price),
+            const SizedBox(height: 12),
+            AppTextField(label: '購入店舗メモ', controller: _store),
+          ]),
+          _roseSection(colors, 'メモ', [
+            AppTextField(label: 'メモ', controller: _memo, maxLines: 3),
+          ]),
+
+          // 編集時のみ：削除導線（Primary CTA と十分離した最下部）
+          if (_isEdit) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _saving ? null : _deleteFromForm,
+              icon: const Icon(Icons.delete_outline,
+                  color: AppColors.warning, size: 18),
+              label: const Text('このアイテムを削除',
+                  style: TextStyle(color: AppColors.warning)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 画像エリア（Rose）：surfaceSoft 背景・角丸22・写真を主役に。
+  Widget _roseImageArea(dynamic colors) {
+    final hasImage = _pickedImage != null ||
+        (_isEdit && _hasExistingImage && !_imageCleared);
+    return Semantics(
+      label: hasImage ? '服の写真（タップで変更）' : '服の写真を追加',
+      button: true,
+      child: GestureDetector(
+        onTap: _showImageSourceSheet,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: colors.surfaceSoft,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: colors.border),
+          ),
+          child: AspectRatio(
+            aspectRatio: 1.2,
+            child: _pickedImage != null
+                ? Image.file(_pickedImage!, fit: BoxFit.cover)
+                : (_isEdit && _hasExistingImage && !_imageCleared)
+                    ? WardrobeImage(item: widget.item!, radius: 0)
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_a_photo_outlined,
+                              size: 40, color: colors.primaryDark),
+                          const SizedBox(height: 10),
+                          Text('服の写真を追加',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.textMain)),
+                          const SizedBox(height: 4),
+                          Text('写真からAIがカテゴリや色を提案します',
+                              style: TextStyle(
+                                  fontSize: 12, color: colors.textSubtle)),
+                        ],
+                      ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// AI画像タグ付けCTA（Rose）：既存ボタン（上限・非消費仕様）を再利用。
+  Widget _roseAiCta(dynamic colors) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.selectedBackground,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome, size: 16, color: colors.primaryDark),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('AIで自動入力',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: colors.textMain)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _tagging
+                ? 'AIが服を分析しています'
+                : '写真からカテゴリ・色・季節を提案します',
+            style: TextStyle(fontSize: 12, color: colors.textSubtle),
+          ),
+          const SizedBox(height: 10),
+          AiImageTaggingButton(
+            hasImage: _pickedImage != null,
+            loading: _tagging,
+            onPressed: _analyzeImage,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// セクションカード（Rose）：見出し＋白カード。
+  Widget _roseSection(dynamic colors, String title, List<Widget> children) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(title,
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: colors.textMain)),
+          ),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
         ],
       ),
     );

@@ -47,6 +47,10 @@ workflows:
             echo "IOS_GOOGLE_CLIENT_ID is missing"
             exit 1
           }
+          test -n "${IOS_GOOGLE_REVERSED_CLIENT_ID:-}" || {
+            echo "IOS_GOOGLE_REVERSED_CLIENT_ID is missing"
+            exit 1
+          }
           test -n "${GOOGLE_SERVER_CLIENT_ID:-}" || {
             echo "GOOGLE_SERVER_CLIENT_ID is missing"
             exit 1
@@ -72,19 +76,17 @@ workflows:
           # Reversed Client IDはiOS Client IDから必ず自動生成する。
           GOOGLE_URL_SCHEME="com.googleusercontent.apps.${IOS_ID%.apps.googleusercontent.com}"
 
-          set_or_add_string() {
-            local key="$1"
-            local value="$2"
+          if /usr/libexec/PlistBuddy -c "Print :GIDClientID" "$PLIST" >/dev/null 2>&1; then
+            /usr/libexec/PlistBuddy -c "Set :GIDClientID $IOS_GOOGLE_CLIENT_ID" "$PLIST"
+          else
+            /usr/libexec/PlistBuddy -c "Add :GIDClientID string $IOS_GOOGLE_CLIENT_ID" "$PLIST"
+          fi
 
-            if /usr/libexec/PlistBuddy -c "Print :$key" "$PLIST" >/dev/null 2>&1; then
-              /usr/libexec/PlistBuddy -c "Set :$key $value" "$PLIST"
-            else
-              /usr/libexec/PlistBuddy -c "Add :$key string $value" "$PLIST"
-            fi
-          }
-
-          set_or_add_string "GIDClientID" "$IOS_ID"
-          set_or_add_string "GIDServerClientID" "$SERVER_ID"
+          if /usr/libexec/PlistBuddy -c "Print :GIDServerClientID" "$PLIST" >/dev/null 2>&1; then
+            /usr/libexec/PlistBuddy -c "Set :GIDServerClientID $GOOGLE_SERVER_CLIENT_ID" "$PLIST"
+          else
+            /usr/libexec/PlistBuddy -c "Add :GIDServerClientID string $GOOGLE_SERVER_CLIENT_ID" "$PLIST"
+          fi
 
           if ! /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:1" "$PLIST" >/dev/null 2>&1; then
             /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1 dict" "$PLIST"

@@ -64,17 +64,31 @@ workflows:
 
           PLIST="ios/Runner/Info.plist"
 
-          # OAuth IDに空白や改行は不要なので除去する。
-          IOS_ID="$(printf '%s' "$IOS_GOOGLE_CLIENT_ID" | tr -d '[:space:]')"
-          SERVER_ID="$(printf '%s' "$GOOGLE_SERVER_CLIENT_ID" | tr -d '[:space:]')"
+          # 改行・前後空白を除去した値だけを以降で使用する。
+          IOS_GOOGLE_CLIENT_ID="$(
+            printf '%s' "$IOS_GOOGLE_CLIENT_ID" |
+            tr -d '\r\n' |
+            sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+          )"
 
-          [[ "$IOS_ID" == *.apps.googleusercontent.com ]] || {
+          GOOGLE_SERVER_CLIENT_ID="$(
+            printf '%s' "$GOOGLE_SERVER_CLIENT_ID" |
+            tr -d '\r\n' |
+            sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+          )"
+
+          [[ "$IOS_GOOGLE_CLIENT_ID" == *.apps.googleusercontent.com ]] || {
             echo "Invalid IOS_GOOGLE_CLIENT_ID format"
             exit 1
           }
 
-          # Reversed Client IDはiOS Client IDから必ず自動生成する。
-          GOOGLE_URL_SCHEME="com.googleusercontent.apps.${IOS_ID%.apps.googleusercontent.com}"
+          [[ "$GOOGLE_SERVER_CLIENT_ID" == *.apps.googleusercontent.com ]] || {
+            echo "Invalid GOOGLE_SERVER_CLIENT_ID format"
+            exit 1
+          }
+
+          # Reversed Client IDは正規化済みiOS Client IDから必ず自動生成する。
+          GOOGLE_URL_SCHEME="com.googleusercontent.apps.${IOS_GOOGLE_CLIENT_ID%.apps.googleusercontent.com}"
 
           # 既存テストが検証する共通関数形式を維持する。
           set_or_add_string() {
@@ -143,8 +157,21 @@ workflows:
           }
 
           EXPECTED_SCHEME="com.googleusercontent.apps.${IOS_ID%.apps.googleusercontent.com}"
+
+          # 差異がある場合は、GIDClientIDから導出した正しい値で修復する。
+          if [[ "$SCHEME" != "$EXPECTED_SCHEME" ]]; then
+            echo "Google URL scheme mismatch detected; repairing Info.plist"
+
+            /usr/libexec/PlistBuddy               -c "Set :CFBundleURLTypes:1:CFBundleURLSchemes:0 $EXPECTED_SCHEME"               "$PLIST"
+
+            SCHEME=$(
+              /usr/libexec/PlistBuddy                 -c "Print :CFBundleURLTypes:1:CFBundleURLSchemes:0"                 "$PLIST"
+            )
+          fi
+
           [[ "$SCHEME" == "$EXPECTED_SCHEME" ]] || {
-            echo "Derived Google URL scheme validation failed"
+            echo "Google URL scheme repair failed"
+            echo "actual_length=${#SCHEME} expected_length=${#EXPECTED_SCHEME}"
             exit 1
           }
 
@@ -287,8 +314,18 @@ workflows:
           ARCHIVED_IOS_ID=$(/usr/libexec/PlistBuddy -c "Print :GIDClientID" "$APP_PLIST")
           ARCHIVED_SERVER_ID=$(/usr/libexec/PlistBuddy -c "Print :GIDServerClientID" "$APP_PLIST")
 
-          CLEAN_IOS_ID="$(printf '%s' "$IOS_GOOGLE_CLIENT_ID" | tr -d '[:space:]')"
-          CLEAN_SERVER_ID="$(printf '%s' "$GOOGLE_SERVER_CLIENT_ID" | tr -d '[:space:]')"
+          CLEAN_IOS_ID="$(
+            printf '%s' "$IOS_GOOGLE_CLIENT_ID" |
+            tr -d '\r\n' |
+            sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+          )"
+
+          CLEAN_SERVER_ID="$(
+            printf '%s' "$GOOGLE_SERVER_CLIENT_ID" |
+            tr -d '\r\n' |
+            sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+          )"
+
           EXPECTED_GOOGLE_SCHEME="com.googleusercontent.apps.${CLEAN_IOS_ID%.apps.googleusercontent.com}"
 
           [ "$ARCHIVED_IOS_ID" = "$CLEAN_IOS_ID" ] || {

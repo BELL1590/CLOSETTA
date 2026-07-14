@@ -10,6 +10,7 @@ import '../../../core/router/route_names.dart';
 import '../../../data/models/share_card_payload.dart';
 import '../../share_card/share_card_sheet.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_design_theme.dart';
 import '../../../data/models/ai_suggestion.dart';
 import '../../../data/models/wardrobe_item.dart';
 import '../../../domain/services/ai_output_validator.dart';
@@ -19,6 +20,7 @@ import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_chip.dart';
 import '../../../shared/widgets/app_loading.dart';
 import '../widgets/ai_outfit_result_card.dart';
+import '../widgets/rose_ai_outfit_result.dart';
 
 /// AIOutfitScreen：シーン/気分/天気反映 → 提案 → 保存/もう1案/共有
 class AiOutfitScreen extends ConsumerStatefulWidget {
@@ -245,6 +247,9 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     }
   }
 
+  bool get _isRose =>
+      ref.watch(designThemeProvider) == AppDesignTheme.closettaRose;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -287,9 +292,16 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
           ),
           const SizedBox(height: 8),
           if (_loading)
-            const AppLoadingCard(
-                message: 'AIが今日のコーデを考えています...\n天気と登録アイテムをもとに提案しています'),
-          if (_result != null) AiOutfitResultCard(result: _result!),
+            AppLoadingCard(
+                message: _isRose
+                    ? '手持ちの服からコーデを考えています\n天気とシーンを確認中'
+                    : 'AIが今日のコーデを考えています...\n天気と登録アイテムをもとに提案しています'),
+          if (_result != null)
+            // CLOSETTA Rose 選択時のみ Rose 結果ビュー（Phase UI-5）。
+            // 生成・クレジット・検証・保存・共有ロジックは共有し、表示のみ変える。
+            _isRose
+                ? RoseAiOutfitResultView(result: _result!, scene: _scene)
+                : AiOutfitResultCard(result: _result!),
           const SizedBox(height: 24),
         ],
       ),
@@ -307,7 +319,7 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
                 children: [
                   Expanded(
                     child: AppOutlinedButton(
-                      label: 'もう1案',
+                      label: _isRose ? '別のコーデを見る' : 'もう1案',
                       loading: _loading,
                       onPressed: _generate,
                     ),

@@ -159,11 +159,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(MockData.instance.user.designTheme, 'closettaRose');
-      await scrollTo(tester, find.text('デザイン'));
-      expect(find.text('現在：CLOSETTA Rose'), findsOneWidget);
+      // Rose 選択後は Rose 設定画面へ即時切替（Phase UI-7B）。
+      // 現在値は「デザインスキン」行に表示される。
+      await scrollTo(tester, find.text('デザインスキン'));
+      expect(find.text('CLOSETTA Rose'), findsOneWidget);
 
       // 他スキン（スタンダード）へ戻せる
-      await tester.tap(find.text('デザイン'));
+      await tester.tap(find.text('デザインスキン'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('スタンダード').last);
       await tester.pumpAndSettle();

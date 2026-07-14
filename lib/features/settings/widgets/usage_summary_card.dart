@@ -111,9 +111,14 @@ class _UsageContent extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Text(label,
-                style: const TextStyle(color: AppColors.textSub, fontSize: 13)),
-            const Spacer(),
+            Expanded(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: AppColors.textSub, fontSize: 13)),
+            ),
+            const SizedBox(width: 8),
             Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
           ],
         ),

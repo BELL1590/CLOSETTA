@@ -6,8 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/env.dart';
+import '../../../core/constants/plan_constants.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_design_theme.dart';
+import '../../../core/theme/color_tokens.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/purchase_memo.dart';
@@ -49,7 +52,10 @@ class _PurchaseMemoFormScreenState
   String? _category; // 選択式（未設定は null）
   String? _subCategory; // 選択式（未設定は null）
   String _priority = PurchaseMemoPriority.defaultValue;
+  // ステータス（既存DB値）。standard には選択UIが無く従来値のまま保存される。
+  String _status = 'considering';
   Map<String, bool> _check = {};
+  bool _deletingFromForm = false; // Rose フォーム内削除の二重実行防止
 
   File? _pickedImage;
   bool _imageCleared = false;
@@ -74,12 +80,20 @@ class _PurchaseMemoFormScreenState
       _productUrl.text = m.productUrl ?? '';
       _memo.text = m.memo ?? '';
       _priority = m.priority ?? PurchaseMemoPriority.defaultValue;
+      _status = m.status;
       _check = Map<String, bool>.from(m.prePurchaseCheck);
     }
+    // Rose の保存CTA活性判定（必須：アイテム名）用。standard の挙動は不変。
+    _name.addListener(_onNameChanged);
+  }
+
+  void _onNameChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _name.removeListener(_onNameChanged);
     for (final c in [
       _name, _color, _brand, _price,
       _place, _want, _productUrl, _memo,
@@ -214,7 +228,9 @@ class _PurchaseMemoFormScreenState
         memo: _t(_memo),
         priority: _priority,
         prePurchaseCheck: _check,
-        status: _isEdit ? widget.memo!.status : 'considering',
+        // standard には選択UIが無いため従来値（新規 considering / 編集は元の値）。
+        // Rose ではステータス選択の値が入る（既存DB値のみ）。
+        status: _status,
       );
 
       // 既存画像の維持（編集・画像未変更時）。削除選択時は引き継がない。
@@ -301,6 +317,11 @@ class _PurchaseMemoFormScreenState
   @override
   Widget build(BuildContext context) {
     final showExisting = _hasExistingImage && !_imageCleared;
+    // CLOSETTA Rose 選択時のみ専用レイアウト（Phase UI-7C）。
+    // 保存・画像・上限判定・削除は standard とロジックを共有する。
+    if (ref.watch(designThemeProvider) == AppDesignTheme.closettaRose) {
+      return _buildRose(context, showExisting);
+    }
     return Scaffold(
       appBar: AppBar(title: Text(_isEdit ? 'メモを編集' : '購入予定メモ')),
       bottomNavigationBar: Padding(
@@ -424,5 +445,247 @@ class _PurchaseMemoFormScreenState
         ],
       ),
     );
+  }
+
+  // ---- CLOSETTA Rose 専用レイアウト（Phase UI-7C）----
+
+  Widget _buildRose(BuildContext context, bool showExisting) {
+    final colors = ref.watch(colorTokensProvider);
+    final canSave = !_saving && _name.text.trim().isNotEmpty;
+    return Scaffold(
+      backgroundColor: colors.background,
+      appBar: AppBar(title: Text(_isEdit ? '購入メモを編集' : '購入メモを追加')),
+      // キーボード表示中も保存CTAへ到達できる固定フッター
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 8, 20, MediaQuery.of(context).padding.bottom + 12),
+        child: AppButton(
+          label: _isEdit ? '変更を保存' : '購入メモを登録',
+          loading: _saving,
+          onPressed: canSave ? _save : null,
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          // 画像エリア（surfaceSoft・角丸22・大きめプレビュー・既存の選択/削除を共有）
+          GestureDetector(
+            onTap: _showImageSourceSheet,
+            child: Container(
+              decoration: BoxDecoration(
+                color: colors.surfaceSoft,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: colors.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: AspectRatio(
+                aspectRatio: 1.4,
+                child: _pickedImage != null
+                    ? Image.file(_pickedImage!, fit: BoxFit.cover)
+                    : (showExisting
+                        ? PurchaseMemoImage(
+                            memo: widget.memo!, preferThumbnail: false)
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_a_photo_outlined,
+                                  size: 40, color: colors.primaryDark),
+                              const SizedBox(height: 8),
+                              Text('商品の写真を追加',
+                                  style: TextStyle(
+                                      color: colors.textSubtle)),
+                            ],
+                          )),
+              ),
+            ),
+          ),
+          if (_imageCleared)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('保存すると画像を削除します',
+                  style: TextStyle(color: AppColors.warning, fontSize: 12)),
+            ),
+          const SizedBox(height: 20),
+
+          _roseSection(colors, '基本情報', [
+            AppTextField(
+                label: 'アイテム名', controller: _name, hint: '例: 黒のローファー'),
+            const SizedBox(height: 12),
+            PurchaseMemoCategorySelector(
+              value: _category,
+              onChanged: (v) => setState(() {
+                _category = v;
+                if (!WardrobeTaxonomy.isKnownSubcategory(v, _subCategory)) {
+                  _subCategory = null;
+                }
+              }),
+            ),
+            if (_category != null &&
+                WardrobeTaxonomy.subcategoriesOf(_category).isNotEmpty) ...[
+              const SizedBox(height: 12),
+              PurchaseMemoSubcategorySelector(
+                category: _category,
+                value: _subCategory,
+                onChanged: (v) => setState(() => _subCategory = v),
+              ),
+            ],
+            const SizedBox(height: 12),
+            AppTextField(label: '色', controller: _color),
+            const SizedBox(height: 12),
+            AppTextField(label: 'ブランド', controller: _brand),
+          ]),
+
+          _roseSection(colors, '購入情報', [
+            AppTextField(
+                label: '価格（円）',
+                controller: _price,
+                keyboardType: TextInputType.number),
+            const SizedBox(height: 12),
+            AppTextField(
+                label: '購入予定先メモ',
+                controller: _place,
+                hint: '自由記述（例: 近所のお店）'),
+            const SizedBox(height: 12),
+            AppTextField(
+                label: '商品URL（任意）',
+                controller: _productUrl,
+                hint: 'メモとして保存します'),
+          ]),
+
+          _roseSection(colors, 'ステータス', [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final e in PurchaseMemoStatus.labels.entries)
+                  ChoiceChip(
+                    label: Text(e.value),
+                    selected: _status == e.key,
+                    onSelected: (_) => setState(() => _status = e.key),
+                  ),
+              ],
+            ),
+          ]),
+
+          _roseSection(colors, '優先度', [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final e in PurchaseMemoPriority.labels.entries)
+                  ChoiceChip(
+                    label: Text(e.value),
+                    selected: _priority == e.key,
+                    onSelected: (_) => setState(() => _priority = e.key),
+                  ),
+              ],
+            ),
+          ]),
+
+          _roseSection(colors, 'メモ', [
+            AppTextField(label: '欲しい理由', controller: _want, maxLines: 2),
+            const SizedBox(height: 12),
+            AppTextField(label: 'メモ', controller: _memo, maxLines: 2),
+          ]),
+
+          _roseSection(colors, '買う前チェック', [
+            PurchaseMemoChecklist(
+              values: _check,
+              onChanged: (v) => setState(() => _check = v),
+            ),
+          ]),
+
+          if (_isEdit) ...[
+            const SizedBox(height: 4),
+            Center(
+              child: TextButton.icon(
+                onPressed: _deletingFromForm ? null : _deleteFromForm,
+                style:
+                    TextButton.styleFrom(foregroundColor: AppColors.warning),
+                icon: _deletingFromForm
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_outline),
+                label: Text(
+                    _deletingFromForm ? '削除中...' : 'この購入メモを削除'),
+              ),
+            ),
+          ],
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _roseSection(
+      ColorTokens colors, String title, List<Widget> children) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(title,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: colors.textSubtle)),
+          ),
+          AppCard(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Rose：フォーム内からの削除（既存の削除・Storage・キャッシュ処理を共有）。
+  Future<void> _deleteFromForm() async {
+    if (_deletingFromForm || !_isEdit) return;
+    // await 前に依存を退避（削除後は pop で dispose されうる）
+    final repo = ref.read(purchaseMemoRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final memo = widget.memo!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('この購入メモを削除しますか？'),
+        content: const Text('この操作は取り消せません。'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('キャンセル')),
+          TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('削除する',
+                  style: TextStyle(color: AppColors.warning))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _deletingFromForm = true);
+    try {
+      await repo.deleteMemo(memo.id);
+      evictMemoImageCache(container,
+          imageStoragePath: memo.imageStoragePath,
+          thumbnailStoragePath: memo.thumbnailStoragePath);
+      invalidatePurchaseMemos(container);
+      if (!mounted) return;
+      messenger.showSnackBar(const SnackBar(content: Text('メモを削除しました')));
+      context.pop();
+    } catch (_) {
+      if (!mounted) return;
+      messenger.showSnackBar(const SnackBar(
+          content: Text('削除できませんでした。通信状態を確認してもう一度お試しください。')));
+    } finally {
+      if (mounted) setState(() => _deletingFromForm = false);
+    }
   }
 }

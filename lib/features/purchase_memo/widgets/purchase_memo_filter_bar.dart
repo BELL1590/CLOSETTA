@@ -26,8 +26,12 @@ class PurchaseMemoFilterBar extends StatelessWidget {
   final ValueChanged<PurchaseMemoCheckFilter> onCheck;
   final ValueChanged<PurchaseMemoSort> onSort;
 
+  /// Rose ではステータスを横チップで出すため、ここでは非表示にできる（UI-7C）。
+  final bool showStatus;
+
   const PurchaseMemoFilterBar({
     super.key,
+    this.showStatus = true,
     required this.status,
     required this.category,
     required this.subcategory,
@@ -54,7 +58,7 @@ class PurchaseMemoFilterBar extends StatelessWidget {
     final showSub = category != null && subs.isNotEmpty;
 
     final cells = <Widget>[
-      _statusDropdown(),
+      if (showStatus) _statusDropdown(),
       _categoryDropdown(),
       if (showSub) _subcategoryDropdown(subs),
       _priorityDropdown(),

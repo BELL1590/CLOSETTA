@@ -25,11 +25,18 @@ class AppButton extends StatelessWidget {
           )
         : (icon != null
             ? Row(
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(icon, size: 20),
                   const SizedBox(width: 8),
-                  Text(label),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ],
               )
             : Text(label));
@@ -67,11 +74,18 @@ class AppOutlinedButton extends StatelessWidget {
             )
           : (icon != null
               ? Row(
+                  mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(icon, size: 18),
                     const SizedBox(width: 8),
-                    Text(label),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 )
               : Text(label)),

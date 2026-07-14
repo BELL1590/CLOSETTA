@@ -104,10 +104,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _onEditDesignSkin(AppDesignTheme current) async {
     final selected = await showDesignSkinSheet(context, current: current);
     if (selected == null || selected == current || !mounted) return;
-    // await 前に repository を退避（await 後に ref は触らない）。
+    // await 前に repository / notifier / cache を退避（await 後に ref は触らない）。
     final repo = ref.read(userRepositoryProvider);
+    final cacheNotifier = ref.read(cachedDesignThemeProvider.notifier);
+    final cache = ref.read(designThemeCacheProvider);
     try {
       await repo.updateDesignTheme(selected);
+      // 認証前画面用の前回スキンキャッシュも同期（fire-and-forget・UI-7A）。
+      cacheNotifier.state = selected;
+      cache.saveLastDesignTheme(selected);
       if (!mounted) return;
       ref.invalidate(currentProfileProvider);
       ScaffoldMessenger.of(context).showSnackBar(

@@ -63,6 +63,23 @@ class AuthRepository {
     }
   }
 
+  /// 新規登録の確認メールを再送する（Phase UI-7A・追加のみ）。
+  /// 既存のサインアップ処理・レート制限（Supabase 側）は変更しない。
+  Future<void> resendSignUpConfirmation(String email) async {
+    if (!Env.isSupabaseConfigured) return;
+    try {
+      await SupabaseClientProvider.auth.resend(
+        type: OtpType.signup,
+        email: email,
+        emailRedirectTo: Env.authRedirectUrl,
+      );
+    } catch (e, st) {
+      // メールアドレス以外の情報（トークン等）はログに出さない。
+      logAuthError('[auth] resend signup email failed:', e, st);
+      rethrow;
+    }
+  }
+
   Future<void> sendPasswordReset(String email) async {
     if (!Env.isSupabaseConfigured) return;
     // 再設定リンクの戻り先も同じ Deep Link に固定する。

@@ -38,6 +38,7 @@ import 'theme/app_design_theme.dart';
 import 'theme/app_theme_color.dart';
 import 'theme/color_tokens.dart';
 import 'theme/design_tokens.dart';
+import 'theme/design_theme_cache.dart';
 import 'theme/theme_color_cache.dart';
 import '../shared/services/image_pick_service.dart';
 import '../shared/services/recent_image_preview_cache.dart';
@@ -107,11 +108,22 @@ final todayWeatherProvider = FutureProvider<WeatherContext?>((ref) async {
   return ref.read(weatherServiceProvider).todayWeather(user);
 });
 
-/// 見た目テーマ（Phase 5.24）。currentProfile から取得。未設定/未知は standard。
+/// 見た目テーマ（Phase 5.24 / UI-7A）。
+/// 優先順位：1) users.design_theme（取得済み）→ 2) 前回スキンキャッシュ → 3) standard。
+/// 認証前（プロフィール未取得）はキャッシュで判定する（Rose ログイン画面等）。
 final designThemeProvider = Provider<AppDesignTheme>((ref) {
   final profile = ref.watch(currentProfileProvider).valueOrNull;
-  return AppDesignTheme.fromValue(profile?.designTheme);
+  if (profile != null) return AppDesignTheme.fromValue(profile.designTheme);
+  return ref.watch(cachedDesignThemeProvider);
 });
+
+/// デザインスキンの補助キャッシュ（Phase UI-7A・SharedPreferences）。
+final designThemeCacheProvider =
+    Provider<DesignThemeCache>((_) => const DesignThemeCache());
+
+/// 起動直後（プロフィール取得前）に使う前回デザインスキン。main で seed する。
+final cachedDesignThemeProvider =
+    StateProvider<AppDesignTheme>((_) => AppDesignTheme.standard);
 
 final designTokensProvider = Provider<DesignTokens>((ref) {
   return DesignTokens.forTheme(ref.watch(designThemeProvider));

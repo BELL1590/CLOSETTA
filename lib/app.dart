@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/providers.dart';
 import 'core/router/app_router.dart';
+import 'core/theme/app_design_theme.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_theme_color.dart';
 import 'data/models/user_profile.dart';
@@ -21,6 +22,10 @@ class ClosettaApp extends ConsumerWidget {
         ref.read(cachedThemeColorProvider.notifier).state = c;
         // 補助キャッシュ保存は fire-and-forget（失敗してもアプリを止めない）。
         ref.read(themeColorCacheProvider).saveLastThemeColor(c);
+        // デザインスキンも同様に同期（認証前画面の前回スキン表示用・UI-7A）。
+        final skin = AppDesignTheme.fromValue(u.designTheme);
+        ref.read(cachedDesignThemeProvider.notifier).state = skin;
+        ref.read(designThemeCacheProvider).saveLastDesignTheme(skin);
       });
     });
     // テーマカラー×デザインスキンを ThemeData 全体へ反映（Phase 5.24.2 / 5.29）。

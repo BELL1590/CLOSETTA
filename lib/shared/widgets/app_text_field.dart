@@ -10,6 +10,7 @@ class AppTextField extends StatelessWidget {
   final int maxLines;
   final bool obscureText;
   final IconData? prefixIcon;
+  final Widget? suffix;
 
   const AppTextField({
     super.key,
@@ -20,6 +21,7 @@ class AppTextField extends StatelessWidget {
     this.maxLines = 1,
     this.obscureText = false,
     this.prefixIcon,
+    this.suffix,
   });
 
   @override
@@ -41,6 +43,7 @@ class AppTextField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             prefixIcon: prefixIcon != null ? Icon(prefixIcon) : null,
+            suffixIcon: suffix,
           ),
         ),
       ],

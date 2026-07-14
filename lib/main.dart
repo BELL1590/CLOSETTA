@@ -29,6 +29,14 @@ Future<void> main() async {
   } catch (_) {
     // 補助キャッシュのため、失敗しても標準色で起動継続。
   }
+  // 前回のデザインスキンも同様に反映（認証前の画面を前回スキンで表示・UI-7A）。
+  try {
+    final lastSkin =
+        await container.read(designThemeCacheProvider).readLastDesignTheme();
+    container.read(cachedDesignThemeProvider.notifier).state = lastSkin;
+  } catch (_) {
+    // 補助キャッシュのため、失敗しても標準スキンで起動継続。
+  }
   container.read(analyticsServiceProvider).log(AppEvents.appOpen);
 
   runApp(

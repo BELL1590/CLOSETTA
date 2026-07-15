@@ -20,13 +20,12 @@ class PaywallScreen extends ConsumerStatefulWidget {
 }
 
 class _PaywallScreenState extends ConsumerState<PaywallScreen> {
+  // 診断・金額分析は v1 で一般ユーザー非表示のため Paywall 特典からも除外（UI-7D 補正3）。
   static const _benefits = [
     '広告なし',
     '服・小物登録無制限',
     'AIコーデ提案回数アップ',
-    '詳細診断',
     '7日間コーデ',
-    '金額分析',
     'SNS共有カード',
   ];
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../config/feature_flags.dart';
 import '../../domain/services/auth_controller.dart';
 import '../providers.dart';
 import '../../data/models/outfit.dart';
@@ -65,6 +66,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       // オンボーディング完了済み：公開ルートに居たら Home へ
       if (_publicPaths.contains(loc)) return RouteNames.home;
+      // 診断・金額分析は v1 で一般ユーザー非表示（UI-7D 補正3）。
+      // UI 非表示に加え、直接遷移・Deep Link・復元 state も Home へ安全に戻す。
+      if (!FeatureFlags.diagnosis &&
+          (loc == RouteNames.diagnosis ||
+              loc.startsWith(RouteNames.diagnosisResult))) {
+        return RouteNames.home;
+      }
       return null;
     },
     routes: [

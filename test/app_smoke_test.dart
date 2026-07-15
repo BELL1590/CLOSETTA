@@ -25,7 +25,8 @@ void main() {
 
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text('クローゼット'), findsOneWidget);
-    expect(find.text('診断'), findsOneWidget);
+    // 診断タブは v1 で一般ユーザー非表示（UI-7D 補正3）。
+    expect(find.text('診断'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

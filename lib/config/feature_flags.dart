@@ -6,7 +6,10 @@ class FeatureFlags {
   // --- v1 で有効 ---
   static const bool aiOutfit = true;
   static const bool weatherCard = true;
-  static const bool diagnosis = true;
+  // 診断3種・金額分析は v1 では一般ユーザー向けに一時非表示（UI-7D 補正3）。
+  // 入口・ルート・BottomNav を閉じる。内部 Service / Model / DB は温存し、
+  // 将来この既定値を true に戻すだけで再表示できる状態を保つ。
+  static const bool diagnosis = false;
   static const bool shoppingCheck = true;
   static const bool shareCard = true;
   static const bool ads = true;

@@ -1,14 +1,18 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../config/feature_flags.dart';
 import '../../core/router/route_names.dart';
 
-/// ボトムナビ付きシェル（ホーム/クローゼット/コーデ/診断/設定）
+typedef _NavTab = ({String path, IconData icon, IconData sel, String label});
+
+/// ボトムナビ付きシェル（ホーム/クローゼット/コーデ/[診断]/設定）
+/// 診断タブは FeatureFlags.diagnosis が true のときだけ表示する（UI-7D 補正3）。
 class AppBottomNavigation extends StatelessWidget {
   final Widget child;
   const AppBottomNavigation({super.key, required this.child});
 
-  static const _tabs = [
+  static const _allTabs = <_NavTab>[
     (path: RouteNames.home, icon: Icons.home_outlined, sel: Icons.home, label: 'ホーム'),
     (path: RouteNames.closet, icon: Icons.checkroom_outlined, sel: Icons.checkroom, label: 'クローゼット'),
     (path: RouteNames.outfits, icon: Icons.style_outlined, sel: Icons.style, label: 'コーデ'),
@@ -16,13 +20,21 @@ class AppBottomNavigation extends StatelessWidget {
     (path: RouteNames.settings, icon: Icons.settings_outlined, sel: Icons.settings, label: '設定'),
   ];
 
+  /// v1では診断タブを一般ユーザー向けに非表示（フラグ false のとき除外）。
+  static List<_NavTab> get _tabs => [
+        for (final t in _allTabs)
+          if (FeatureFlags.diagnosis || t.path != RouteNames.diagnosis) t,
+      ];
+
   int _indexFor(String location) {
-    final i = _tabs.indexWhere((t) => location.startsWith(t.path));
+    final tabs = _tabs;
+    final i = tabs.indexWhere((t) => location.startsWith(t.path));
     return i < 0 ? 0 : i;
   }
 
   @override
   Widget build(BuildContext context) {
+    final tabs = _tabs;
     final location = GoRouterState.of(context).uri.path;
     final index = _indexFor(location);
 
@@ -37,9 +49,9 @@ class AppBottomNavigation extends StatelessWidget {
           // ラベルを1行に収めるためフォントを抑える（theme と一致させる）
           selectedFontSize: 11,
           unselectedFontSize: 11,
-          onTap: (i) => context.go(_tabs[i].path),
+          onTap: (i) => context.go(tabs[i].path),
           items: [
-            for (final t in _tabs)
+            for (final t in tabs)
               BottomNavigationBarItem(
                 icon: Icon(t.icon),
                 activeIcon: Icon(t.sel),

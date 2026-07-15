@@ -465,6 +465,7 @@ class ItemDetailScreen extends ConsumerWidget {
         ),
       ];
     }
+    // v1では着用単価（1回コスト）を一般ユーザーUIに表示しない（UI-7D 補正）。
     return [
       Semantics(
         container: true,
@@ -476,14 +477,6 @@ class ItemDetailScreen extends ConsumerWidget {
             Expanded(
                 child: _roseStat(
                     colors, '最終着用', AppDateUtils.md(item.lastWornDate))),
-            _roseStatDivider(colors),
-            Expanded(
-                child: _roseStat(
-                    colors,
-                    '1回コスト',
-                    item.costPerWear != null
-                        ? PriceUtils.yen(item.costPerWear!.round())
-                        : '—')),
           ],
         ),
       ),

@@ -1,4 +1,3 @@
-import 'package:closetta/core/providers.dart';
 import 'package:closetta/core/router/route_names.dart';
 import 'package:closetta/data/datasources/mock/mock_data.dart';
 import 'package:closetta/data/models/wardrobe_item.dart';
@@ -141,12 +140,25 @@ void main() {
   });
 
   group('着用サマリー', () {
-    testWidgets('着用ありは回数・最終着用・1回コスト', (tester) async {
+    testWidgets('着用ありは回数・最終着用を表示（着用単価は非表示・v1）',
+        (tester) async {
       useRose();
       await pumpDetail(tester, id: 'd-worn', item: worn);
       expect(find.text('4回'), findsOneWidget);
       expect(find.text('着用回数'), findsOneWidget);
-      expect(find.text('1回コスト'), findsOneWidget);
+      expect(find.text('最終着用'), findsOneWidget);
+      // v1では着用単価（1回コスト）を表示しない
+      expect(find.text('1回コスト'), findsNothing);
+      expect(find.text('着用単価'), findsNothing);
+    });
+
+    testWidgets('purchasePrice と wearCount があっても着用単価を出さない',
+        (tester) async {
+      useRose();
+      // 12000円 / 4回 = 300円 の着用単価が計算可能でも表示しない
+      await pumpDetail(tester, id: 'd-worn', item: worn);
+      expect(find.text('1回コスト'), findsNothing);
+      expect(find.textContaining('300'), findsNothing);
     });
 
     testWidgets('未着用は案内＋記録CTA', (tester) async {

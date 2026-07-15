@@ -11,7 +11,6 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/wardrobe_image.dart';
 import '../widgets/ad_banner_placeholder.dart';
-import '../widgets/ai_credit_chip.dart';
 import '../widgets/weather_card.dart';
 
 /// 時間帯別の挨拶（Phase UI-2・テスト可能な純関数）。
@@ -58,9 +57,10 @@ class RoseHomeView extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.background,
+      // Rose では右上のAIクレジットチップを出さない（サマリーカードの
+      // 「AI残り」と重複し、下のカードと視覚的に被るため・UI-2 補正）。
       appBar: AppBar(
         title: const Text('CLOSETTA'),
-        actions: const [AiCreditChip()],
       ),
       body: SafeArea(
         child: SingleChildScrollView(

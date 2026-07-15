@@ -8,6 +8,7 @@ import 'package:closetta/data/models/wardrobe_item.dart';
 import 'package:closetta/features/ai_outfit/screens/ai_outfit_screen.dart';
 import 'package:closetta/features/home/screens/home_screen.dart';
 import 'package:closetta/features/home/screens/rose_home_view.dart';
+import 'package:closetta/features/home/widgets/ai_credit_chip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,6 +109,9 @@ void main() {
       // Premium 導線と広告枠（Free）
       expect(find.text('CLOSETTA Premium'), findsOneWidget);
       expect(find.text('広告スペース'), findsOneWidget);
+      // 右上のAIクレジットチップは Rose では非表示（UI-2 補正）。
+      // AI残数はサマリーカードにのみ表示する。
+      expect(find.byType(AiCreditChip), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

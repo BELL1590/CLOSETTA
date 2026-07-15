@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../config/env.dart';
 import '../../../core/errors/app_error.dart';
@@ -11,7 +12,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_design_theme.dart';
 import '../../../core/theme/app_theme_color.dart';
 import '../../../core/theme/color_tokens.dart';
+import '../../../data/models/subscription_state.dart';
 import '../../../data/models/user_profile.dart';
+import '../../../domain/services/analytics_service.dart';
 import '../../admin/providers/admin_providers.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
@@ -32,6 +35,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _notificationsOn = false; // 通知はUIのみ（FCMは後フェーズ）
   bool _deletingAccount = false; // 退会処理中（二重押し防止）
+  bool _restoring = false; // 購入復元中（二重押し防止・PROD-2）
   bool _grantingReward = false; // リワード付与テスト中（二重押し防止）
   bool _signingOut = false; // ログアウト中（多重実行防止・Rose確認ダイアログ用）
 
@@ -218,6 +222,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // 必要な repository / notifier は await 前に退避し、以後 ref は使わない。
     final auth = ref.read(authRepositoryProvider);
     final authController = ref.read(authControllerProvider.notifier);
+    final rc = ref.read(revenueCatServiceProvider);
+    // RevenueCat のユーザー関連付けを解除（次ログインで新 user.id に紐付け）。
+    // mock/未対応/キー未設定なら内部で no-op。
+    await rc.logOut();
     await auth.signOut();
     // 退避済み notifier で認証状態を再判定（ref は触らない）。
     await authController.refresh();
@@ -253,12 +261,69 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  /// 購入の復元（Rose・§14）。課金未接続のため既存スタブ文言で案内し、
-  /// 復元成功を偽装しない。RevenueCat 接続後もこの項目を差し替えて使う。
-  void _restoreStub() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('v1では課金はスタブです。設定からPremiumを切替できます。')),
-    );
+  /// 購入の復元（RevenueCat・PROD-2）。ユーザー操作時のみ実行する。
+  Future<void> _restorePurchases() async {
+    if (_restoring) return;
+    final svc = ref.read(revenueCatServiceProvider);
+    final sync = ref.read(subscriptionSyncRepositoryProvider);
+    final analytics = ref.read(analyticsServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!svc.isAvailable) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('現在、購入手続きを開始できません')));
+      return;
+    }
+    analytics.log(AppEvents.restoreStarted);
+    setState(() => _restoring = true);
+    try {
+      final result = await svc.restore();
+      switch (result.outcome) {
+        case PurchaseOutcome.success:
+          analytics.log(AppEvents.restoreSucceeded);
+          await sync.sync();
+          container.invalidate(currentProfileProvider);
+          container.invalidate(usageSummaryProvider);
+          if (!mounted) return;
+          messenger.showSnackBar(
+              const SnackBar(content: Text('購入を復元しました')));
+          break;
+        case PurchaseOutcome.noEntitlement:
+          analytics.log(AppEvents.restoreNoPurchase);
+          if (!mounted) return;
+          messenger.showSnackBar(const SnackBar(
+              content: Text('復元できる購入が見つかりませんでした')));
+          break;
+        default:
+          analytics.log(AppEvents.restoreFailed);
+          if (!mounted) return;
+          messenger.showSnackBar(const SnackBar(
+              content: Text('復元できませんでした。もう一度お試しください')));
+      }
+    } finally {
+      if (mounted) setState(() => _restoring = false);
+    }
+  }
+
+  /// サブスクリプション管理URLを OS のブラウザで開く（managementUrl がある時のみ）。
+  Future<void> _openManagementUrl() async {
+    final svc = ref.read(revenueCatServiceProvider);
+    final analytics = ref.read(analyticsServiceProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final state = await svc.currentState();
+    if (!state.hasManagementUrl) {
+      if (mounted) {
+        messenger.showSnackBar(const SnackBar(
+            content: Text('サブスクリプション管理はストアの設定から行えます')));
+      }
+      return;
+    }
+    analytics.log(AppEvents.subscriptionManagementOpened);
+    final uri = Uri.tryParse(state.managementUrl!);
+    if (uri != null) {
+      // WebView は使わず OS の外部ブラウザ/ストアで開く。
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   @override
@@ -880,10 +945,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onPressed: () => context.push(RouteNames.paywall),
             ),
           ],
-          // 復元は Free / Premium を問わず利用可能（§14・スタブ案内）
+          // Premium 利用中はサブスクリプション管理導線（managementURL がある時のみ）
+          if (isPremium)
+            TextButton(
+              onPressed: _openManagementUrl,
+              child: const Text('サブスクリプションを管理'),
+            ),
+          // 復元は Free / Premium を問わず利用可能（PROD-2・実処理）
           TextButton(
-            onPressed: _restoreStub,
-            child: const Text('購入を復元'),
+            onPressed: _restoring ? null : _restorePurchases,
+            child: Text(_restoring ? '復元しています...' : '購入を復元'),
           ),
         ],
       ),

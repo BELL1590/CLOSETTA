@@ -26,6 +26,10 @@ class ClosettaApp extends ConsumerWidget {
         final skin = AppDesignTheme.fromValue(u.designTheme);
         ref.read(cachedDesignThemeProvider.notifier).state = skin;
         ref.read(designThemeCacheProvider).saveLastDesignTheme(skin);
+        // RevenueCat を Supabase user.id で関連付け（PROD-2）。
+        // isAvailable=false（mock/未対応/キー未設定）なら内部で no-op。
+        final rc = ref.read(revenueCatServiceProvider);
+        rc.configure(appUserId: u.id);
       });
     });
     // テーマカラー×デザインスキンを ThemeData 全体へ反映（Phase 5.24.2 / 5.29）。

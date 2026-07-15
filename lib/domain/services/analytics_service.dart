@@ -36,6 +36,18 @@ class AppEvents {
   static const String rewardAdCompleted = 'reward_ad_completed';
   static const String subscriptionStarted = 'subscription_started';
   static const String subscriptionCancelled = 'subscription_cancelled';
+  // 課金（RevenueCat・Phase PROD-2）。レシート・注文ID等は載せない。
+  static const String planSelected = 'plan_selected';
+  static const String purchaseStarted = 'purchase_started';
+  static const String purchaseCancelled = 'purchase_cancelled';
+  static const String purchaseSucceeded = 'purchase_succeeded';
+  static const String purchaseFailed = 'purchase_failed';
+  static const String restoreStarted = 'restore_started';
+  static const String restoreSucceeded = 'restore_succeeded';
+  static const String restoreNoPurchase = 'restore_no_purchase';
+  static const String restoreFailed = 'restore_failed';
+  static const String subscriptionManagementOpened =
+      'subscription_management_opened';
 }
 
 /// イベント計測サービス（fire-and-forget）

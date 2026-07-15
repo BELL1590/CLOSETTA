@@ -1,10 +1,15 @@
+import 'package:closetta/core/providers.dart';
 import 'package:closetta/data/datasources/mock/mock_data.dart';
+import 'package:closetta/data/models/subscription_state.dart';
 import 'package:closetta/features/billing/screens/paywall_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Phase UI-6：CLOSETTA Rose 専用 Paywall。
+import 'support/fake_revenuecat_service.dart';
+
+/// Phase UI-6 / PROD-2：CLOSETTA Rose 専用 Paywall（RevenueCat 接続）。
 void main() {
   tearDown(() {
     MockData.instance.user = MockData.instance.user
@@ -17,16 +22,25 @@ void main() {
   }
 
   Future<void> pump(WidgetTester tester,
-      {String? reason, Size size = const Size(390, 2400)}) async {
+      {String? reason,
+      Size size = const Size(390, 2400),
+      List<Override> overrides = const []}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(ProviderScope(
+      overrides: overrides,
       child: MaterialApp(home: PaywallScreen(reason: reason)),
     ));
     await tester.pumpAndSettle();
   }
+
+  /// offerings を持つ Fake（月額・年額あり）で開くための override。
+  List<Override> withOfferings(FakeRevenueCatService fake) => [
+        revenueCatServiceProvider.overrideWithValue(fake),
+        offeringsProvider.overrideWith((ref) async => fake.plans),
+      ];
 
   group('スキン分岐', () {
     testWidgets('closettaRose なら Rose Paywall（価格ハードコードなし）',
@@ -106,11 +120,64 @@ void main() {
     });
   });
 
-  group('プラン選択と購入CTA', () {
-    testWidgets('未選択では disabled・選択でチェック＋有効化・購入はスタブ案内',
+  group('offerings（価格取得）', () {
+    testWidgets('未取得（キー未設定相当）は価格取得不可＋CTA disabled',
         (tester) async {
       useRose();
+      // 既定（override なし）＝ Noop サービス相当（offerings 空）
       await pump(tester);
+      expect(find.text('価格情報を取得できませんでした'), findsNWidgets(2));
+      final button = tester.widget<ElevatedButton>(find.ancestor(
+        of: find.text('Premiumを始める'),
+        matching: find.byType(ElevatedButton),
+      ));
+      expect(button.onPressed, isNull);
+      // ¥ 固定価格は出さない
+      expect(find.text('¥480'), findsNothing);
+    });
+
+    testWidgets('取得できたらストアのローカライズ価格を表示', (tester) async {
+      useRose();
+      final fake = FakeRevenueCatService(plans: const [
+        FakeRevenueCatService.monthly,
+        FakeRevenueCatService.annual,
+      ]);
+      await pump(tester, overrides: withOfferings(fake));
+      expect(find.text('¥480'), findsOneWidget);
+      expect(find.text('¥3,800'), findsOneWidget);
+      expect(find.text('価格情報を取得できませんでした'), findsNothing);
+    });
+  });
+
+  group('プラン選択と購入CTA', () {
+    testWidgets('未選択では disabled・選択で有効化・購入成功で実購入が呼ばれる',
+        (tester) async {
+      useRose();
+      final fake = FakeRevenueCatService(plans: const [
+        FakeRevenueCatService.monthly,
+        FakeRevenueCatService.annual,
+      ]);
+      // 成功時は context.pop() するため GoRouter スタックを用意する。
+      final router = GoRouter(initialLocation: '/paywall', routes: [
+        GoRoute(
+            path: '/',
+            builder: (_, __) => const Scaffold(body: Text('HOME_DEST')),
+            routes: [
+              GoRoute(
+                  path: 'paywall',
+                  builder: (_, __) => const PaywallScreen()),
+            ]),
+      ]);
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(ProviderScope(
+        overrides: withOfferings(fake),
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+
       final button = tester.widget<ElevatedButton>(find.ancestor(
         of: find.text('Premiumを始める'),
         matching: find.byType(ElevatedButton),
@@ -123,8 +190,27 @@ void main() {
 
       await tester.tap(find.text('Premiumを始める'));
       await tester.pumpAndSettle();
-      // 本番購入と誤認させない既存スタブ文言
-      expect(find.textContaining('v1では課金はスタブです'), findsOneWidget);
+      // 実購入が呼ばれ、成功時は Paywall を閉じてホームへ戻る
+      expect(fake.purchaseCalls, 1);
+      expect(fake.lastPurchased?.id, 'annual');
+      expect(find.text('HOME_DEST'), findsOneWidget);
+    });
+
+    testWidgets('ユーザーキャンセルはエラー表示しない', (tester) async {
+      useRose();
+      final fake = FakeRevenueCatService(
+        plans: const [FakeRevenueCatService.monthly],
+        purchaseOutcome: PurchaseOutcome.cancelled,
+      );
+      await pump(tester, overrides: withOfferings(fake));
+      await tester.tap(find.text('月額'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Premiumを始める'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(fake.purchaseCalls, 1);
+      // 赤いエラー SnackBar を出さない
+      expect(find.textContaining('購入できませんでした'), findsNothing);
     });
 
     testWidgets('Premium 利用中は購入CTAを出さず状態表示', (tester) async {
@@ -139,17 +225,22 @@ void main() {
   });
 
   group('復元・法務リンク', () {
-    testWidgets('購入を復元はスタブ案内（成功と誤認させない）', (tester) async {
+    testWidgets('購入を復元：復元対象なしは安全な案内（成功偽装なし）',
+        (tester) async {
       useRose();
-      await pump(tester);
+      final fake = FakeRevenueCatService(
+          restoreOutcome: PurchaseOutcome.noEntitlement);
+      await pump(tester, overrides: withOfferings(fake));
       await tester.scrollUntilVisible(
         find.text('購入を復元'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.tap(find.text('購入を復元'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('v1では課金はスタブです'), findsOneWidget);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(fake.restoreCalls, 1);
+      expect(find.text('復元できる購入が見つかりませんでした'), findsOneWidget);
     });
 
     testWidgets('利用規約・プライバシーは既存の準備中案内', (tester) async {

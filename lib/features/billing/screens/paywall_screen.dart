@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_design_theme.dart';
+import '../../../data/models/subscription_state.dart';
 import '../../../domain/services/analytics_service.dart';
+import '../../../domain/services/revenuecat/revenuecat_service.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../ads/widgets/reward_ad_button.dart';
@@ -38,24 +40,118 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         properties: {'reason': widget.reason ?? ''});
   }
 
-  /// Rose Paywall のプラン選択状態（月額/年額。null=未選択）。
+  /// Rose Paywall のプラン選択状態（monthly/annual。null=未選択）。
   String? _selectedPlan;
 
-  /// 既存の課金スタブ（v1）。本番購入と誤認させない既存文言を共有する。
-  void _purchaseStub() {
-    ref.read(analyticsServiceProvider).log(AppEvents.subscriptionStarted);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('v1では課金はスタブです。設定からPremiumを切替できます。')),
-    );
+  /// 購入・復元の進行中（二重タップ防止・CTA disabled）。
+  bool _busy = false;
+
+  /// 購入成功・復元後に Supabase を明示同期し、上限/広告/プロフィールを更新。
+  Future<void> _syncAndRefresh() async {
+    final sync = ref.read(subscriptionSyncRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    await sync.sync();
+    // plan（currentProfile）・使用状況・広告状態を最新化。
+    container.invalidate(currentProfileProvider);
+    container.invalidate(usageSummaryProvider);
   }
 
-  /// 復元も同じスタブ案内（復元処理は未実装のため成功と誤認させない）。
-  void _restoreStub() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('v1では課金はスタブです。設定からPremiumを切替できます。')),
-    );
+  /// 選択プランを購入する（RevenueCat）。成功のみ Premium 反映＋同期。
+  Future<void> _purchase() async {
+    final planId = _selectedPlan;
+    if (planId == null || _busy) return;
+    final svc = ref.read(revenueCatServiceProvider);
+    final analytics = ref.read(analyticsServiceProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final plans = ref.read(offeringsProvider).valueOrNull ?? const <RcPlan>[];
+    RcPlan? plan;
+    for (final p in plans) {
+      if (p.id == planId) plan = p;
+    }
+    if (plan == null) return;
+    analytics.log(AppEvents.purchaseStarted);
+    setState(() => _busy = true);
+    try {
+      final result = await svc.purchase(plan);
+      if (!mounted) return;
+      switch (result.outcome) {
+        case PurchaseOutcome.success:
+          analytics.log(AppEvents.purchaseSucceeded);
+          await _syncAndRefresh();
+          if (!mounted) return;
+          messenger.showSnackBar(const SnackBar(
+              content: Text('購入は完了しました。Premiumの反映を確認しています')));
+          context.pop();
+          return;
+        case PurchaseOutcome.cancelled:
+          // ユーザーキャンセルはエラー扱いしない（SnackBarなし）。
+          analytics.log(AppEvents.purchaseCancelled);
+          break;
+        case PurchaseOutcome.pending:
+          messenger.showSnackBar(const SnackBar(
+              content: Text('購入手続きが保留中です。ストアで完了すると反映されます。')));
+          break;
+        default:
+          analytics.log(AppEvents.purchaseFailed);
+          messenger.showSnackBar(SnackBar(
+              content: Text(_purchaseErrorText(result.outcome))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// 購入を復元する（ユーザー操作時のみ）。
+  Future<void> _restore() async {
+    if (_busy) return;
+    final svc = ref.read(revenueCatServiceProvider);
+    final analytics = ref.read(analyticsServiceProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    analytics.log(AppEvents.restoreStarted);
+    setState(() => _busy = true);
+    try {
+      final result = await svc.restore();
+      if (!mounted) return;
+      switch (result.outcome) {
+        case PurchaseOutcome.success:
+          analytics.log(AppEvents.restoreSucceeded);
+          await _syncAndRefresh();
+          if (!mounted) return;
+          messenger.showSnackBar(
+              const SnackBar(content: Text('購入を復元しました')));
+          context.pop();
+          return;
+        case PurchaseOutcome.noEntitlement:
+          analytics.log(AppEvents.restoreNoPurchase);
+          messenger.showSnackBar(const SnackBar(
+              content: Text('復元できる購入が見つかりませんでした')));
+          break;
+        default:
+          analytics.log(AppEvents.restoreFailed);
+          messenger.showSnackBar(SnackBar(
+              content: Text(_purchaseErrorText(result.outcome))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// 失敗種別 → 画面文言（秘密情報・注文ID・レシートは出さない）。
+  String _purchaseErrorText(PurchaseOutcome o) {
+    switch (o) {
+      case PurchaseOutcome.network:
+        return '通信環境を確認して、もう一度お試しください';
+      case PurchaseOutcome.storeUnavailable:
+      case PurchaseOutcome.productUnavailable:
+      case PurchaseOutcome.configuration:
+        return '現在、購入手続きを開始できません';
+      case PurchaseOutcome.notAllowed:
+        return 'この端末では購入が許可されていません';
+      case PurchaseOutcome.alreadyOwned:
+        return 'すでに購入済みです。「購入を復元」をお試しください';
+      default:
+        return '購入できませんでした。もう一度お試しください';
+    }
   }
 
   /// 法務リンクは既存の安全な案内（準備中 SnackBar）に従う。
@@ -148,29 +244,42 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          // 価格はハードコードしない（RevenueCat 未接続・UI-8 文言監査）。
-          // 未取得であることを明示し、本番接続後に商品モデルの価格へ差し替える。
-          Row(
-            children: [
-              Expanded(child: _planCard('月額', '毎月更新', false)),
-              const SizedBox(width: 12),
-              Expanded(child: _planCard('年額', '1年ごとに更新', true)),
-            ],
-          ),
+          // 価格はストア取得値（RevenueCat Offering）。未取得なら取得不可を明示。
+          Builder(builder: (context) {
+            final plans =
+                ref.watch(offeringsProvider).valueOrNull ?? const <RcPlan>[];
+            RcPlan? planOf(String id) {
+              for (final p in plans) {
+                if (p.id == id) return p;
+              }
+              return null;
+            }
+
+            return Row(
+              children: [
+                Expanded(
+                    child: _planCard('月額', 'monthly', '毎月更新',
+                        planOf('monthly'), false)),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: _planCard('年額', 'annual', '1年ごとに更新',
+                        planOf('annual'), true)),
+              ],
+            );
+          }),
           const SizedBox(height: 12),
           AppButton(
-            label: 'Premiumを始める',
-            onPressed: () {
-              ref
-                  .read(analyticsServiceProvider)
-                  .log(AppEvents.subscriptionStarted);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                    content: Text('v1では課金はスタブです。設定からPremiumを切替できます。')),
-              );
-            },
+            label: _busy ? '購入手続きを開いています' : 'Premiumを始める',
+            loading: _busy,
+            onPressed: (_selectedPlan == null || _busy) ? null : _purchase,
           ),
-          const SizedBox(height: 20),
+          Center(
+            child: TextButton(
+              onPressed: _busy ? null : _restore,
+              child: const Text('購入を復元'),
+            ),
+          ),
+          const SizedBox(height: 12),
           const Divider(),
           const SizedBox(height: 8),
           const Center(
@@ -320,27 +429,47 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
               ),
             )
           else ...[
-            // 月額 / 年額（価格はハードコードしない。未接続時は取得不可を明示）
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final narrow = constraints.maxWidth < 340;
-                final monthly = _rosePlanCard(colors, 'monthly', '月額', '毎月更新');
-                final yearly = _rosePlanCard(colors, 'yearly', '年額', '1年ごとに更新');
-                if (narrow) {
-                  return Column(
-                      children: [monthly, const SizedBox(height: 10), yearly]);
+            // 月額 / 年額（価格はストア取得値。未接続・失敗時は取得不可を明示）
+            Builder(builder: (context) {
+              final offeringsAsync = ref.watch(offeringsProvider);
+              final plans =
+                  offeringsAsync.valueOrNull ?? const <RcPlan>[];
+              RcPlan? planOf(String id) {
+                for (final p in plans) {
+                  if (p.id == id) return p;
                 }
-                return Row(children: [
-                  Expanded(child: monthly),
-                  const SizedBox(width: 12),
-                  Expanded(child: yearly),
-                ]);
-              },
-            ),
+                return null;
+              }
+
+              final monthly = _rosePlanCard(colors, 'monthly', '月額',
+                  '毎月更新', planOf('monthly'));
+              final yearly = _rosePlanCard(colors, 'annual', '年額',
+                  '1年ごとに更新', planOf('annual'));
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final narrow = constraints.maxWidth < 340;
+                  if (narrow) {
+                    return Column(children: [
+                      monthly,
+                      const SizedBox(height: 10),
+                      yearly
+                    ]);
+                  }
+                  return Row(children: [
+                    Expanded(child: monthly),
+                    const SizedBox(width: 12),
+                    Expanded(child: yearly),
+                  ]);
+                },
+              );
+            }),
             const SizedBox(height: 12),
             AppButton(
-              label: 'Premiumを始める',
-              onPressed: _selectedPlan == null ? null : _purchaseStub,
+              label: _busy ? '購入手続きを開いています' : 'Premiumを始める',
+              loading: _busy,
+              // プラン未選択・進行中は disabled（二重タップ防止）。
+              onPressed:
+                  (_selectedPlan == null || _busy) ? null : _purchase,
             ),
           ],
           const SizedBox(height: 8),
@@ -348,7 +477,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
           // 購入復元（Free/Premium どちらでも利用可能）
           Center(
             child: TextButton(
-              onPressed: _restoreStub,
+              onPressed: _busy ? null : _restore,
               child: const Text('購入を復元'),
             ),
           ),
@@ -405,14 +534,18 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   }
 
   /// Rose のプランカード（選択状態は枠＋チェック＋背景で表現）。
+  /// [plan] が null（ストア未取得）なら選択不可＋価格取得不可表示。
   Widget _rosePlanCard(
-      dynamic colors, String id, String label, String cycle) {
-    final selected = _selectedPlan == id;
+      dynamic colors, String id, String label, String cycle, RcPlan? plan) {
+    final available = plan != null;
+    final selected = _selectedPlan == id && available;
     return Semantics(
       label: selected ? '$labelプラン 選択中' : '$labelプラン',
       button: true,
       child: GestureDetector(
-        onTap: () => setState(() => _selectedPlan = id),
+        onTap: (available && !_busy)
+            ? () => setState(() => _selectedPlan = id)
+            : null,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -438,15 +571,18 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                 ],
               ),
               const SizedBox(height: 2),
-              Text(cycle,
+              Text(available ? plan.periodLabel : cycle,
                   style:
                       TextStyle(fontSize: 11, color: colors.textSubtle)),
               const SizedBox(height: 6),
-              // 価格は Offering / 商品モデルから取得する。未接続の現状は明示。
-              Text('価格情報を取得できませんでした',
+              // 価格はストア取得値。未取得なら取得不可を明示。
+              Text(available ? plan.priceString : '価格情報を取得できませんでした',
                   textAlign: TextAlign.center,
-                  style:
-                      TextStyle(fontSize: 11, color: colors.textSubtle)),
+                  style: TextStyle(
+                      fontSize: available ? 15 : 11,
+                      fontWeight:
+                          available ? FontWeight.w800 : FontWeight.w400,
+                      color: available ? colors.textMain : colors.textSubtle)),
             ],
           ),
         ),
@@ -454,36 +590,63 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     );
   }
 
-  Widget _planCard(String label, String cycle, bool recommended) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: recommended ? AppColors.primary : AppColors.border,
-          width: recommended ? 2 : 1,
+  /// standard のプランカード（offerings 駆動・選択可能）。
+  /// [plan] が null（未取得）なら選択不可＋価格取得不可表示。
+  Widget _planCard(
+      String label, String id, String cycle, RcPlan? plan, bool recommended) {
+    final available = plan != null;
+    final selected = _selectedPlan == id && available;
+    return GestureDetector(
+      onTap: (available && !_busy)
+          ? () => setState(() => _selectedPlan = id)
+          : null,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.background : AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: (selected || recommended)
+                ? AppColors.primary
+                : AppColors.border,
+            width: (selected || recommended) ? 2 : 1,
+          ),
         ),
-      ),
-      child: Column(
-        children: [
-          if (recommended)
-            const Text('おすすめ',
+        child: Column(
+          children: [
+            if (recommended)
+              const Text('おすすめ',
+                  style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (selected) ...[
+                  const Icon(Icons.check_circle,
+                      size: 16, color: AppColors.primary),
+                  const SizedBox(width: 4),
+                ],
+                Text(label,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(available ? plan.periodLabel : cycle,
+                style:
+                    const TextStyle(fontSize: 11, color: AppColors.textSub)),
+            const SizedBox(height: 6),
+            // 価格はストア取得値。未取得なら取得不可を明示。
+            Text(available ? plan.priceString : '価格情報を取得できませんでした',
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700)),
-          Text(label,
-              style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text(cycle,
-              style: const TextStyle(fontSize: 11, color: AppColors.textSub)),
-          const SizedBox(height: 6),
-          // 価格は Offering / 商品モデルから取得する。未接続の現状は明示。
-          const Text('価格情報を取得できませんでした',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: AppColors.textSub)),
-        ],
+                    fontSize: available ? 15 : 11,
+                    fontWeight:
+                        available ? FontWeight.w800 : FontWeight.w400,
+                    color: AppColors.textMain)),
+          ],
+        ),
       ),
     );
   }

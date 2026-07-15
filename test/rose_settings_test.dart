@@ -124,13 +124,15 @@ void main() {
       expect(find.text('PAYWALL_DEST'), findsOneWidget);
     });
 
-    testWidgets('購入を復元はスタブ案内（成功を偽装しない）', (tester) async {
+    testWidgets('購入を復元：課金未接続（Noop）では安全な案内（成功を偽装しない）',
+        (tester) async {
       useRose();
       await pump(tester);
       await tester.tap(find.text('購入を復元'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.textContaining('v1では課金はスタブです'), findsOneWidget);
+      // mock/未接続では実復元せず、開始不可の安全な案内（Premium 化しない）
+      expect(find.text('現在、購入手続きを開始できません'), findsOneWidget);
     });
   });
 

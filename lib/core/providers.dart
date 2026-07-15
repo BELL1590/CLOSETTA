@@ -16,6 +16,7 @@ import '../data/repositories/billing_repository.dart';
 import '../data/repositories/outfit_repository.dart';
 import '../data/repositories/purchase_memo_repository.dart';
 import '../data/repositories/share_card_repository.dart';
+import '../data/repositories/subscription_sync_repository.dart';
 import '../data/repositories/usage_repository.dart';
 import '../data/repositories/user_repository.dart';
 import '../data/repositories/wardrobe_repository.dart';
@@ -29,6 +30,9 @@ import '../domain/services/closet_diagnosis_service.dart';
 import '../domain/services/cost_analysis_service.dart';
 import '../domain/services/credit_service.dart';
 import '../domain/services/reward_unlock_service.dart';
+import '../domain/services/revenuecat/revenuecat_service.dart';
+import '../domain/services/revenuecat/rc_revenuecat_service.dart';
+import '../config/env.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 import '../domain/services/share_card_render_service.dart';
@@ -101,6 +105,28 @@ final currentProfileProvider = FutureProvider<UserProfile?>((ref) async {
 
 final creditBalanceProvider = FutureProvider<CreditBalance>((ref) async {
   return ref.read(creditServiceProvider).balance();
+});
+
+// ---------------- 課金（RevenueCat・Phase PROD-2）----------------
+/// RevenueCat 連携サービス。mock / 未対応プラットフォーム / キー未設定では
+/// Noop（購入不可・UI は「価格情報を取得できませんでした」）に退避する。
+/// 実サービスは iOS/Android かつ公開キー設定時のみ使う（native 呼び出しは
+/// テスト・mock では発生しない）。
+final revenueCatServiceProvider = Provider<RevenueCatService>((ref) {
+  if (Env.useMock) return const NoopRevenueCatService();
+  return RcRevenueCatService();
+});
+
+/// 購入直後の Supabase 明示同期。
+final subscriptionSyncRepositoryProvider =
+    Provider((_) => SubscriptionSyncRepository());
+
+/// Paywall の月額・年額プラン（ストア取得のローカライズ価格）。
+/// 取得不可（キー未設定・オフライン等）なら空 → 価格取得不可表示。
+final offeringsProvider = FutureProvider<List<RcPlan>>((ref) async {
+  final svc = ref.watch(revenueCatServiceProvider);
+  if (!svc.isAvailable) return const [];
+  return svc.getPlans();
 });
 
 final todayWeatherProvider = FutureProvider<WeatherContext?>((ref) async {

@@ -93,4 +93,35 @@ class Env {
         String.fromEnvironment('AUTH_REDIRECT_URL', defaultValue: '');
     return fromDefine.isNotEmpty ? fromDefine : _authRedirectUrlDefault;
   }
+
+  // ---- RevenueCat（Phase PROD-2）----
+  // クライアントに置いてよいのは「公開 Platform API Key」のみ。
+  // Secret API Key / Webhook Secret は Edge Function 側でのみ扱う（ここには置かない）。
+  // 優先度: .env → --dart-define。既定値は置かない（未設定なら購入は disabled）。
+
+  /// iOS 用 RevenueCat 公開 API キー（App Store）。
+  static String get revenueCatIosKey {
+    final v = _dotenv('REVENUECAT_IOS_PUBLIC_API_KEY');
+    if (v.isNotEmpty) return v;
+    return const String.fromEnvironment('REVENUECAT_IOS_PUBLIC_API_KEY',
+        defaultValue: '');
+  }
+
+  /// Android 用 RevenueCat 公開 API キー（Google Play）。
+  static String get revenueCatAndroidKey {
+    final v = _dotenv('REVENUECAT_ANDROID_PUBLIC_API_KEY');
+    if (v.isNotEmpty) return v;
+    return const String.fromEnvironment('REVENUECAT_ANDROID_PUBLIC_API_KEY',
+        defaultValue: '');
+  }
+
+  /// Premium entitlement 識別子（Dashboard と一致させる）。既定は 'premium'。
+  static String get revenueCatPremiumEntitlementId {
+    final v = _dotenv('REVENUECAT_PREMIUM_ENTITLEMENT_ID');
+    if (v.isNotEmpty) return v;
+    const fromDefine = String.fromEnvironment(
+        'REVENUECAT_PREMIUM_ENTITLEMENT_ID',
+        defaultValue: '');
+    return fromDefine.isNotEmpty ? fromDefine : 'premium';
+  }
 }

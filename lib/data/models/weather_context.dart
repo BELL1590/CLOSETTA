@@ -28,9 +28,14 @@ class WeatherContext {
   final double? weatherLon;
   final String? municipalityCode;
 
+  final DateTime? observedAt;
   final DateTime? fetchedAt;
   final DateTime? expiresAt;
   final bool isFromCache;
+
+  /// 3時間超〜24時間以内の直近キャッシュ（外部API失敗時のフォールバック）。
+  /// isFromCache=true でも通常キャッシュ（isStale=false）とは区別する（PROD-1A）。
+  final bool isStale;
 
   const WeatherContext({
     this.provider = 'weatherapi',
@@ -53,9 +58,11 @@ class WeatherContext {
     this.maxTempC,
     this.minTempC,
     this.dailyChanceOfRain,
+    this.observedAt,
     this.fetchedAt,
     this.expiresAt,
     this.isFromCache = false,
+    this.isStale = false,
   });
 
   // ---- 表示・AI判定用の便利メソッド ----
@@ -143,9 +150,11 @@ class WeatherContext {
       maxTempC: _toD(today['maxTempC']),
       minTempC: _toD(today['minTempC']),
       dailyChanceOfRain: _toI(today['dailyChanceOfRain']),
+      observedAt: _toDt(json['observedAt']),
       fetchedAt: _toDt(json['fetchedAt']),
       expiresAt: _toDt(json['expiresAt']),
       isFromCache: json['isFromCache'] == true,
+      isStale: json['isStale'] == true,
     );
   }
 }

@@ -85,6 +85,21 @@ class WeatherCard extends StatelessWidget {
               ],
             ),
           ),
+          // 3〜24時間前の直近キャッシュ（外部API失敗時）のみ控えめに案内。
+          // 通常キャッシュ（isStale=false）は警告を出さない（PROD-1A）。
+          if (weather.isStale) ...[
+            const SizedBox(height: 8),
+            const Row(
+              children: [
+                Icon(Icons.history, size: 14, color: AppColors.textSub),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text('前回取得した天気情報を表示しています',
+                      style: TextStyle(fontSize: 12, color: AppColors.textSub)),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

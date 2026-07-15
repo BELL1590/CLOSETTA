@@ -28,19 +28,19 @@ class WeatherRepository {
 
     final session = _db.auth.currentSession;
     final accessToken = session?.accessToken;
-    final userId = _db.auth.currentUser?.id;
-    if (accessToken == null || userId == null) {
+    // 認証済みかの判定にのみ currentUser を参照する。
+    // user_id はリクエストに含めない（Edge 側が JWT から本人を特定する・PROD-1A）。
+    if (accessToken == null || _db.auth.currentUser?.id == null) {
       debugPrint(
           '[weather] currentSession/accessToken is null. skip get-weather.');
       return null;
     }
 
-    final requestBody = buildRequestBody(userId: userId, user: user);
+    final requestBody = buildRequestBody(user: user);
     // body が届かない環境向けに query にも同値を付ける（body と query の二重送信）。
+    // 座標・地域名を含むため URL / body はログに出さない（PROD-1A）。
     final uri = Uri.parse('${Env.supabaseUrl}/functions/v1/get-weather')
         .replace(queryParameters: buildQueryParams(requestBody));
-    debugPrint('[weather] get-weather uri: $uri');
-    debugPrint('[weather] get-weather body: $requestBody');
 
     try {
       final response = await http.post(
@@ -52,8 +52,8 @@ class WeatherRepository {
         },
         body: jsonEncode(requestBody),
       );
+      // ステータスのみログ（本文には地域・座標が含まれるため出さない）。
       debugPrint('[weather] get-weather status: ${response.statusCode}');
-      debugPrint('[weather] get-weather response: ${response.body}');
       if (response.statusCode != 200) return null;
       final decoded = jsonDecode(response.body);
       if (decoded is! Map) return null;
@@ -64,11 +64,11 @@ class WeatherRepository {
     }
   }
 
-  /// get-weather に渡す body を構築（user_id + 地域情報 + 代表点 lat/lon）。
+  /// get-weather に渡す body を構築（地域情報 + 代表点 lat/lon）。
+  /// user_id は送らない（Edge 側が Authorization JWT から本人を特定する・PROD-1A）。
   /// profile に lat/lon が無い既存ユーザーは、ローカル市区町村データから
   /// prefecture+city で補完する（最低条件: body に lat/lon が入る）。テスト用に分離。
   static Map<String, dynamic> buildRequestBody({
-    required String userId,
     required UserProfile user,
   }) {
     // profile 優先。無ければローカルデータで補完。
@@ -84,7 +84,6 @@ class WeatherRepository {
       }
     }
     return <String, dynamic>{
-      'user_id': userId,
       'prefecture': user.prefecture,
       'city': user.city,
       'region_name': user.regionName,

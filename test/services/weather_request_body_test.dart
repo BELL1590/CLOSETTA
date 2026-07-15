@@ -3,9 +3,10 @@ import 'package:closetta/data/models/user_profile.dart';
 import 'package:closetta/data/repositories/weather_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// get-weather 呼び出し body に user_id と地域情報が含まれることを検証。
+/// get-weather 呼び出し body に地域情報が含まれ、
+/// user_id を含まないことを検証（PROD-1A：本人特定は Edge 側の JWT）。
 void main() {
-  test('buildRequestBody は user_id・地域情報・lat/lon を含む', () {
+  test('buildRequestBody は地域情報・lat/lon を含み、user_id は含まない', () {
     const user = UserProfile(
       id: 'u',
       prefecture: '埼玉県',
@@ -16,10 +17,11 @@ void main() {
       weatherLon: 139.80,
       municipalityCode: '11221',
     );
-    final body =
-        WeatherRepository.buildRequestBody(userId: 'auth-123', user: user);
+    final body = WeatherRepository.buildRequestBody(user: user);
 
-    expect(body['user_id'], 'auth-123');
+    // PROD-1A：user_id / userId をリクエストに含めない
+    expect(body.containsKey('user_id'), isFalse);
+    expect(body.containsKey('userId'), isFalse);
     expect(body['prefecture'], '埼玉県');
     expect(body['city'], '草加市');
     expect(body['region_name'], '埼玉県草加市');
@@ -27,14 +29,6 @@ void main() {
     expect(body['weather_lat'], 35.83);
     expect(body['weather_lon'], 139.80);
     expect(body['municipality_code'], '11221');
-  });
-
-  test('body には常に user_id キーが入る（非空）', () {
-    const user = UserProfile(id: 'u', prefecture: '東京都', city: '渋谷区');
-    final body = WeatherRepository.buildRequestBody(userId: 'abc', user: user);
-    expect(body.containsKey('user_id'), isTrue);
-    expect(body['user_id'], 'abc');
-    expect((body['user_id'] as String).isNotEmpty, isTrue);
   });
 
   test('buildRequestBody は Map<String,dynamic>（jsonEncodeした String ではない）', () {
@@ -46,12 +40,11 @@ void main() {
       weatherLon: 139.70,
       municipalityCode: '13113',
     );
-    final body = WeatherRepository.buildRequestBody(userId: 'abc', user: user);
+    final body = WeatherRepository.buildRequestBody(user: user);
     expect(body, isA<Map<String, dynamic>>());
     expect(body, isNot(isA<String>()));
-    // 必須キーがすべて存在する（lat/lon/code 含む）
+    // 必須キーがすべて存在する（lat/lon/code 含む・user_id は含まない）
     for (final k in [
-      'user_id',
       'prefecture',
       'city',
       'region_name',
@@ -62,12 +55,13 @@ void main() {
     ]) {
       expect(body.containsKey(k), isTrue, reason: 'missing $k');
     }
+    expect(body.containsKey('user_id'), isFalse);
     expect(body['weather_lat'], 35.66);
     expect(body['weather_lon'], 139.70);
     expect(body['municipality_code'], '13113');
   });
 
-  test('buildQueryParams は全キーを String 化（null は空文字）', () {
+  test('buildQueryParams は全キーを String 化（null は空文字）・user_id なし', () {
     const user = UserProfile(
       id: 'u',
       prefecture: '埼玉県',
@@ -76,10 +70,10 @@ void main() {
       weatherLon: 139.80,
       municipalityCode: '11221',
     );
-    final body = WeatherRepository.buildRequestBody(userId: 'abc', user: user);
+    final body = WeatherRepository.buildRequestBody(user: user);
     final q = WeatherRepository.buildQueryParams(body);
 
-    expect(q['user_id'], 'abc');
+    expect(q.containsKey('user_id'), isFalse);
     expect(q['prefecture'], '埼玉県');
     expect(q['city'], '草加市');
     expect(q['weather_lat'], '35.83');
@@ -91,19 +85,17 @@ void main() {
 
   test('buildQueryParams は null 値を空文字にする', () {
     const user = UserProfile(id: 'u'); // 地域なし
-    final body = WeatherRepository.buildRequestBody(userId: 'abc', user: user);
+    final body = WeatherRepository.buildRequestBody(user: user);
     final q = WeatherRepository.buildQueryParams(body);
     expect(q['prefecture'], '');
     expect(q['weather_lat'], '');
     expect(q['municipality_code'], '');
-    expect(q['user_id'], 'abc');
   });
 
   test('profile に lat/lon が無い既存ユーザーでも prefecture+city から補完される', () {
     // 既存ユーザー想定（lat/lon null）
     const user = UserProfile(id: 'u', prefecture: '埼玉県', city: '草加市');
-    final body =
-        WeatherRepository.buildRequestBody(userId: 'auth-1', user: user);
+    final body = WeatherRepository.buildRequestBody(user: user);
 
     expect(body['weather_lat'], isNotNull);
     expect(body['weather_lon'], isNotNull);

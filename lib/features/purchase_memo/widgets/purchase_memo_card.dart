@@ -107,20 +107,31 @@ class PurchaseMemoCard extends ConsumerWidget {
                         style: const TextStyle(
                             color: AppColors.textSub, fontSize: 12)),
                   const SizedBox(height: 6),
+                  // 狭幅・文字拡大でも overflow しないよう、バッジ側を
+                  // Flexible にして省略する（通常幅の見た目は不変・UI-8）。
                   Row(
                     children: [
-                      _badge(PurchaseMemoStatus.labels[m.status] ?? m.status),
+                      Flexible(
+                          child: _badge(
+                              PurchaseMemoStatus.labels[m.status] ?? m.status)),
                       if (m.priority != null &&
                           PurchaseMemoPriority.labels
                               .containsKey(m.priority)) ...[
                         const SizedBox(width: 6),
-                        _badge(
-                            '優先度 ${PurchaseMemoPriority.labels[m.priority]}'),
+                        Flexible(
+                            child: _badge(
+                                '優先度 ${PurchaseMemoPriority.labels[m.priority]}')),
                       ],
-                      const Spacer(),
-                      Text('チェック $checked/${PrePurchaseCheck.totalCount}',
-                          style: const TextStyle(
-                              fontSize: 11, color: AppColors.textSub)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                            'チェック $checked/${PrePurchaseCheck.totalCount}',
+                            textAlign: TextAlign.right,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 11, color: AppColors.textSub)),
+                      ),
                     ],
                   ),
                 ],
@@ -171,6 +182,8 @@ class PurchaseMemoCard extends ConsumerWidget {
         border: Border.all(color: AppColors.border),
       ),
       child: Text(text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 11, color: AppColors.primaryDark)),
     );
   }

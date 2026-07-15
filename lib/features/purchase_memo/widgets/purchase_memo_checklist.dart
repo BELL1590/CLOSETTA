@@ -23,9 +23,13 @@ class PurchaseMemoChecklist extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Text('買う前チェック',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-            const Spacer(),
+            const Expanded(
+              child: Text('買う前チェック',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: 8),
             Text('チェック $checked/${PrePurchaseCheck.totalCount}',
                 style: const TextStyle(
                     color: AppColors.primaryDark, fontWeight: FontWeight.w700)),

@@ -41,11 +41,17 @@ void main() {
       expect(find.text('価格情報を取得できませんでした'), findsNWidgets(2));
     });
 
-    testWidgets('standard では既存 Paywall のまま', (tester) async {
+    testWidgets('standard では既存 Paywall のまま（価格ハードコードなし・UI-8）',
+        (tester) async {
       await pump(tester);
       expect(find.text('服選びを、もっと自由に'), findsNothing);
-      expect(find.text('¥480'), findsOneWidget);
       expect(find.text('毎日のコーデ選びを、もっと自由に。'), findsOneWidget);
+      // UI-8 文言監査：standard でも固定価格・無制限・週間コーデを出さない
+      expect(find.text('¥480'), findsNothing);
+      expect(find.text('¥3,800'), findsNothing);
+      expect(find.text('価格情報を取得できませんでした'), findsNWidgets(2));
+      expect(find.textContaining('無制限'), findsNothing);
+      expect(find.text('7日間コーデ'), findsNothing);
     });
   });
 

@@ -20,12 +20,14 @@ class PaywallScreen extends ConsumerStatefulWidget {
 }
 
 class _PaywallScreenState extends ConsumerState<PaywallScreen> {
-  // 診断・金額分析は v1 で一般ユーザー非表示のため Paywall 特典からも除外（UI-7D 補正3）。
+  // v1 で確定している特典のみ表示する（UI-8 文言監査）。
+  // 「無制限」「週間（7日間）コーデ」「診断」「金額分析」等の未確定・
+  // 非表示対象の文言は出さない（Free 30 / Premium 1000・メモ 20 / 200）。
   static const _benefits = [
     '広告なし',
-    '服・小物登録無制限',
+    'クローゼット登録1000件',
+    '購入メモ200件',
     'AIコーデ提案回数アップ',
-    '7日間コーデ',
     'SNS共有カード',
   ];
 
@@ -146,11 +148,13 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
             ),
           ),
           const SizedBox(height: 20),
+          // 価格はハードコードしない（RevenueCat 未接続・UI-8 文言監査）。
+          // 未取得であることを明示し、本番接続後に商品モデルの価格へ差し替える。
           Row(
             children: [
-              Expanded(child: _planCard('月額', '¥480', '/月', false)),
+              Expanded(child: _planCard('月額', '毎月更新', false)),
               const SizedBox(width: 12),
-              Expanded(child: _planCard('年額', '¥3,800', '/年', true)),
+              Expanded(child: _planCard('年額', '1年ごとに更新', true)),
             ],
           ),
           const SizedBox(height: 12),
@@ -450,7 +454,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     );
   }
 
-  Widget _planCard(String label, String price, String unit, bool recommended) {
+  Widget _planCard(String label, String cycle, bool recommended) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -469,13 +473,16 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     color: AppColors.primary,
                     fontSize: 11,
                     fontWeight: FontWeight.w700)),
-          Text(label, style: const TextStyle(color: AppColors.textSub)),
-          const SizedBox(height: 4),
-          Text(price,
-              style:
-                  const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-          Text(unit,
+          Text(label,
+              style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Text(cycle,
               style: const TextStyle(fontSize: 11, color: AppColors.textSub)),
+          const SizedBox(height: 6),
+          // 価格は Offering / 商品モデルから取得する。未接続の現状は明示。
+          const Text('価格情報を取得できませんでした',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, color: AppColors.textSub)),
         ],
       ),
     );

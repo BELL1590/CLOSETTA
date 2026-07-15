@@ -36,8 +36,8 @@ class DiagnosisScreen extends ConsumerWidget {
           ),
           DiagnosisMenuCard(
             icon: Icons.savings_outlined,
-            title: '金額・コスパ分析',
-            subtitle: '総額・1回あたりコスト・高額未着用',
+            title: '金額分析',
+            subtitle: '総額・価格入力状況・高額未着用',
             onTap: () => context.push(RouteNames.diagnosisResult, extra: 1),
           ),
           DiagnosisMenuCard(

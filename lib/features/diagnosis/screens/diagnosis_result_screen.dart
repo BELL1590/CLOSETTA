@@ -50,7 +50,7 @@ class _DiagnosisResultScreenState extends ConsumerState<DiagnosisResultScreen> {
             indicatorColor: AppColors.primary,
             tabs: [
               Tab(text: '簡易診断'),
-              Tab(text: 'コスパ'),
+              Tab(text: '金額'),
               Tab(text: '色バランス'),
             ],
           ),

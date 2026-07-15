@@ -22,7 +22,7 @@ final itemDetailProvider =
   return ref.read(wardrobeRepositoryProvider).fetchItem(id);
 });
 
-/// ItemDetailScreen：写真・情報・着用回数・1回あたりコスト
+/// ItemDetailScreen：写真・情報・着用回数（着用単価はv1で一般ユーザー非表示）
 class ItemDetailScreen extends ConsumerWidget {
   final String itemId;
   const ItemDetailScreen({super.key, required this.itemId});
@@ -72,6 +72,8 @@ class ItemDetailScreen extends ConsumerWidget {
                   style: const TextStyle(color: AppColors.textSub)),
               const SizedBox(height: 16),
 
+              // v1では着用単価（1回コスト）を一般ユーザーUIに表示しない
+              // （UI-7D 補正2）。着用回数・最終着用日は個別情報として表示する。
               AppCard(
                 child: Row(
                   children: [
@@ -79,12 +81,6 @@ class ItemDetailScreen extends ConsumerWidget {
                         item.wearCount > 0 ? '${item.wearCount}回' : '未着用'),
                     _divider(),
                     _stat('最終着用', AppDateUtils.md(item.lastWornDate)),
-                    _divider(),
-                    _stat(
-                        '1回コスト',
-                        item.costPerWear != null
-                            ? PriceUtils.yen(item.costPerWear!.round())
-                            : '—'),
                   ],
                 ),
               ),

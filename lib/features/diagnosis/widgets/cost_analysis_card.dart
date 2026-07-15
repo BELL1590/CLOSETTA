@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/price_utils.dart';
-import '../../../data/models/wardrobe_item.dart';
 import '../../../domain/services/cost_analysis_service.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
 
-/// 金額・コスパ分析カード（§12）
+/// 金額分析カード（§12）。着用単価はv1で一般ユーザーに表示しない（UI-7D 補正2）。
 class CostAnalysisCard extends StatelessWidget {
   final CostAnalysis analysis;
   final bool isPremium;
@@ -18,7 +17,7 @@ class CostAnalysisCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionTitle('金額・コスパ分析'),
+          const SectionTitle('金額分析'),
           Row(
             children: [
               _kpi('クローゼット総額', PriceUtils.yen(analysis.totalSpent)),
@@ -26,14 +25,8 @@ class CostAnalysisCard extends StatelessWidget {
               _kpi('着用済み', '${analysis.wornCount}点'),
             ],
           ),
-          if (analysis.bestValueItem != null) ...[
-            const Divider(height: 24),
-            _line(
-              'コスパが良い',
-              analysis.bestValueItem!,
-              '${PriceUtils.yen(analysis.bestValueItem!.costPerWear!.round())} / 回',
-            ),
-          ],
+          // v1では着用単価（コスパ＝購入金額÷着用回数）を一般ユーザーに表示しない
+          // （UI-7D 補正2）。総額・高額未着用などの金額情報は維持する。
           if (analysis.expensiveUnworn.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text('高額だが未着用：${analysis.expensiveUnworn.length}点',
@@ -70,16 +63,6 @@ class CostAnalysisCard extends StatelessWidget {
                 style: const TextStyle(fontSize: 10, color: AppColors.textSub)),
           ],
         ),
-      );
-
-  Widget _line(String label, WardrobeItem item, String trailing) => Row(
-        children: [
-          Text('$label：', style: const TextStyle(color: AppColors.textSub)),
-          Expanded(
-              child: Text(item.itemName ?? item.mainCategory,
-                  maxLines: 1, overflow: TextOverflow.ellipsis)),
-          Text(trailing, style: const TextStyle(fontWeight: FontWeight.w700)),
-        ],
       );
 
   Widget _kv(String k, String v) => Padding(

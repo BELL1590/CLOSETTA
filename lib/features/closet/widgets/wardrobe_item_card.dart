@@ -75,10 +75,9 @@ class WardrobeItemCard extends ConsumerWidget {
               ),
             ],
           ),
+          // v1では着用単価を一般ユーザーUIに表示しない（UI-7D 補正2）。着用回数のみ。
           Text(
-            item.wearCount > 0
-                ? '着用${item.wearCount}回・${item.costPerWearLabel}'
-                : '未着用',
+            item.wearCount > 0 ? '着用${item.wearCount}回' : '未着用',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: AppColors.primaryDark, fontSize: 11),

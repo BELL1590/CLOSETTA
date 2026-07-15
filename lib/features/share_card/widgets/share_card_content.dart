@@ -68,6 +68,15 @@ class ShareCardContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trend = payload.displayTrendTags;
+    // 共有カードは固定デザインのキャプチャ画像。端末の文字拡大に依存せず
+    // 常に一定の見た目で書き出す（textScale 由来の overflow も防ぐ・UI-7E）。
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+      child: _card(trend),
+    );
+  }
+
+  Widget _card(List<String> trend) {
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
@@ -347,17 +356,32 @@ class ShareCardContent extends StatelessWidget {
   }
 
   Widget _logo() {
+    // 左のロゴ＋タグラインは狭幅で縮小（通常幅では見た目不変）、#CLOSETTA は
+    // 右寄せのまま。これで任意の幅で overflow しない（UI-7E overflow 対策）。
     return const Row(
       children: [
-        Icon(Icons.checkroom_outlined, size: 18, color: _ink),
-        SizedBox(width: 6),
-        Text('CLOSETTA',
-            style: TextStyle(
-                color: _ink, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.checkroom_outlined, size: 18, color: _ink),
+                SizedBox(width: 6),
+                Text('CLOSETTA',
+                    style: TextStyle(
+                        color: _ink,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.5)),
+                SizedBox(width: 8),
+                Text('my closet, my style.',
+                    style: TextStyle(color: _muted, fontSize: 11)),
+              ],
+            ),
+          ),
+        ),
         SizedBox(width: 8),
-        Text('my closet, my style.',
-            style: TextStyle(color: _muted, fontSize: 11)),
-        Spacer(),
         Text('#CLOSETTA',
             style: TextStyle(
                 color: _muted, fontSize: 11, fontWeight: FontWeight.w600)),

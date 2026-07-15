@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screenshot/screenshot.dart';
 
 import '../../core/providers.dart';
-import '../../core/theme/app_colors.dart';
 import '../../data/models/share_card_payload.dart';
 import '../../data/models/wardrobe_item.dart';
 import '../../domain/services/analytics_service.dart';
@@ -26,13 +25,11 @@ Future<void> showShareCardSheet(
     AppEvents.shareCardOpened,
     properties: {'type': payload.type.name},
   );
+  // 背景・角丸は ThemeData（bottomSheetTheme）に委ねてスキン追従にする
+  // （Rose はアイボリー＋角丸 → 補正なしで反映される・Phase UI-7E）。
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.background,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
     builder: (_) => _ShareCardSheet(payload: payload),
   );
 }
@@ -172,19 +169,36 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
   @override
   Widget build(BuildContext context) {
     final images = _resolveImages();
+    final colors = ref.watch(colorTokensProvider);
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.only(
           left: 16,
           right: 16,
-          top: 16,
+          top: 8,
           bottom: 16 + MediaQuery.of(context).viewInsets.bottom,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('共有カード',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            // ドラッグハンドル（スキン追従）
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: colors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Text('共有カードを作成',
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: colors.textMain)),
+            const SizedBox(height: 2),
+            Text('デザインを選んでSNSなどに共有できます',
+                style: TextStyle(fontSize: 12, color: colors.textSubtle)),
             const SizedBox(height: 12),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 340),
@@ -208,6 +222,11 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
                 loading: _busy,
                 onPressed: _busy ? null : _share,
               ),
+            ),
+            TextButton(
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              child: Text('キャンセル',
+                  style: TextStyle(color: colors.textSubtle)),
             ),
           ],
         ),

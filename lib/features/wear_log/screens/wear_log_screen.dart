@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_design_theme.dart';
+import '../../../core/theme/color_tokens.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../data/models/share_card_payload.dart';
 import '../../../data/models/wardrobe_item.dart';
@@ -110,6 +112,11 @@ class _WearLogScreenState extends ConsumerState<WearLogScreen> {
   @override
   Widget build(BuildContext context) {
     final itemsAsync = ref.watch(allItemsProvider);
+    // CLOSETTA Rose 選択時のみ専用レイアウト（Phase UI-7E）。
+    // 保存・共有・集計・事前選択は standard と処理を共有する。
+    if (ref.watch(designThemeProvider) == AppDesignTheme.closettaRose) {
+      return _buildRose(context, itemsAsync);
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('着用記録'),
@@ -215,6 +222,185 @@ class _WearLogScreenState extends ConsumerState<WearLogScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  // ---- CLOSETTA Rose 専用レイアウト（Phase UI-7E）----
+
+  Widget _buildRose(
+      BuildContext context, AsyncValue<List<WardrobeItem>> itemsAsync) {
+    final colors = ref.watch(colorTokensProvider);
+    return Scaffold(
+      backgroundColor: colors.background,
+      appBar: AppBar(
+        title: const Text('着用を記録'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.ios_share),
+            tooltip: '共有カード',
+            onPressed: _selected.isEmpty ? null : _share,
+          ),
+        ],
+      ),
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 8, 20, MediaQuery.of(context).padding.bottom + 12),
+        child: AppButton(
+          label: _selected.isEmpty
+              ? '着用を記録'
+              : '${_selected.length}点の着用を記録',
+          loading: _saving,
+          // 0件・保存中は disabled（二重送信防止）
+          onPressed: (_selected.isEmpty || _saving) ? null : _save,
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          // 着用日（既存の日付選択・未来日禁止バリデーションを共有）
+          _roseSectionLabel(colors, '着用日'),
+          Material(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: _date,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime.now(),
+                );
+                if (picked != null) setState(() => _date = picked);
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: colors.border),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.calendar_today_outlined,
+                        color: colors.primaryDark),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(AppDateUtils.ymdJa(_date),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: colors.textMain)),
+                    ),
+                    Icon(Icons.chevron_right, color: colors.textSubtle),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          Row(
+            children: [
+              _roseSectionLabel(colors, '着たアイテムを選択'),
+              const Spacer(),
+              if (_selected.isNotEmpty)
+                Text('選択中 ${_selected.length}件',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: colors.primaryDark)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          itemsAsync.when(
+            loading: () => const AppLoading(),
+            error: (e, __) => Text('読み込みに失敗しました\n$e',
+                style: TextStyle(color: colors.textSubtle)),
+            data: (items) {
+              if (items.isEmpty) {
+                return Text('登録アイテムがありません',
+                    style: TextStyle(color: colors.textSubtle));
+              }
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final cols = constraints.maxWidth >= 600
+                      ? 4
+                      : (constraints.maxWidth >= 380 ? 3 : 2);
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.8,
+                    ),
+                    itemCount: items.length,
+                    itemBuilder: (_, i) => _roseSelectable(colors, items[i]),
+                  );
+                },
+              );
+            },
+          ),
+          const SizedBox(height: 20),
+          _roseSectionLabel(colors, 'メモ（任意）'),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _memo,
+            maxLines: 2,
+            decoration: const InputDecoration(hintText: '例: 友人とランチ'),
+          ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _roseSectionLabel(ColorTokens colors, String text) => Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 4),
+        child: Text(text,
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: colors.textSubtle)),
+      );
+
+  Widget _roseSelectable(ColorTokens colors, WardrobeItem item) {
+    final selected = _selected.contains(item.id);
+    return Semantics(
+      label: selected ? '選択中' : null,
+      button: true,
+      child: GestureDetector(
+        onTap: () => setState(() {
+          selected ? _selected.remove(item.id) : _selected.add(item.id);
+        }),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? colors.primary : colors.border,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              WardrobeImage(item: item, preferThumbnail: true),
+              if (selected)
+                Container(
+                  color: colors.primary.withValues(alpha: 0.28),
+                  alignment: Alignment.center,
+                  child: Icon(Icons.check_circle,
+                      color: colors.primaryDark, size: 30),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

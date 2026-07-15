@@ -1,6 +1,5 @@
 import 'package:closetta/core/providers.dart';
 import 'package:closetta/core/router/route_names.dart';
-import 'package:closetta/core/theme/app_theme_color.dart';
 import 'package:closetta/core/theme/design_theme_cache.dart';
 import 'package:closetta/data/datasources/mock/mock_data.dart';
 import 'package:closetta/data/models/user_profile.dart';
@@ -157,13 +156,14 @@ void main() {
   });
 
   group('デザイン', () {
-    testWidgets('テーマカラー行は現在の色名を表示', (tester) async {
+    testWidgets('Rose ではテーマカラー行を出さない（アクセントは固定・UI-4補正）',
+        (tester) async {
       useRose();
       await pump(tester);
-      expect(find.text('テーマカラー'), findsOneWidget);
-      final label =
-          AppThemeColor.fromValue(MockData.instance.user.themeColor).label;
-      expect(find.text(label), findsWidgets);
+      // Rose はローズ固定のためテーマカラー変更を出さない
+      expect(find.text('テーマカラー'), findsNothing);
+      // デザインスキンは表示する
+      expect(find.text('デザインスキン'), findsOneWidget);
     });
 
     testWidgets('デザインスキン変更：4種シート→standardへ変更＋キャッシュ更新',

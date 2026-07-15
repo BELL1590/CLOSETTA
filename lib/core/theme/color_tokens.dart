@@ -188,23 +188,32 @@ class ColorTokens {
         textSubtle: const Color(0xFF7D776B),
       );
 
-  /// CLOSETTA Rose（Phase UI-1）：やわらかなアイボリー×くすみピンクの地。
-  /// アクセント（primary系）はテーマカラー選択に従う（既定はローズ系ピンク）。
-  ColorTokens _rose() => ColorTokens(
-        primary: primary,
-        primaryLight: primaryLight,
-        primaryDark: primaryDark,
-        accent: accent,
-        background: const Color(0xFFFFFAF6), // アイボリー
-        cardBackground: const Color(0xFFFFFFFF),
-        surface: const Color(0xFFFFFFFF),
-        surfaceSoft: const Color(0xFFF9F0EB),
-        inputBackground: const Color(0xFFFFFFFF),
-        border: const Color(0xFFE9D8D1),
-        selectedBorder: primary,
-        selectedBackground: const Color(0xFFF3D6D4), // くすみピンク（弱い装飾）
-        textMain: const Color(0xFF3E302C), // ダークブラウン
-        textSubtle: const Color(0xFF75645E),
+  // CLOSETTA Rose の固定アクセント（くすみローズ）。
+  // 他スキンと違い、テーマカラー選択には追従しない（Phase UI-4 補正）。
+  // ミント等を選んでも地色（アイボリー×くすみピンク）と衝突しないよう、
+  // primary 系は常にローズで統一する。
+  static const Color _rosePrimary = Color(0xFFC97F86);
+  static const Color _rosePrimaryLight = Color(0xFFE1B4B8);
+  static const Color _rosePrimaryDark = Color(0xFFA85F66);
+  static const Color _roseAccent = Color(0xFFD7A2A6);
+
+  /// CLOSETTA Rose（Phase UI-1 / UI-4補正）：やわらかなアイボリー×くすみローズ。
+  /// primary系はテーマカラーに追従せず、常にローズで統一する（違和感防止）。
+  ColorTokens _rose() => const ColorTokens(
+        primary: _rosePrimary,
+        primaryLight: _rosePrimaryLight,
+        primaryDark: _rosePrimaryDark,
+        accent: _roseAccent,
+        background: Color(0xFFFFFAF6), // アイボリー
+        cardBackground: Color(0xFFFFFFFF),
+        surface: Color(0xFFFFFFFF),
+        surfaceSoft: Color(0xFFF9F0EB),
+        inputBackground: Color(0xFFFFFFFF),
+        border: Color(0xFFE9D8D1),
+        selectedBorder: _rosePrimary,
+        selectedBackground: Color(0xFFF3D6D4), // くすみピンク（弱い装飾）
+        textMain: Color(0xFF3E302C), // ダークブラウン
+        textSubtle: Color(0xFF75645E),
       );
 
   /// テーマカラー × スキン の最終トークン。

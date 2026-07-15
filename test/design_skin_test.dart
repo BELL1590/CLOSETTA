@@ -56,11 +56,10 @@ void main() {
       expect(t.background, isNot(ColorTokens.closettaPink.background));
     });
 
-    test('スキンでも primary 系はテーマカラーに従う（糸/インクの色替え）', () {
+    test('洋裁室・手帳では primary 系はテーマカラーに従う（糸/インクの色替え）', () {
       for (final skin in [
         AppDesignTheme.atelier,
         AppDesignTheme.notebook,
-        AppDesignTheme.closettaRose,
       ]) {
         for (final color in AppThemeColor.values) {
           final t = ColorTokens.forTheme(color, skin);
@@ -71,6 +70,24 @@ void main() {
           expect(t.accent, base.accent, reason: '$skin/$color accent');
         }
       }
+    });
+
+    test('CLOSETTA Rose の primary はテーマカラーに追従せず常にローズで固定（UI-4補正）',
+        () {
+      const rosePrimary = Color(0xFFC97F86);
+      for (final color in AppThemeColor.values) {
+        final t = ColorTokens.forTheme(color, AppDesignTheme.closettaRose);
+        // ミント等どの色を選んでも Rose の primary は一定
+        expect(t.primary, rosePrimary, reason: 'Rose/$color primary');
+        expect(t.selectedBorder, rosePrimary, reason: 'Rose/$color border');
+        // 地色（背景・くすみピンク選択）も一定
+        expect(t.background, const Color(0xFFFFFAF6));
+        expect(t.selectedBackground, const Color(0xFFF3D6D4));
+      }
+      // ミントを選んでも mint の teal primary にはならない
+      final mintRose =
+          ColorTokens.forTheme(AppThemeColor.mint, AppDesignTheme.closettaRose);
+      expect(mintRose.primary, isNot(ColorTokens.mint.primary));
     });
   });
 
@@ -191,10 +208,11 @@ void main() {
           theme.inputDecorationTheme.border as OutlineInputBorder;
       expect(inputBorder.borderRadius, BorderRadius.circular(16));
 
-      // primary CTA はテーマカラー（mint）を使う
+      // primary CTA は Rose 固定のローズ（mint を選んでも追従しない・UI-4補正）
       final buttonBg = theme.elevatedButtonTheme.style!.backgroundColor!
           .resolve(const {});
-      expect(buttonBg, ColorTokens.mint.primary);
+      expect(buttonBg, const Color(0xFFC97F86));
+      expect(buttonBg, isNot(ColorTokens.mint.primary));
       final buttonShape = theme.elevatedButtonTheme.style!.shape!
           .resolve(const {}) as RoundedRectangleBorder;
       expect(buttonShape.borderRadius, BorderRadius.circular(24));

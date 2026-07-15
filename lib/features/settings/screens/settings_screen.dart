@@ -272,7 +272,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // CLOSETTA Rose 選択時のみ専用レイアウト（Phase UI-7B）。
     // 保存処理・Premium/管理者判定・ログアウト・削除処理は standard と共有する。
     if (designSkin == AppDesignTheme.closettaRose) {
-      return _buildRose(context, userAsync, themeColor, designSkin, colors);
+      return _buildRose(context, userAsync, designSkin, colors);
     }
 
     return Scaffold(
@@ -555,7 +555,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget _buildRose(
     BuildContext context,
     AsyncValue<UserProfile?> userAsync,
-    AppThemeColor themeColor,
     AppDesignTheme designSkin,
     ColorTokens colors,
   ) {
@@ -644,17 +643,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ]),
 
-          // デザイン（既存シート・保存処理を共有）
+          // デザイン（既存シート・保存処理を共有）。
+          // Rose はアクセント色をローズで固定するため、テーマカラー変更は出さない
+          // （選んでも見た目が変わらず違和感が出るため・Phase UI-4 補正）。
           _roseSection(colors, 'デザイン', [
-            _roseTile(
-              colors,
-              icon: Icons.circle,
-              iconColor: colors.primary,
-              title: 'テーマカラー',
-              value: themeColor.label,
-              onTap: () => _onEditThemeColor(themeColor),
-            ),
-            const Divider(height: 1),
             _roseTile(
               colors,
               icon: Icons.palette_outlined,

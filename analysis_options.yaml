@@ -8,3 +8,14 @@ linter:
 analyzer:
   errors:
     invalid_annotation_target: ignore
+  # 生成物・依存パッケージ実体は解析しない（Codemagic 補正）。
+  # iOS の Swift Package 解決後に build/ios/SourcePackages 配下へ展開される
+  # firebase_messaging / google_mobile_ads 等の example・test まで解析され、
+  # CLOSETTA 本体と無関係なエラーで analyze が失敗するのを防ぐ。
+  exclude:
+    - build/**
+    - .dart_tool/**
+    - ios/Pods/**
+    - ios/.symlinks/**
+    - ios/Flutter/ephemeral/**
+    - "**/SourcePackages/**"

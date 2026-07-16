@@ -32,6 +32,11 @@ workflows:
       - name: 静的解析
         script: |
           set -e
+          # 前回ビルドの生成物（Swift Package 展開）が残っていると
+          # 依存パッケージ実体まで解析され数百件のエラーになるため、
+          # 解析前に生成物だけを削除する（flutter clean は行わない）。
+          rm -rf build/ios/SourcePackages
+          rm -rf ios/.symlinks
           flutter analyze
 
       - name: テスト

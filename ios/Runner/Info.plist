@@ -49,6 +49,13 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- Push通知（PROD-4）。remote-notification の Background Mode。
+	     Push Notifications Capability（aps-environment entitlement）は
+	     Codemagic の署名設定・Apple Developer 側で有効化する（チェックリスト参照）。 -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

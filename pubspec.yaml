@@ -34,7 +34,7 @@ dependencies:
   http: ^1.2.0
 
   # 共有
-  share_plus: ^9.0.0
+  share_plus: ^12.0.2
   path_provider: ^2.1.3
 
   # 共有カード画像化
@@ -51,6 +51,12 @@ dependencies:
   url_launcher: ^6.3.2
   google_mobile_ads: ^9.0.0
   app_tracking_transparency: ^2.0.7
+
+  # Push通知（Phase PROD-4）。FCM / APNs（FCM経由）・フォアグラウンド表示・IANA timezone
+  firebase_core: ^4.1.1
+  firebase_messaging: ^16.0.2
+  flutter_local_notifications: ^19.4.2
+  flutter_timezone: ^4.1.1
 
 dev_dependencies:
   flutter_test:

@@ -553,7 +553,8 @@ void main() {
       expect(sheet.contains('共有カードの作成に失敗しました。もう一度お試しください。'), true);
       final render =
           read('lib/domain/services/share_card_render_service.dart');
-      expect(render.contains('Share.shareXFiles'), true);
+      // share_plus 12+ の API（OS標準共有シート）
+      expect(render.contains('SharePlus.instance.share'), true);
     });
 
     test('キャプチャ前に画像を precache して安定化する', () {

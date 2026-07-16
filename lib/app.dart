@@ -37,7 +37,17 @@ class ClosettaApp extends ConsumerWidget {
           final ads = ref.read(adsServiceProvider);
           ads.initialize().then((_) => ads.requestAttIfNeeded());
         }
+        // Push 同期（PROD-4）：リスナー登録・通知ON時のToken登録・
+        // terminated 起動の通知タップ処理。権限 prompt はここでは出さない。
+        // mock / Firebase 未設定では Noop。
+        ref.read(pushControllerProvider).syncOnLogin(u);
       });
+    });
+    // 通知タップの Deep Link（allowlist 検証済み route のみ・認証後に消費）。
+    ref.listen<String?>(pendingPushRouteProvider, (_, route) {
+      if (route == null) return;
+      ref.read(pendingPushRouteProvider.notifier).state = null;
+      router.go(route);
     });
     // テーマカラー×デザインスキンを ThemeData 全体へ反映（Phase 5.24.2 / 5.29）。
     final colors = ref.watch(colorTokensProvider);

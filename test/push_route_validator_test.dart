@@ -1,0 +1,51 @@
+import 'package:closetta/core/router/route_names.dart';
+import 'package:closetta/domain/services/push/push_route_validator.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// PROD-4 §21：通知 Deep Link の allowlist 検証。
+void main() {
+  group('validatePushRoute（allowlist）', () {
+    test('Home / WearLog のみ許可（実際の RouteNames と一致）', () {
+      expect(validatePushRoute('/home'), RouteNames.home);
+      expect(validatePushRoute('/wear-log'), RouteNames.wearLog);
+      expect(kPushRouteAllowlist, {RouteNames.home, RouteNames.wearLog});
+    });
+
+    test('任意URL・外部URL・管理者画面・Flag OFF 画面は拒否', () {
+      expect(validatePushRoute('https://example.com'), isNull);
+      expect(validatePushRoute('http://evil.example/phish'), isNull);
+      expect(validatePushRoute(RouteNames.adminDashboard), isNull);
+      expect(validatePushRoute(RouteNames.diagnosis), isNull); // v1 非表示
+      expect(validatePushRoute(RouteNames.paywall), isNull);
+      expect(validatePushRoute('/settings/admin'), isNull);
+      expect(validatePushRoute('closetta://auth-callback'), isNull);
+    });
+
+    test('不正payload（null・非文字列・空・パラメータ付き）は拒否', () {
+      expect(validatePushRoute(null), isNull);
+      expect(validatePushRoute(123), isNull);
+      expect(validatePushRoute(''), isNull);
+      expect(validatePushRoute('/home?x=1'), isNull);
+      expect(validatePushRoute('/home/../settings/admin'), isNull);
+      expect(validatePushRoute(['/home']), isNull);
+    });
+
+    test('前後空白は許容（trim 後に一致判定）', () {
+      expect(validatePushRoute(' /home '), RouteNames.home);
+    });
+  });
+
+  group('isAllowedPushType（v1 の2種類のみ）', () {
+    test('daily_outfit_reminder / wear_log_reminder のみ許可', () {
+      expect(isAllowedPushType('daily_outfit_reminder'), isTrue);
+      expect(isAllowedPushType('wear_log_reminder'), isTrue);
+    });
+
+    test('未知 type・非文字列は拒否（表示・遷移しない）', () {
+      expect(isAllowedPushType('promo_blast'), isFalse);
+      expect(isAllowedPushType('purchase_memo_due'), isFalse);
+      expect(isAllowedPushType(null), isFalse);
+      expect(isAllowedPushType(1), isFalse);
+    });
+  });
+}

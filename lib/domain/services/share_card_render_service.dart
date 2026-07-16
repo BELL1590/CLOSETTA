@@ -29,6 +29,8 @@ class ShareCardRenderService {
 
   /// 画像をOS共有シートで共有する。
   Future<void> shareImage({required File file, String? text}) async {
-    await Share.shareXFiles([XFile(file.path)], text: text);
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path)], text: text),
+    );
   }
 }

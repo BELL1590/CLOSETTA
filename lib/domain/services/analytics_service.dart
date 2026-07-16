@@ -57,6 +57,19 @@ class AppEvents {
   static const String rewardedSsvConfirmed = 'rewarded_ssv_confirmed';
   static const String rewardedSsvFailed = 'rewarded_ssv_failed';
   static const String privacyOptionsOpened = 'privacy_options_opened';
+  // Push通知（Phase PROD-4）。Token・user_id・payload 全文は載せない。
+  static const String notificationPermissionGranted =
+      'notification_permission_granted';
+  static const String notificationPermissionDenied =
+      'notification_permission_denied';
+  static const String notificationSettingUpdated =
+      'notification_setting_updated';
+  static const String pushTokenRegistered = 'push_token_registered';
+  static const String pushTokenRefreshed = 'push_token_refreshed';
+  static const String notificationReceivedForeground =
+      'notification_received_foreground';
+  static const String notificationOpened = 'notification_opened';
+  static const String notificationDeepLinked = 'notification_deep_linked';
 }
 
 /// イベント計測サービス（fire-and-forget）

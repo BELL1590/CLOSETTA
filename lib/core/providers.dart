@@ -32,6 +32,13 @@ import '../domain/services/credit_service.dart';
 import '../data/repositories/ad_reward_repository.dart';
 import '../domain/services/ads/ads_service.dart';
 import '../domain/services/ads/admob_ads_service.dart';
+import '../data/models/notification_settings.dart';
+import '../data/repositories/notification_settings_repository.dart';
+import '../data/repositories/push_token_repository.dart';
+import '../domain/services/push/fcm_push_service.dart';
+import '../domain/services/push/installation_id_store.dart';
+import '../domain/services/push/push_controller.dart';
+import '../domain/services/push/push_service.dart';
 import '../domain/services/reward_unlock_service.dart';
 import '../domain/services/revenuecat/revenuecat_service.dart';
 import '../domain/services/revenuecat/rc_revenuecat_service.dart';
@@ -160,6 +167,49 @@ final adsAllowedProvider = Provider<bool>((ref) {
 /// UMP Privacy Options が必要か（設定画面の導線表示）。
 final adPrivacyOptionsRequiredProvider = FutureProvider<bool>((ref) async {
   return ref.watch(adsServiceProvider).isPrivacyOptionsRequired();
+});
+
+// ---------------- Push通知（FCM・Phase PROD-4）----------------
+/// Push サービス。mock（テスト含む）/ Firebase 未設定では Noop
+/// （通知なしで安全動作・クラッシュしない）。
+final pushServiceProvider = Provider<PushService>((ref) {
+  if (Env.useMock || !Env.isFirebaseConfigured) {
+    return const NoopPushService();
+  }
+  return FcmPushService(ref.read(analyticsServiceProvider));
+});
+
+final pushTokenRepositoryProvider = Provider((_) => PushTokenRepository());
+final notificationSettingsRepositoryProvider =
+    Provider((_) => NotificationSettingsRepository());
+final installationIdStoreProvider = Provider((_) => const InstallationIdStore());
+
+/// 通知タップで開くべき route（allowlist 検証済み・認証後に app.dart が消費）。
+final pendingPushRouteProvider = StateProvider<String?>((_) => null);
+
+/// Push のライフサイクル管理（login 同期・設定ON/OFF・logout 解除）。
+final pushControllerProvider = Provider<PushController>((ref) {
+  return PushController(
+    push: ref.read(pushServiceProvider),
+    tokenRepository: ref.read(pushTokenRepositoryProvider),
+    settingsRepository: ref.read(notificationSettingsRepositoryProvider),
+    installationIdStore: ref.read(installationIdStoreProvider),
+    analytics: ref.read(analyticsServiceProvider),
+    onDeepLinkRoute: (route) =>
+        ref.read(pendingPushRouteProvider.notifier).state = route,
+  );
+});
+
+/// 通知設定（既定はすべて OFF）。
+final notificationSettingsProvider =
+    FutureProvider<NotificationSettings>((ref) async {
+  return ref.read(notificationSettingsRepositoryProvider).fetch();
+});
+
+/// 端末の通知権限状態（設定画面の表示用）。
+final pushPermissionStatusProvider =
+    FutureProvider<PushPermissionStatus>((ref) async {
+  return ref.watch(pushServiceProvider).permissionStatus();
 });
 
 final todayWeatherProvider = FutureProvider<WeatherContext?>((ref) async {

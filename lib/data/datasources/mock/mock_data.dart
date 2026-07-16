@@ -1,5 +1,6 @@
 import '../../models/ai_suggestion.dart';
 import '../../models/credit_balance.dart';
+import '../../models/notification_settings.dart';
 import '../../models/purchase_memo.dart';
 import '../../models/usage_limits.dart';
 import '../../models/usage_summary.dart';
@@ -28,6 +29,9 @@ class MockData {
   );
 
   CreditBalance credit = const CreditBalance(subscriptionCredits: 5);
+
+  /// 通知設定（Phase PROD-4・既定はすべて OFF）。
+  NotificationSettings notificationSettings = const NotificationSettings();
 
   /// 管理者フラグ（Phase 5.29・モック/テスト用）。既定は一般ユーザー。
   bool isAdmin = false;

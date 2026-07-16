@@ -20,6 +20,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
 import '../widgets/design_skin_sheet.dart';
+import '../widgets/notification_settings_section.dart';
 import '../widgets/region_edit_sheet.dart';
 import '../widgets/theme_color_sheet.dart';
 import '../widgets/usage_summary_card.dart';
@@ -33,7 +34,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  bool _notificationsOn = false; // 通知はUIのみ（FCMは後フェーズ）
   bool _deletingAccount = false; // 退会処理中（二重押し防止）
   bool _restoring = false; // 購入復元中（二重押し防止・PROD-2）
   bool _grantingReward = false; // リワード付与テスト中（二重押し防止）
@@ -170,8 +170,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (step2 != true || !mounted) return;
 
+    // await 前に退避（削除後は Router 遷移で dispose されうる）
+    final push = ref.read(pushControllerProvider);
     setState(() => _deletingAccount = true);
     try {
+      // Push の端末側後始末（JWT が有効なうちに Token 解除・PROD-4）。
+      // サーバー側の全Token・設定・jobs は users への FK cascade で消える。
+      await push.onLogout();
       // Edge Function が JWT 本人の Storage/DB/auth user を削除する
       await userRepo.requestAccountDeletion();
       // ローカルセッションを破棄 → Router がログイン画面へ（以後 ref は触らない）
@@ -224,6 +229,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final authController = ref.read(authControllerProvider.notifier);
     final rc = ref.read(revenueCatServiceProvider);
     final ads = ref.read(adsServiceProvider);
+    final push = ref.read(pushControllerProvider);
+    // Push：この端末の Token 解除・リスナー破棄・保留 Deep Link 破棄（PROD-4）。
+    // unregister は Verify JWT ON のため signOut より先に行う。
+    await push.onLogout();
     // logout 時は全広告を破棄（新ユーザーの plan 確定まで表示しない・PROD-3）。
     await ads.disposeAllAds();
     // RevenueCat のユーザー関連付けを解除（次ログインで新 user.id に紐付け）。
@@ -513,18 +522,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   orElse: () => const SizedBox.shrink(),
                 ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeThumbColor: AppColors.primary,
-                  secondary: const Icon(Icons.notifications_outlined,
-                      color: AppColors.primaryDark),
-                  title: const Text('通知'),
-                  subtitle: const Text('天気・着用リマインド（準備中）'),
-                  value: _notificationsOn,
-                  onChanged: (v) => setState(() => _notificationsOn = v),
-                ),
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // 通知設定（Phase PROD-4・本番設定）
+          const AppCard(
+            child: NotificationSettingsSection(
+              activeColor: AppColors.primary,
+              iconColor: AppColors.primaryDark,
+              subtleColor: AppColors.textSub,
             ),
           ),
           const SizedBox(height: 16),
@@ -712,18 +720,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ]),
 
-          // 通知（本番通知は未実装。既存方針どおり準備中表示のスイッチのみ）
+          // 通知設定（Phase PROD-4・本番設定）
           _roseSection(colors, '通知', [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeThumbColor: colors.primary,
-              secondary: Icon(Icons.notifications_outlined,
-                  color: colors.primaryDark),
-              title: const Text('通知'),
-              subtitle: const Text('天気・着用リマインド（準備中）',
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
-              value: _notificationsOn,
-              onChanged: (v) => setState(() => _notificationsOn = v),
+            NotificationSettingsSection(
+              activeColor: colors.primary,
+              iconColor: colors.primaryDark,
+              subtleColor: colors.textSubtle,
             ),
           ]),
 

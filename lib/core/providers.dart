@@ -29,10 +29,14 @@ import '../domain/services/billing_limit_service.dart';
 import '../domain/services/closet_diagnosis_service.dart';
 import '../domain/services/cost_analysis_service.dart';
 import '../domain/services/credit_service.dart';
+import '../data/repositories/ad_reward_repository.dart';
+import '../domain/services/ads/ads_service.dart';
+import '../domain/services/ads/admob_ads_service.dart';
 import '../domain/services/reward_unlock_service.dart';
 import '../domain/services/revenuecat/revenuecat_service.dart';
 import '../domain/services/revenuecat/rc_revenuecat_service.dart';
 import '../config/env.dart';
+import '../config/feature_flags.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 import '../domain/services/share_card_render_service.dart';
@@ -127,6 +131,35 @@ final offeringsProvider = FutureProvider<List<RcPlan>>((ref) async {
   final svc = ref.watch(revenueCatServiceProvider);
   if (!svc.isAvailable) return const [];
   return svc.getPlans();
+});
+
+// ---------------- 広告（AdMob・Phase PROD-3）----------------
+/// AdMob 連携サービス。mock（テスト含む）では Noop（広告なしで安全動作）。
+final adsServiceProvider = Provider<AdsService>((ref) {
+  if (Env.useMock) return const NoopAdsService();
+  return AdmobAdsService(ref.read(analyticsServiceProvider));
+});
+
+/// リワード SSV セッション作成。
+final adRewardRepositoryProvider = Provider((_) => AdRewardRepository());
+
+/// 広告を出してよいか（中央ゲート・Phase PROD-3 §13）。
+/// - Feature Flag ON
+/// - プロフィール取得済み（plan loading / unknown = 広告なし）
+/// - Free のみ
+/// 同意（canRequestAds）・ID 検証は AdsService 側が担う。
+final adsAllowedProvider = Provider<bool>((ref) {
+  if (!FeatureFlags.ads) return false;
+  final profile = ref.watch(currentProfileProvider);
+  return profile.maybeWhen(
+    data: (u) => u != null && !u.isPremium,
+    orElse: () => false, // loading / error / 未取得 → 広告なし
+  );
+});
+
+/// UMP Privacy Options が必要か（設定画面の導線表示）。
+final adPrivacyOptionsRequiredProvider = FutureProvider<bool>((ref) async {
+  return ref.watch(adsServiceProvider).isPrivacyOptionsRequired();
 });
 
 final todayWeatherProvider = FutureProvider<WeatherContext?>((ref) async {

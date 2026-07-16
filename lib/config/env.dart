@@ -124,4 +124,46 @@ class Env {
         defaultValue: '');
     return fromDefine.isNotEmpty ? fromDefine : 'premium';
   }
+
+  // ---- AdMob（Phase PROD-3）----
+  // Ad Unit ID は秘密情報ではないが、テスト/本番の取り違えを防ぐため
+  // .env / --dart-define で注入する。既定値は置かない（未設定なら広告なし）。
+  // Debug では ADS_USE_TEST_IDS=true（既定）で Google 公式テストIDを使う。
+
+  static String _adsEnv(String key) {
+    final v = _dotenv(key);
+    if (v.isNotEmpty) return v;
+    // String.fromEnvironment は const 必須のためキー毎に分岐する。
+    switch (key) {
+      case 'ADMOB_ANDROID_BANNER_AD_UNIT_ID':
+        return const String.fromEnvironment('ADMOB_ANDROID_BANNER_AD_UNIT_ID',
+            defaultValue: '');
+      case 'ADMOB_IOS_BANNER_AD_UNIT_ID':
+        return const String.fromEnvironment('ADMOB_IOS_BANNER_AD_UNIT_ID',
+            defaultValue: '');
+      case 'ADMOB_ANDROID_REWARDED_AD_UNIT_ID':
+        return const String.fromEnvironment(
+            'ADMOB_ANDROID_REWARDED_AD_UNIT_ID',
+            defaultValue: '');
+      case 'ADMOB_IOS_REWARDED_AD_UNIT_ID':
+        return const String.fromEnvironment('ADMOB_IOS_REWARDED_AD_UNIT_ID',
+            defaultValue: '');
+      default:
+        return '';
+    }
+  }
+
+  static String get admobAndroidBannerAdUnitId =>
+      _adsEnv('ADMOB_ANDROID_BANNER_AD_UNIT_ID');
+  static String get admobIosBannerAdUnitId =>
+      _adsEnv('ADMOB_IOS_BANNER_AD_UNIT_ID');
+  static String get admobAndroidRewardedAdUnitId =>
+      _adsEnv('ADMOB_ANDROID_REWARDED_AD_UNIT_ID');
+  static String get admobIosRewardedAdUnitId =>
+      _adsEnv('ADMOB_IOS_REWARDED_AD_UNIT_ID');
+
+  /// Debug 時に Google 公式テストIDを使うか（既定 true）。
+  /// Release ではこのフラグに関わらずテストIDを拒否する。
+  static const bool adsUseTestIds =
+      bool.fromEnvironment('ADS_USE_TEST_IDS', defaultValue: true);
 }

@@ -30,6 +30,13 @@ class ClosettaApp extends ConsumerWidget {
         // isAvailable=false（mock/未対応/キー未設定）なら内部で no-op。
         final rc = ref.read(revenueCatServiceProvider);
         rc.configure(appUserId: u.id);
+        // 広告 SDK（AdMob）：オンボーディング完了後・Free のみ初期化（PROD-3）。
+        // フロー: UMP 同意 → canRequestAds → MobileAds.initialize → iOS ATT。
+        // Premium・plan 不明・mock では初期化しない（Noop / ガード）。
+        if (u.onboardingCompleted && !u.isPremium) {
+          final ads = ref.read(adsServiceProvider);
+          ads.initialize().then((_) => ads.requestAttIfNeeded());
+        }
       });
     });
     // テーマカラー×デザインスキンを ThemeData 全体へ反映（Phase 5.24.2 / 5.29）。

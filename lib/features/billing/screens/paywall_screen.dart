@@ -49,8 +49,11 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   /// 購入成功・復元後に Supabase を明示同期し、上限/広告/プロフィールを更新。
   Future<void> _syncAndRefresh() async {
     final sync = ref.read(subscriptionSyncRepositoryProvider);
+    final ads = ref.read(adsServiceProvider);
     final container = ProviderScope.containerOf(context, listen: false);
     await sync.sync();
+    // Premium 化：ロード済み広告を即 dispose（PROD-3 §14）
+    await ads.disposeAllAds();
     // plan（currentProfile）・使用状況・広告状態を最新化。
     container.invalidate(currentProfileProvider);
     container.invalidate(usageSummaryProvider);

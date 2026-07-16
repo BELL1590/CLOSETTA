@@ -223,6 +223,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final auth = ref.read(authRepositoryProvider);
     final authController = ref.read(authControllerProvider.notifier);
     final rc = ref.read(revenueCatServiceProvider);
+    final ads = ref.read(adsServiceProvider);
+    // logout 時は全広告を破棄（新ユーザーの plan 確定まで表示しない・PROD-3）。
+    await ads.disposeAllAds();
     // RevenueCat のユーザー関連付けを解除（次ログインで新 user.id に紐付け）。
     // mock/未対応/キー未設定なら内部で no-op。
     await rc.logOut();
@@ -282,6 +285,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         case PurchaseOutcome.success:
           analytics.log(AppEvents.restoreSucceeded);
           await sync.sync();
+          // Premium 復元：ロード済み広告を即 dispose（PROD-3 §14）
+          await ref.read(adsServiceProvider).disposeAllAds();
           container.invalidate(currentProfileProvider);
           container.invalidate(usageSummaryProvider);
           if (!mounted) return;
@@ -534,6 +539,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _tile(Icons.privacy_tip_outlined, 'プライバシーポリシー',
                     subtitle: '正確な住所は保存しません',
                     onTap: () => _placeholder('プライバシーポリシー')),
+                // 広告プライバシー設定（UMP が要求する地域のみ表示・PROD-3）
+                ...ref.watch(adPrivacyOptionsRequiredProvider).maybeWhen(
+                      data: (required) => required
+                          ? [
+                              const Divider(height: 1),
+                              _tile(Icons.ads_click_outlined,
+                                  '広告プライバシー設定',
+                                  onTap: () => ref
+                                      .read(adsServiceProvider)
+                                      .showPrivacyOptionsForm()),
+                            ]
+                          : const <Widget>[],
+                      orElse: () => const <Widget>[],
+                    ),
                 const Divider(height: 1),
                 _tile(Icons.info_outline, 'バージョン', trailing: 'v1.0.0'),
               ],
@@ -733,6 +752,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 title: 'プライバシーポリシー',
                 subtitle: '正確な住所は保存しません',
                 onTap: () => _placeholder('プライバシーポリシー')),
+            // 広告プライバシー設定（UMP が要求する地域のみ表示・PROD-3）
+            ...ref.watch(adPrivacyOptionsRequiredProvider).maybeWhen(
+                  data: (required) => required
+                      ? [
+                          const Divider(height: 1),
+                          _roseTile(colors,
+                              icon: Icons.ads_click_outlined,
+                              title: '広告プライバシー設定',
+                              onTap: () => ref
+                                  .read(adsServiceProvider)
+                                  .showPrivacyOptionsForm()),
+                        ]
+                      : const <Widget>[],
+                  orElse: () => const <Widget>[],
+                ),
           ]),
 
           // 開発用（standard と同じ表示条件。本番ビルドでは出ない）

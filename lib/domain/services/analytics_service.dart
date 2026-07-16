@@ -48,6 +48,15 @@ class AppEvents {
   static const String restoreFailed = 'restore_failed';
   static const String subscriptionManagementOpened =
       'subscription_management_opened';
+  // 広告（AdMob・Phase PROD-3）。IDFA/AAID・Ad Unit ID 全文は載せない。
+  static const String adConsentCompleted = 'ad_consent_completed';
+  static const String attStatusUpdated = 'att_status_updated';
+  static const String bannerLoaded = 'banner_loaded';
+  static const String rewardedShown = 'rewarded_shown';
+  static const String rewardedEarnedClient = 'rewarded_earned_client';
+  static const String rewardedSsvConfirmed = 'rewarded_ssv_confirmed';
+  static const String rewardedSsvFailed = 'rewarded_ssv_failed';
+  static const String privacyOptionsOpened = 'privacy_options_opened';
 }
 
 /// イベント計測サービス（fire-and-forget）

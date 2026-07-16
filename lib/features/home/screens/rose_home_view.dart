@@ -10,7 +10,7 @@ import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/wardrobe_image.dart';
-import '../widgets/ad_banner_placeholder.dart';
+import '../../ads/widgets/ad_banner_slot.dart';
 import '../widgets/weather_card.dart';
 
 /// 時間帯別の挨拶（Phase UI-2・テスト可能な純関数）。
@@ -134,10 +134,10 @@ class RoseHomeView extends ConsumerWidget {
                 const _RosePremiumCard(),
               ],
 
-              // 9. 広告枠（Freeのみ・Premiumは完全非表示）
+              // 9. 広告枠（中央ゲート：plan 不明/Premium は何も出さない・PROD-3）
               if (!isPremium) ...[
                 const SizedBox(height: 24),
-                const AdBannerPlaceholder(),
+                const AdBannerSlot(),
               ],
             ],
           ),

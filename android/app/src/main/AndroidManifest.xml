@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Supabase / 天気API への通信（release ビルドで必須） -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- AdMob（PROD-3）: 広告読込の接続状態確認 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
         android:label="CLOSETTA"
         android:name="${applicationName}"
@@ -35,6 +37,12 @@
                 <data android:scheme="closetta" android:host="auth-callback"/>
             </intent-filter>
         </activity>
+        <!-- AdMob App ID（PROD-3）。値は gradle の manifestPlaceholders から注入する。
+             既定は Google 公式テスト App ID。Release では環境変数
+             ADMOB_ANDROID_APP_ID（Codemagic）で本番 App ID に差し替えること。 -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

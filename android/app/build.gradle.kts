@@ -23,6 +23,14 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // AdMob App ID（PROD-3）。環境変数 ADMOB_ANDROID_APP_ID（Codemagic 等）で
+        // 注入する。未設定時は Google 公式テスト App ID（開発用・広告収益なし）。
+        // Release では必ず本番 App ID を設定すること（Dart 側は Release で
+        // テスト Ad Unit ID を拒否するため、未設定でも広告はロードされない）。
+        val admobAppId = System.getenv("ADMOB_ANDROID_APP_ID")
+            ?: "ca-app-pub-3940256099942544~3347511713"
+        manifestPlaceholders["admobAppId"] = admobAppId
     }
 
     buildTypes {

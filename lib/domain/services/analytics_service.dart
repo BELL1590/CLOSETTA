@@ -5,6 +5,14 @@ class AppEvents {
   static const String appOpen = 'app_open';
   static const String signupStarted = 'signup_started';
   static const String signupCompleted = 'signup_completed';
+  // メールOTP認証（Phase PROD-5）。メール全文・OTP・user_id・JWT は載せない。
+  static const String emailOtpStarted = 'email_otp_started';
+  static const String emailOtpSent = 'email_otp_sent';
+  static const String emailOtpSendFailed = 'email_otp_send_failed';
+  static const String emailOtpVerifyStarted = 'email_otp_verify_started';
+  static const String emailOtpVerified = 'email_otp_verified';
+  static const String emailOtpVerifyFailed = 'email_otp_verify_failed';
+  static const String emailOtpResent = 'email_otp_resent';
   static const String onboardingStarted = 'onboarding_started';
   static const String onboardingCompleted = 'onboarding_completed';
   static const String locationSet = 'location_set';

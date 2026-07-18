@@ -54,23 +54,50 @@ void main() {
     expect(google.onPressed, isNull);
   });
 
-  testWidgets('AuthScreen：SNSボタンとメールログインUIが共存する（Android）',
+  testWidgets('AuthScreen：SNSボタンと「メールで続ける」が共存する（Android）',
       (tester) async {
     await tester.pumpWidget(_screen(TargetPlatform.android));
     await tester.pumpAndSettle();
 
     expect(find.text('Googleで続ける'), findsOneWidget);
     expect(find.text('Appleで続ける'), findsNothing);
-    expect(find.text('メールアドレス'), findsOneWidget);
+    // 初期段階はメール入力欄ではなく「メールで続ける」ボタン（OTPフロー）
+    expect(find.text('メールで続ける'), findsOneWidget);
+    expect(find.text('メールアドレス'), findsNothing);
     expect(find.textContaining('または'), findsOneWidget);
+    // パスワード認証の痕跡が無いこと（PROD-5）
+    expect(find.text('パスワード（6文字以上）'), findsNothing);
+    expect(find.text('新規登録'), findsNothing);
   });
 
-  testWidgets('AuthScreen：iOS では Apple + Google + メール', (tester) async {
+  testWidgets('AuthScreen：iOS では Apple + Google + メールで続ける',
+      (tester) async {
     await tester.pumpWidget(_screen(TargetPlatform.iOS));
     await tester.pumpAndSettle();
 
     expect(find.text('Appleで続ける'), findsOneWidget);
     expect(find.text('Googleで続ける'), findsOneWidget);
+    expect(find.text('メールで続ける'), findsOneWidget);
+  });
+
+  testWidgets('「メールで続ける」→ メール入力 → 6桁OTP入力へ遷移する',
+      (tester) async {
+    await tester.pumpWidget(_screen(TargetPlatform.android));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('メールで続ける'));
+    await tester.pump();
     expect(find.text('メールアドレス'), findsOneWidget);
+    expect(find.text('認証コードを送る'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'user@example.com');
+    await tester.tap(find.text('認証コードを送る'));
+    // 再送カウントダウン（periodic timer）が動くため pumpAndSettle は使わない。
+    await tester.pump(); // sendEmailOtp（mock no-op）完了 → setState
+    await tester.pump();
+    // mock 環境（Supabase 未設定）でも sendEmailOtp は no-op 成功 → OTP 段階へ
+    expect(find.text('認証コードを入力'), findsOneWidget);
+    expect(find.text('認証する'), findsOneWidget);
+    expect(find.textContaining('コードを再送'), findsOneWidget);
   });
 }

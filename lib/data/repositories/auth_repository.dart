@@ -36,58 +36,50 @@ class AuthRepository {
     return SupabaseClientProvider.auth.onAuthStateChange;
   }
 
-  Future<void> signInWithEmail(String email, String password) async {
+  /// メール6桁OTPを送信する（Phase PROD-5・パスワード認証の置換）。
+  ///
+  /// - 未登録メールは新規ユーザー作成（shouldCreateUser: true）
+  /// - 登録済みメールは同じ user.id へログイン（メール一致で Google/Apple とは
+  ///   自動統合しない：ID token による signInWithIdToken とは別経路）
+  /// - マジックリンクではなくコードを主導線にする（Dashboard テンプレート側）
+  /// - 登録済み/未登録をユーザーへ漏らさない（成功/失敗の文言を分けない）
+  Future<void> sendEmailOtp(String email) async {
     if (!Env.isSupabaseConfigured) return;
     try {
-      await SupabaseClientProvider.auth
-          .signInWithPassword(email: email, password: password);
-    } catch (e, st) {
-      // password はログに出さない（例外オブジェクトのみ整形）。
-      logAuthError('[auth] sign in failed:', e, st);
-      rethrow;
-    }
-  }
-
-  Future<void> signUpWithEmail(String email, String password) async {
-    if (!Env.isSupabaseConfigured) return;
-    try {
-      // メール確認リンクの戻り先を Deep Link に固定（localhost:3000 へ飛ばさない）。
-      await SupabaseClientProvider.auth.signUp(
+      await SupabaseClientProvider.auth.signInWithOtp(
         email: email,
-        password: password,
-        emailRedirectTo: Env.authRedirectUrl,
+        shouldCreateUser: true,
       );
     } catch (e, st) {
-      logAuthError('[auth] sign up failed:', e, st);
+      // メールアドレス・OTP はログに出さない（例外オブジェクトのみ整形）。
+      logAuthError('[auth] send email otp failed:', e, st);
       rethrow;
     }
   }
 
-  /// 新規登録の確認メールを再送する（Phase UI-7A・追加のみ）。
-  /// 既存のサインアップ処理・レート制限（Supabase 側）は変更しない。
-  Future<void> resendSignUpConfirmation(String email) async {
-    if (!Env.isSupabaseConfigured) return;
+  /// メール6桁OTPを検証してセッションを確立する（Phase PROD-5）。
+  ///
+  /// 成功で AuthResponse（session/user）を返す。誤コード・期限切れ・
+  /// 再送後の旧コードは例外を投げる（呼び出し側で固定文言に変換する）。
+  Future<AuthResponse> verifyEmailOtp({
+    required String email,
+    required String token,
+  }) async {
     try {
-      await SupabaseClientProvider.auth.resend(
-        type: OtpType.signup,
+      return await SupabaseClientProvider.auth.verifyOTP(
         email: email,
-        emailRedirectTo: Env.authRedirectUrl,
+        token: token,
+        type: OtpType.email,
       );
     } catch (e, st) {
-      // メールアドレス以外の情報（トークン等）はログに出さない。
-      logAuthError('[auth] resend signup email failed:', e, st);
+      // OTP・メールはログに出さない。
+      logAuthError('[auth] verify email otp failed:', e, st);
       rethrow;
     }
   }
 
-  Future<void> sendPasswordReset(String email) async {
-    if (!Env.isSupabaseConfigured) return;
-    // 再設定リンクの戻り先も同じ Deep Link に固定する。
-    await SupabaseClientProvider.auth.resetPasswordForEmail(
-      email,
-      redirectTo: Env.authRedirectUrl,
-    );
-  }
+  /// OTP を再送する（新しいコードを送信・Supabase 側レート制限に従う）。
+  Future<void> resendEmailOtp(String email) => sendEmailOtp(email);
 
   /// Google ネイティブ sign-in → Supabase signInWithIdToken(provider: google)。
   /// キャンセルは cancelled（エラーにしない）。失敗は例外を投げる。

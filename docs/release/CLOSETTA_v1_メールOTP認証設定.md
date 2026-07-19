@@ -46,12 +46,44 @@ CLOSETTAへのログイン認証コードは以下です。
 - [ ] Rate Limits（メール送信）の値を確認し、アプリの再送UI（**60秒クールダウン**）と整合
 - [ ] アプリの再送は 60 秒。Supabase 側の連投制限とぶつからないこと
 
-### 2.4 Custom SMTP（本番必須）
-Supabase 標準 SMTP は検証用（低レート）。本番は Resend 等を設定する。
-- [ ] Project Settings → Authentication → SMTP Settings で Custom SMTP を有効化
-- [ ] Sender name: `CLOSETTA`
-- [ ] Sender email: 認証済みドメインのアドレス（SPF / DKIM / DMARC 設定済み）
-- [ ] 標準 SMTP のままリリースしない
+### 2.4 Custom SMTP = Resend（本番必須）
+Supabase 標準 SMTP は検証用（1時間あたり数通の低レート・本番不可）。
+本番は **Resend** を Custom SMTP として設定する。API キー・DNS 値は Git にコミットしない。
+
+以下の `example.com` は CLOSETTA の送信用ドメインに読み替える
+（アプリの Bundle ID は `jp.closetta.app`。送信ドメインは所有・DNS 管理できるものを使う）。
+
+#### (A) Resend 側：ドメイン認証
+- [ ] Resend アカウント作成（resend.com）
+- [ ] Domains → **Add Domain** で送信ドメイン（例 `closetta.app` / `mail.closetta.app`）を追加
+- [ ] 表示された DNS レコードをドメインの DNS に登録:
+  - [ ] **MX**（`send` サブドメイン等・Resend 指定のホスト）
+  - [ ] **SPF**（`TXT`：`v=spf1 include:...resend... ~all`）
+  - [ ] **DKIM**（`TXT`：Resend 指定の `resend._domainkey` 等）
+  - [ ] **DMARC**（任意だが推奨・`TXT` `_dmarc`：`v=DMARC1; p=none;` から開始）
+- [ ] Resend の Domains 画面で **Verified**（緑）になるまで待つ（DNS 反映に最大数時間）
+
+#### (B) Resend 側：API キー
+- [ ] API Keys → **Create API Key**（権限 Sending access で十分）
+- [ ] 生成された `re_xxxxxxxx` を控える（**Git にコミットしない**・Supabase 側にのみ貼る）
+
+#### (C) Supabase 側：SMTP 設定
+Project Settings → Authentication → **SMTP Settings** → Enable Custom SMTP:
+- [ ] **Host**: `smtp.resend.com`
+- [ ] **Port**: `465`（SSL）。ブロックされる場合は `587`（STARTTLS）
+- [ ] **Username**: `resend`（固定文字列）
+- [ ] **Password**: Resend の API キー `re_xxxxxxxx`
+- [ ] **Sender email**: 認証済みドメインのアドレス（例 `no-reply@closetta.app`）
+- [ ] **Sender name**: `CLOSETTA`
+- [ ] 保存後、2.2 の OTP テンプレートで自分宛にテスト送信 → 受信・迷惑メール判定を確認
+
+#### (D) レート整合
+- [ ] Supabase の Auth Rate Limits（Emails per hour 等）を Resend の送信上限内に収める
+- [ ] アプリの再送は 60 秒クールダウン。Resend / Supabase の連投制限とぶつからないこと
+- [ ] 標準 SMTP のままリリースしない（Custom SMTP 有効を必ず確認）
+
+> メモ: 送信ドメインが未確定の間は、Resend の共有ドメイン
+> `onboarding@resend.dev` で疎通テストのみ可能（本番の送信元には使わない）。
 
 ## 3. 既存メールユーザー移行の確認（リリース前必須）
 

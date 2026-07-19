@@ -50,17 +50,19 @@ CLOSETTAへのログイン認証コードは以下です。
 Supabase 標準 SMTP は検証用（1時間あたり数通の低レート・本番不可）。
 本番は **Resend** を Custom SMTP として設定する。API キー・DNS 値は Git にコミットしない。
 
-以下の `example.com` は CLOSETTA の送信用ドメインに読み替える
-（アプリの Bundle ID は `jp.closetta.app`。送信ドメインは所有・DNS 管理できるものを使う）。
+送信ドメインは **`closetta.net`**（お名前.com 管理・DNS も お名前.com）。
+アプリの Bundle ID は `jp.closetta.app`（アプリIDとメール送信ドメインは別物でよい）。
 
 #### (A) Resend 側：ドメイン認証
 - [ ] Resend アカウント作成（resend.com）
-- [ ] Domains → **Add Domain** で送信ドメイン（例 `closetta.app` / `mail.closetta.app`）を追加
-- [ ] 表示された DNS レコードをドメインの DNS に登録:
-  - [ ] **MX**（`send` サブドメイン等・Resend 指定のホスト）
-  - [ ] **SPF**（`TXT`：`v=spf1 include:...resend... ~all`）
-  - [ ] **DKIM**（`TXT`：Resend 指定の `resend._domainkey` 等）
-  - [ ] **DMARC**（任意だが推奨・`TXT` `_dmarc`：`v=DMARC1; p=none;` から開始）
+- [ ] Domains → **Add Domain** で `closetta.net` を追加
+- [ ] 表示された DNS レコードを **お名前.com の「DNSレコード設定」** に登録
+      （ホスト名は `.closetta.net` を除いたサブドメイン部分のみ・値は Resend から全文コピー）:
+  - [ ] **DKIM**：`TXT` / ホスト名 `resend._domainkey` / VALUE `p=MIGfMA…QIDAQAB`
+  - [ ] **MX**：`MX` / ホスト名 `send` / VALUE `feedback-smtp.…amazonses.com` / 優先 `10`
+  - [ ] **SPF**：`TXT` / ホスト名 `send` / VALUE `v=spf1 include:amazonses.com ~all`
+  - [ ] **DMARC**（任意だが推奨）：`TXT` / ホスト名 `_dmarc` / VALUE `v=DMARC1; p=none;`
+- [ ] お名前.com のネームサーバーが お名前.com（`01〜04.dnsv.jp`）であること（別NSなら反映されない）
 - [ ] Resend の Domains 画面で **Verified**（緑）になるまで待つ（DNS 反映に最大数時間）
 
 #### (B) Resend 側：API キー
@@ -73,7 +75,7 @@ Project Settings → Authentication → **SMTP Settings** → Enable Custom SMTP
 - [ ] **Port**: `465`（SSL）。ブロックされる場合は `587`（STARTTLS）
 - [ ] **Username**: `resend`（固定文字列）
 - [ ] **Password**: Resend の API キー `re_xxxxxxxx`
-- [ ] **Sender email**: 認証済みドメインのアドレス（例 `no-reply@closetta.app`）
+- [ ] **Sender email**: `no-reply@closetta.net`（`@` の後ろは認証済みドメイン `closetta.net`。`send.` は付けない）
 - [ ] **Sender name**: `CLOSETTA`
 - [ ] 保存後、2.2 の OTP テンプレートで自分宛にテスト送信 → 受信・迷惑メール判定を確認
 

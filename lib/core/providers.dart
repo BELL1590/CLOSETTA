@@ -308,6 +308,34 @@ final memoSignedUrlProvider =
   return ref.read(memoSignedUrlCacheServiceProvider).getUrl(storagePath);
 });
 
+/// ユーザー固有の状態を**すべて**破棄する（アカウント切替・ログアウト時・PROD-5）。
+///
+/// keepAlive の FutureProvider は auth 変化では自動更新されないため、
+/// 別ユーザーのプロフィール・クローゼット・課金・画像キャッシュが残らないよう
+/// ここで一括 invalidate ＋ メモリキャッシュ clear する。
+/// AuthController（onAuthStateChange の単一購読）から呼ぶ。
+void resetUserScopedState(Ref ref) {
+  // ユーザー固有の FutureProvider（family は全インスタンスが対象）。
+  ref.invalidate(currentProfileProvider);
+  ref.invalidate(creditBalanceProvider);
+  ref.invalidate(usageSummaryProvider);
+  ref.invalidate(closetItemsProvider);
+  ref.invalidate(allItemsProvider);
+  ref.invalidate(purchaseMemosProvider);
+  ref.invalidate(outfitsProvider);
+  ref.invalidate(todayWeatherProvider);
+  ref.invalidate(notificationSettingsProvider);
+  ref.invalidate(pushPermissionStatusProvider);
+  ref.invalidate(wardrobeSignedUrlProvider);
+  ref.invalidate(memoSignedUrlProvider);
+  // 選択・フィルタ等の一時 UI 状態。
+  ref.invalidate(selectedCategoryProvider);
+  // メモリキャッシュ（署名付きURL・一時プレビュー）を破棄。
+  ref.read(signedUrlCacheServiceProvider).clear();
+  ref.read(memoSignedUrlCacheServiceProvider).clear();
+  ref.read(recentImagePreviewCacheProvider).clear();
+}
+
 /// AIクレジット消費/返却後の再読込（Phase 5.30）。残高・使用状況を更新する。
 /// dispose 安全にするため ProviderContainer を受け取る（Phase 5.27 方針）。
 void invalidateAiCreditState(ProviderContainer container) {

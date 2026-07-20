@@ -13,6 +13,11 @@ class AppEvents {
   static const String emailOtpVerified = 'email_otp_verified';
   static const String emailOtpVerifyFailed = 'email_otp_verify_failed';
   static const String emailOtpResent = 'email_otp_resent';
+  // アカウント切替・セッション整合（Phase PROD-5 P0）。user.id はハッシュ先頭12桁のみ。
+  static const String authStateSignedOut = 'auth_state_signed_out';
+  static const String authUserChanged = 'auth_user_changed';
+  static const String unexpectedSessionRestored = 'unexpected_session_restored';
+  static const String crossUserDataBlocked = 'cross_user_data_blocked';
   static const String onboardingStarted = 'onboarding_started';
   static const String onboardingCompleted = 'onboarding_completed';
   static const String locationSet = 'location_set';

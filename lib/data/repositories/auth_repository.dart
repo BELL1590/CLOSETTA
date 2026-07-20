@@ -66,11 +66,21 @@ class AuthRepository {
     required String token,
   }) async {
     try {
-      return await SupabaseClientProvider.auth.verifyOTP(
+      final response = await SupabaseClientProvider.auth.verifyOTP(
         email: email,
         token: token,
         type: OtpType.email,
       );
+      // 検証したユーザーと確立された currentSession が一致しない場合は
+      // 直ちにサインアウトして拒否する（別ユーザー混入の防御・§24）。
+      final verifiedId = response.user?.id;
+      final sessionId = SupabaseClientProvider.currentUserId;
+      if (verifiedId == null || sessionId == null || verifiedId != sessionId) {
+        await SupabaseClientProvider.auth.signOut();
+        throw const AuthException(
+            'Verified user does not match current session');
+      }
+      return response;
     } catch (e, st) {
       // OTP・メールはログに出さない。
       logAuthError('[auth] verify email otp failed:', e, st);
@@ -180,8 +190,17 @@ class AuthRepository {
   Future<void> signOut() async {
     // mock / Supabase 未設定（テスト含む）ではネイティブ SDK に触れない。
     if (!Env.isSupabaseConfigured) return;
-    // ネイティブ側（Google）もベストエフォートでサインアウト。
-    await _social.signOut();
+    // ネイティブ側（Google）の失敗で Supabase signOut を飛ばさない（§10）。
+    try {
+      await _social.signOut();
+    } catch (e, st) {
+      logAuthError('[auth] native sign out failed (continue):', e, st);
+    }
     await SupabaseClientProvider.auth.signOut();
+    // 稀にセッションが残る場合の防御：もう一度だけ signOut を試みる（§24）。
+    if (SupabaseClientProvider.auth.currentSession != null) {
+      debugPrint('[auth] session remained after signOut → retry');
+      await SupabaseClientProvider.auth.signOut();
+    }
   }
 }

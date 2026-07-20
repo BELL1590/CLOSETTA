@@ -3,7 +3,6 @@ import 'package:closetta/data/datasources/mock/mock_data.dart';
 import 'package:closetta/data/models/user_profile.dart';
 import 'package:closetta/data/repositories/auth_repository.dart';
 import 'package:closetta/domain/services/auth_controller.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;

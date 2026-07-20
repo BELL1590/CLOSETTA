@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/datasources/supabase/supabase_client_provider.dart';
 import '../data/models/credit_balance.dart';
 import '../data/models/outfit.dart';
 import '../data/models/purchase_memo.dart';
@@ -110,6 +111,39 @@ final rewardUnlockServiceProvider = Provider((ref) => RewardUnlockService(
     ));
 
 // ---------------- 状態・データ ----------------
+/// 認証ユーザーIDの単一の取得元（PROD-5 §4）。
+/// 各 Provider が Supabase を直接バラバラに読むと Riverpod の依存追跡に乗らず
+/// ユーザー切替時に再評価されないため、ここへ集約する。
+final currentUserIdProvider = Provider<String?>((ref) {
+  final s = ref.watch(authControllerProvider);
+  return s is Authenticated ? s.userId : null;
+});
+
+/// user 固有の取得結果を、取得中のユーザー切替（古い非同期の後着）から守る。
+/// - 取得開始時と現在の session user が異なれば結果を破棄（§9）。
+/// - 別ユーザー行の混入を検知したら表示しない（§17・防御）。
+List<T> _guardUserScopedRows<T>(
+  Ref ref,
+  List<T> rows,
+  String? startedUserId,
+  String? Function(T row) ownerOf,
+) {
+  if (SupabaseClientProvider.currentUserId != startedUserId) {
+    return const [];
+  }
+  if (startedUserId != null) {
+    final leaked = rows.any((r) {
+      final owner = ownerOf(r);
+      return owner != null && owner.isNotEmpty && owner != startedUserId;
+    });
+    if (leaked) {
+      ref.read(analyticsServiceProvider).log(AppEvents.crossUserDataBlocked);
+      return const [];
+    }
+  }
+  return rows;
+}
+
 final currentProfileProvider = FutureProvider<UserProfile?>((ref) async {
   return ref.read(userRepositoryProvider).fetchCurrentProfile();
 });
@@ -213,8 +247,14 @@ final pushPermissionStatusProvider =
 });
 
 final todayWeatherProvider = FutureProvider<WeatherContext?>((ref) async {
+  // 天気はユーザーの登録地域（profile）から導出する。profile を watch するため
+  // ユーザー切替で自動再計算されるが、取得中の切替（後着）に対しても守る。
+  final startedUserId = SupabaseClientProvider.currentUserId;
   final user = await ref.watch(currentProfileProvider.future);
-  return ref.read(weatherServiceProvider).todayWeather(user);
+  final weather = await ref.read(weatherServiceProvider).todayWeather(user);
+  // 取得中にユーザーが変わっていたら、前ユーザーの地域天気を出さない（§9/§14）。
+  if (SupabaseClientProvider.currentUserId != startedUserId) return null;
+  return weather;
 });
 
 /// 見た目テーマ（Phase 5.24 / UI-7A）。
@@ -269,23 +309,33 @@ final selectedCategoryProvider = StateProvider<String?>((_) => null);
 /// クローゼット一覧（カテゴリでフィルタ）
 final closetItemsProvider = FutureProvider<List<WardrobeItem>>((ref) async {
   final category = ref.watch(selectedCategoryProvider);
-  return ref.read(wardrobeRepositoryProvider).fetchItems(mainCategory: category);
+  final startedUserId = SupabaseClientProvider.currentUserId;
+  final items =
+      await ref.read(wardrobeRepositoryProvider).fetchItems(mainCategory: category);
+  return _guardUserScopedRows(ref, items, startedUserId, (i) => i.userId);
 });
 
 /// フィルタに依存しない全アイテム（Home統計・着用記録・AI結果・診断で使用）
 final allItemsProvider = FutureProvider<List<WardrobeItem>>((ref) async {
-  return ref.read(wardrobeRepositoryProvider).fetchItems();
+  final startedUserId = SupabaseClientProvider.currentUserId;
+  final items = await ref.read(wardrobeRepositoryProvider).fetchItems();
+  return _guardUserScopedRows(ref, items, startedUserId, (i) => i.userId);
 });
 
 /// コーデ一覧（aiGenerated で絞り込み）
 final outfitsProvider =
     FutureProvider.family<List<Outfit>, bool?>((ref, ai) async {
-  return ref.read(outfitRepositoryProvider).fetchOutfits(aiGenerated: ai);
+  final startedUserId = SupabaseClientProvider.currentUserId;
+  final outfits =
+      await ref.read(outfitRepositoryProvider).fetchOutfits(aiGenerated: ai);
+  return _guardUserScopedRows(ref, outfits, startedUserId, (o) => o.userId);
 });
 
 /// 購入予定メモ一覧
 final purchaseMemosProvider = FutureProvider<List<PurchaseMemo>>((ref) async {
-  return ref.read(purchaseMemoRepositoryProvider).fetchMemos();
+  final startedUserId = SupabaseClientProvider.currentUserId;
+  final memos = await ref.read(purchaseMemoRepositoryProvider).fetchMemos();
+  return _guardUserScopedRows(ref, memos, startedUserId, (m) => m.userId);
 });
 
 /// アイテム画像の signed URL（private bucket・storagePath単位でキャッシュ）。

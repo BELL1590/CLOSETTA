@@ -22,24 +22,68 @@ Supabase Dashboard / SMTP 設定。コード側は接続済み（`signInWithOtp`
 - [ ] 「Confirm email」を有効（OTP 検証で確認が完了する）
 - [ ] Secure email change 等は既定のまま
 
-### 2.2 OTP を主導線にする（重要）
-リンクではなく **コード** を主導線にする。Authentication → Email Templates →
-**Magic Link**（signInWithOtp が使うテンプレート）の本文を以下に置換する。
+### 2.2 OTP を主導線にする（重要・テンプレートは2つとも直す）
+リンクではなく **6桁コード** を主導線にする。Authentication → Emails → Templates。
 
-```
+> **なぜ2つ直すのか**: `signInWithOtp(shouldCreateUser: true)` は、
+> **新規/未確認ユーザーには「Confirm sign up」テンプレート**、
+> 既存ユーザーには「Magic Link / OTP」テンプレートを使う。
+> 片方（Magic Link）だけ直すと、新規ユーザーには英語の確認**リンク**が届く。
+> **両方**を6桁コード方式へ置換すること。
+
+- [ ] **Confirm sign up**
+- [ ] **Magic Link**（Magic link or OTP）
+
+両テンプレートの **件名** と **本文** を以下に置換する。
+
 件名:
+```
 CLOSETTA 認証コード
-
-本文:
-CLOSETTAへのログイン認証コードは以下です。
-
-{{ .Token }}
-
-このコードには有効期限があります。
-心当たりがない場合は、このメールを破棄してください。
 ```
 
-- [ ] `{{ .Token }}` を主導線にする（`{{ .ConfirmationURL }}` を主導線にしない）
+本文（HTML・日本語・6桁コードを大きく表示・`{{ .Token }}`）:
+```html
+<!doctype html>
+<html lang="ja">
+  <body style="margin:0;padding:0;background:#f7f4f5;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+      <tr>
+        <td align="center" style="padding:32px 16px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+            style="max-width:560px;background:#fff;border-radius:16px;
+              font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',
+              'Noto Sans JP',sans-serif;">
+            <tr>
+              <td style="padding:32px;">
+                <h1 style="margin:0 0 24px;color:#2f272a;font-size:24px;">
+                  CLOSETTA 認証コード
+                </h1>
+                <p style="margin:0 0 16px;color:#4b4245;line-height:1.7;">
+                  CLOSETTAへの認証コードは以下です。
+                </p>
+                <div style="margin:24px 0;padding:20px;background:#f5edef;
+                  border-radius:12px;color:#2f272a;font-size:32px;
+                  font-weight:700;letter-spacing:8px;text-align:center;">
+                  {{ .Token }}
+                </div>
+                <p style="margin:0 0 12px;color:#4b4245;line-height:1.7;">
+                  CLOSETTAアプリに戻り、6桁の認証コードを入力してください。
+                </p>
+                <p style="margin:24px 0 0;color:#82777b;font-size:13px;line-height:1.7;">
+                  心当たりがない場合は、このメールを破棄してください。
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
+```
+
+- [ ] **両テンプレート**に `{{ .Token }}` を含む（`{{ .ConfirmationURL }}` を主導線にしない・確認リンクボタンを置かない）
+- [ ] 新規ユーザー / 既存ユーザーのどちらでも 6桁コードが届くことを確認
 
 ### 2.3 OTP 有効期限 / Rate Limit
 - [ ] Authentication → Providers → Email → **Email OTP Expiration**（既定 3600 秒等）を確認

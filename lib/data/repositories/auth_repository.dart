@@ -83,28 +83,46 @@ class AuthRepository {
 
   /// Google ネイティブ sign-in → Supabase signInWithIdToken(provider: google)。
   /// キャンセルは cancelled（エラーにしない）。失敗は例外を投げる。
+  ///
+  /// **Google には nonce を渡さない。** Google の ID Token には nonce クレームが
+  /// 無いため、Supabase 側へ nonce を渡すと gotrue が
+  /// 「Passed nonce and nonce in id_token should either both exist or not」
+  /// （HTTP 400）を返す。nonce 処理は Apple 専用（signInWithApple）に限定する。
   Future<SocialSignInResult> signInWithGoogle() async {
-    debugPrint('[auth] Googleログイン開始');
+    debugPrint('[auth][google] stage=google_sign_in_started');
     final tokens = await _social.signInWithGoogle();
     if (tokens == null) {
-      debugPrint('[auth] Googleログイン: cancelled（tokens=null）');
+      debugPrint('[auth][google] stage=google_sign_in_cancelled');
       return SocialSignInResult.cancelled;
     }
     if (!Env.isSupabaseConfigured) {
-      debugPrint('[auth] Googleログイン: notConfigured（Supabase未設定）');
+      debugPrint('[auth][google] stage=google_sign_in_failed reason=not_configured');
       return SocialSignInResult.notConfigured;
     }
+    // 交換直前の期待値（実値は出さない・§6）: idTokenPresent=true /
+    // accessTokenPresent=true / noncePassed=false。
+    debugPrint('[auth][google] stage=supabase_google_exchange_started '
+        'idTokenPresent=${tokens.idToken.isNotEmpty} '
+        'accessTokenPresent=${(tokens.accessToken ?? '').isNotEmpty} '
+        'noncePassed=false');
     try {
-      debugPrint('[auth] signInWithIdToken(provider: google) 呼び出し');
+      // provider=google では idToken + accessToken のみ。nonce 引数は付けない。
       await SupabaseClientProvider.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: tokens.idToken,
         accessToken: tokens.accessToken,
       );
-      debugPrint('[auth] signInWithIdToken 成功（Googleログイン完了）');
+      debugPrint('[auth][google] stage=supabase_google_exchange_succeeded');
       return SocialSignInResult.success;
+    } on AuthException catch (e, st) {
+      // 秘密情報（idToken / accessToken / nonce）は出さない。status/種別のみ。
+      debugPrint('[auth][google] stage=supabase_google_exchange_failed '
+          'errorType=${e.runtimeType} statusCode=${e.statusCode}');
+      logAuthError('[auth] sign in with google failed:', e, st);
+      rethrow;
     } catch (e, st) {
-      // 秘密情報（idToken / accessToken 等）はログに出さない。
+      debugPrint('[auth][google] stage=supabase_google_exchange_failed '
+          'errorType=${e.runtimeType}');
       logAuthError('[auth] sign in with google failed:', e, st);
       rethrow;
     }

@@ -187,6 +187,20 @@ class _NotificationSettingsSectionState
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           activeThumbColor: widget.activeColor,
+          secondary:
+              Icon(Icons.campaign_outlined, color: widget.iconColor),
+          title: const Text('運営からのお知らせ'),
+          subtitle: const Text('新機能・重要なお知らせを受け取ります',
+              maxLines: 2, overflow: TextOverflow.ellipsis),
+          value: s.announcementEnabled,
+          onChanged: enabled
+              ? (v) => _save(s.copyWith(announcementEnabled: v))
+              : null,
+        ),
+        const Divider(height: 1),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          activeThumbColor: widget.activeColor,
           secondary: Icon(Icons.bedtime_outlined, color: widget.iconColor),
           title: const Text('おやすみ時間'),
           subtitle: Text('${s.quietHoursStart}〜${s.quietHoursEnd} は通知しません',

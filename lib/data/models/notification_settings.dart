@@ -16,6 +16,7 @@ class NotificationSettings {
     this.quietHoursStart = '22:00',
     this.quietHoursEnd = '07:00',
     this.timezone = 'Asia/Tokyo',
+    this.announcementEnabled = true,
   });
 
   final bool masterEnabled;
@@ -28,6 +29,9 @@ class NotificationSettings {
   final String quietHoursEnd;
   final String timezone;
 
+  /// 運営からのお知らせ（一斉配信）の受信可否。既定 true。
+  final bool announcementEnabled;
+
   NotificationSettings copyWith({
     bool? masterEnabled,
     bool? dailyOutfitEnabled,
@@ -38,6 +42,7 @@ class NotificationSettings {
     String? quietHoursStart,
     String? quietHoursEnd,
     String? timezone,
+    bool? announcementEnabled,
   }) {
     return NotificationSettings(
       masterEnabled: masterEnabled ?? this.masterEnabled,
@@ -49,6 +54,7 @@ class NotificationSettings {
       quietHoursStart: quietHoursStart ?? this.quietHoursStart,
       quietHoursEnd: quietHoursEnd ?? this.quietHoursEnd,
       timezone: timezone ?? this.timezone,
+      announcementEnabled: announcementEnabled ?? this.announcementEnabled,
     );
   }
 
@@ -79,6 +85,8 @@ class NotificationSettings {
       timezone: (map['timezone'] as String?)?.trim().isNotEmpty == true
           ? (map['timezone'] as String).trim()
           : d.timezone,
+      announcementEnabled:
+          (map['announcement_enabled'] as bool?) ?? d.announcementEnabled,
     );
   }
 
@@ -92,5 +100,6 @@ class NotificationSettings {
         'quiet_hours_start': quietHoursStart,
         'quiet_hours_end': quietHoursEnd,
         'timezone': timezone,
+        'announcement_enabled': announcementEnabled,
       };
 }

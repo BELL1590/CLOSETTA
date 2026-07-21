@@ -3,6 +3,7 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/utils/auth_error_log.dart';
 import '../../../data/datasources/mock/mock_data.dart';
 import '../../../data/datasources/supabase/supabase_client_provider.dart';
+import '../models/admin_broadcast.dart';
 import '../models/admin_dashboard_summary.dart';
 import '../models/admin_test_push_result.dart';
 
@@ -74,6 +75,84 @@ class AdminRepository {
       logAuthError('[admin] test push failed:', e, st);
       if (e is AppError) rethrow;
       throw const AppError('テスト通知の送信に失敗しました');
+    }
+  }
+
+  /// 一斉配信の対象件数プレビュー（dryRun・送信しない）。
+  Future<AdminBroadcastPreview> previewBroadcast() async {
+    if (Env.useMock) {
+      return const AdminBroadcastPreview(
+          targetUserCount: 3, targetDeviceCount: 4, skippedCount: 1);
+    }
+    try {
+      final res = await SupabaseClientProvider.client.functions.invoke(
+        'enqueue-admin-broadcast-notification',
+        body: const {'dryRun': true, 'audience': 'all_active_users'},
+      );
+      final data = res.data;
+      if (data is Map) {
+        return AdminBroadcastPreview.fromMap(Map<String, dynamic>.from(data));
+      }
+      throw const AppError('件数の取得に失敗しました');
+    } catch (e, st) {
+      logAuthError('[admin] broadcast preview failed:', e, st);
+      if (e is AppError) rethrow;
+      throw const AppError('件数の取得に失敗しました');
+    }
+  }
+
+  /// 一斉配信をキューへ投入する（送信は Cron が担う）。
+  /// [idempotencyKey] はクライアント生成の UUID（二重配信防止）。
+  Future<AdminBroadcastResult> enqueueBroadcast({
+    required String title,
+    required String body,
+    required String deepLinkPreset,
+    required String idempotencyKey,
+  }) async {
+    if (Env.useMock) {
+      return const AdminBroadcastResult(
+          broadcastId: 'mock', targetUserCount: 3, targetDeviceCount: 4);
+    }
+    try {
+      final res = await SupabaseClientProvider.client.functions.invoke(
+        'enqueue-admin-broadcast-notification',
+        body: {
+          'title': title,
+          'body': body,
+          'deepLink': deepLinkPreset,
+          'idempotencyKey': idempotencyKey,
+          'audience': 'all_active_users',
+        },
+      );
+      final data = res.data;
+      if (data is Map) {
+        return AdminBroadcastResult.fromMap(Map<String, dynamic>.from(data));
+      }
+      throw const AppError('配信の登録に失敗しました');
+    } catch (e, st) {
+      logAuthError('[admin] broadcast enqueue failed:', e, st);
+      if (e is AppError) rethrow;
+      throw const AppError('配信の登録に失敗しました');
+    }
+  }
+
+  /// 配信履歴（直近20件・管理者本人分・RLS）。
+  Future<List<AdminBroadcastHistoryItem>> fetchBroadcastHistory() async {
+    if (Env.useMock) return const [];
+    try {
+      final rows = await SupabaseClientProvider.client
+          .from('notification_broadcasts')
+          .select(
+              'id, title, status, target_count, sent_count, failed_count, skipped_count, created_at')
+          .order('created_at', ascending: false)
+          .limit(20);
+      return (rows as List)
+          .map((r) =>
+              AdminBroadcastHistoryItem.fromMap(Map<String, dynamic>.from(r)))
+          .toList();
+    } catch (e, st) {
+      logAuthError('[admin] broadcast history failed:', e, st);
+      return const [];
     }
   }
 

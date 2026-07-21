@@ -241,11 +241,33 @@ Deno.serve(async (req) => {
       .eq("id", jobId);
   }
 
+  // 一斉配信ジョブの終端時、broadcast の件数を原子的に加算する（履歴表示用）。
+  async function recordBroadcast(
+    // deno-lint-ignore no-explicit-any
+    job: any,
+    kind: "sent" | "failed" | "skipped",
+  ): Promise<void> {
+    if (job.notification_type !== "admin_broadcast") return;
+    const bid = job.route_params?.broadcast_id;
+    if (!bid) return;
+    try {
+      await admin.rpc("increment_broadcast_counters", {
+        p_broadcast_id: bid,
+        p_sent: kind === "sent" ? 1 : 0,
+        p_failed: kind === "failed" ? 1 : 0,
+        p_skipped: kind === "skipped" ? 1 : 0,
+      });
+    } catch (_) {
+      // 集計の失敗は配信本体を止めない（次回以降で整合）。
+    }
+  }
+
   for (const job of jobs) {
     // 2時間以上遅れたジョブは送らない（§22）
     const scheduledAt = new Date(job.scheduled_for).getTime();
     if (Number.isFinite(scheduledAt) && Date.now() - scheduledAt > STALE_MS) {
       skippedCount++;
+      await recordBroadcast(job, "skipped");
       await finishJob(job.id, {
         status: "skipped",
         skipped_at: nowIso(),
@@ -257,14 +279,21 @@ Deno.serve(async (req) => {
     // 送信直前に設定を再確認（enqueue 後の OFF を尊重・§15）
     const { data: settings } = await admin
       .from("notification_settings")
-      .select("master_enabled, daily_outfit_enabled, wear_log_enabled")
+      .select(
+        "master_enabled, daily_outfit_enabled, wear_log_enabled, announcement_enabled",
+      )
       .eq("user_id", job.user_id)
       .maybeSingle();
     const typeEnabled = job.notification_type === "daily_outfit_reminder"
       ? settings?.daily_outfit_enabled === true
-      : settings?.wear_log_enabled === true;
+      : job.notification_type === "wear_log_reminder"
+      ? settings?.wear_log_enabled === true
+      : job.notification_type === "admin_broadcast"
+      ? settings?.announcement_enabled === true
+      : false;
     if (!settings || settings.master_enabled !== true || !typeEnabled) {
       skippedCount++;
+      await recordBroadcast(job, "skipped");
       await finishJob(job.id, {
         status: "skipped",
         skipped_at: nowIso(),
@@ -281,6 +310,7 @@ Deno.serve(async (req) => {
       .is("invalidated_at", null);
     if (!tokens || tokens.length === 0) {
       skippedCount++;
+      await recordBroadcast(job, "skipped");
       await finishJob(job.id, {
         status: "skipped",
         skipped_at: nowIso(),
@@ -325,6 +355,7 @@ Deno.serve(async (req) => {
 
     if (success > 0) {
       sentCount++;
+      await recordBroadcast(job, "sent");
       await finishJob(job.id, {
         status: "sent",
         sent_at: nowIso(),
@@ -333,6 +364,7 @@ Deno.serve(async (req) => {
       });
     } else if (transient > 0 && job.attempt_count < MAX_ATTEMPTS) {
       retryCount++;
+      // retry は終端ではないため broadcast 件数は加算しない。
       const backoff = RETRY_BACKOFF_MINUTES[
         Math.min(job.attempt_count - 1, RETRY_BACKOFF_MINUTES.length - 1)
       ];
@@ -343,6 +375,7 @@ Deno.serve(async (req) => {
       });
     } else {
       failedCount++;
+      await recordBroadcast(job, "failed");
       await finishJob(job.id, {
         status: "failed",
         failed_at: nowIso(),

@@ -608,9 +608,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 leading: const Icon(
                                     Icons.notifications_active_outlined,
                                     color: AppColors.primaryDark),
-                                title: const Text('テスト通知'),
+                                title: const Text('通知配信'),
                                 subtitle: const Text(
-                                    '本番Push経路でこの端末へ送信'),
+                                    '本人テスト / 全ユーザー一斉配信'),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () =>
                                     context.push(RouteNames.adminTestPush),
@@ -844,8 +844,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           _roseTile(
                             colors,
                             icon: Icons.notifications_active_outlined,
-                            title: 'テスト通知',
-                            subtitle: '本番Push経路でこの端末へ送信',
+                            title: '通知配信',
+                            subtitle: '本人テスト / 全ユーザー一斉配信',
                             onTap: () =>
                                 context.push(RouteNames.adminTestPush),
                           ),

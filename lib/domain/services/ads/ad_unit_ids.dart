@@ -24,6 +24,22 @@ class AdmobTestIds {
   };
 }
 
+/// AdMob 本番 Ad Unit ID（Android / iOS・公開値）。
+///
+/// dart-define（Env）で明示指定があればそちらを優先し、未指定なら
+/// これらを既定として使う（Release で実広告が出るように）。
+/// Android の広告ユニットを iOS に流用しない（その逆も同様）。
+class AdmobProdIds {
+  /// App ID（AndroidManifest / gradle・Info.plist 側で使用）。
+  static const androidAppId = 'ca-app-pub-5380554229603507~9611663064';
+  static const iosAppId = 'ca-app-pub-5380554229603507~1840984250';
+
+  static const androidBanner = 'ca-app-pub-5380554229603507/6576250271';
+  static const androidRewarded = 'ca-app-pub-5380554229603507/7584265529';
+  static const iosBanner = 'ca-app-pub-5380554229603507/6687930919';
+  static const iosRewarded = 'ca-app-pub-5380554229603507/5235248445';
+}
+
 /// Ad Unit ID を解決する。
 /// [configured] … Env から注入された本番ID（未設定なら空）
 /// [testId] … その枠の Google 公式テストID

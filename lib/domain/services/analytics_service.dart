@@ -83,6 +83,10 @@ class AppEvents {
       'notification_received_foreground';
   static const String notificationOpened = 'notification_opened';
   static const String notificationDeepLinked = 'notification_deep_linked';
+  // 管理者テストPush（本番FCM経路の疎通確認）。token/本文/メールは載せない。
+  static const String adminTestPushRequested = 'admin_test_push_requested';
+  static const String adminTestPushSent = 'admin_test_push_sent';
+  static const String adminTestPushFailed = 'admin_test_push_failed';
 }
 
 /// イベント計測サービス（fire-and-forget）

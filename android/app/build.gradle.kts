@@ -27,12 +27,12 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
-        // AdMob App ID（PROD-3）。環境変数 ADMOB_ANDROID_APP_ID（Codemagic 等）で
-        // 注入する。未設定時は Google 公式テスト App ID（開発用・広告収益なし）。
-        // Release では必ず本番 App ID を設定すること（Dart 側は Release で
-        // テスト Ad Unit ID を拒否するため、未設定でも広告はロードされない）。
+        // AdMob App ID（PROD-3 / Android 本番）。環境変数 ADMOB_ANDROID_APP_ID
+        // （Codemagic 等）があれば優先し、無ければ本番 App ID を既定にする。
+        // Debug ビルドでも Dart 側はテスト Ad Unit ID を使うため、本番 App ID の
+        // ままでも自己クリックのリスクはない（テスト広告が配信される）。
         val admobAppId = System.getenv("ADMOB_ANDROID_APP_ID")
-            ?: "ca-app-pub-3940256099942544~3347511713"
+            ?: "ca-app-pub-5380554229603507~9611663064"
         manifestPlaceholders["admobAppId"] = admobAppId
     }
 

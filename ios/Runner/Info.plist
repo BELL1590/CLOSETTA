@@ -96,13 +96,12 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<!-- AdMob（PROD-3）。既定は Google 公式テスト App ID。
-	     Release/TestFlight では Codemagic のビルドスクリプトで本番 App ID
-	     （ADMOB_IOS_APP_ID）に差し替えること（GIDClientID 注入と同パターン）。
-	     Dart 側は Release でテスト Ad Unit ID を拒否するため、未差し替えでも
-	     広告はロードされない（クラッシュしない）。 -->
+	<!-- AdMob（PROD-3 / iOS 本番 App ID）。Debug ビルドでも Dart 側はテスト
+	     Ad Unit ID を使うため、本番 App ID のままでも自己クリックのリスクはない
+	     （テスト広告が配信される）。値を変える場合は ADMOB_IOS_APP_ID で
+	     Codemagic ビルド時に差し替えてもよい。 -->
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<string>ca-app-pub-5380554229603507~1840984250</string>
 	<!-- iOS ATT（PROD-3）。実際の用途（広告のパーソナライズ）に合わせた説明。 -->
 	<key>NSUserTrackingUsageDescription</key>
 	<string>広告の関連性向上のためにトラッキングを使用します。許可しなくてもアプリの全機能をご利用いただけます。</string>

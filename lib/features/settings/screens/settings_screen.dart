@@ -601,6 +601,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 onTap: () =>
                                     context.push(RouteNames.aiProviderAdmin),
                               ),
+                              const Divider(height: 1),
+                              // 本番FCM経路のテストPush（管理者本人の端末へ）
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(
+                                    Icons.notifications_active_outlined,
+                                    color: AppColors.primaryDark),
+                                title: const Text('テスト通知'),
+                                subtitle: const Text(
+                                    '本番Push経路でこの端末へ送信'),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () =>
+                                    context.push(RouteNames.adminTestPush),
+                              ),
                             ],
                           ),
                         ),
@@ -825,6 +839,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             subtitle: 'Gemini設定・モデル対応・疎通テスト',
                             onTap: () =>
                                 context.push(RouteNames.aiProviderAdmin),
+                          ),
+                          const Divider(height: 1),
+                          _roseTile(
+                            colors,
+                            icon: Icons.notifications_active_outlined,
+                            title: 'テスト通知',
+                            subtitle: '本番Push経路でこの端末へ送信',
+                            onTap: () =>
+                                context.push(RouteNames.adminTestPush),
                           ),
                         ]),
                       ]

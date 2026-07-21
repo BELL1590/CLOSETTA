@@ -5,10 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 /// PROD-4 §21：通知 Deep Link の allowlist 検証。
 void main() {
   group('validatePushRoute（allowlist）', () {
-    test('Home / WearLog のみ許可（実際の RouteNames と一致）', () {
+    test('Home / WearLog / Closet / Settings を許可（実際の RouteNames と一致）', () {
       expect(validatePushRoute('/home'), RouteNames.home);
       expect(validatePushRoute('/wear-log'), RouteNames.wearLog);
-      expect(kPushRouteAllowlist, {RouteNames.home, RouteNames.wearLog});
+      expect(validatePushRoute('/closet'), RouteNames.closet);
+      expect(validatePushRoute('/settings'), RouteNames.settings);
+      expect(kPushRouteAllowlist, {
+        RouteNames.home,
+        RouteNames.wearLog,
+        RouteNames.closet,
+        RouteNames.settings,
+      });
     });
 
     test('任意URL・外部URL・管理者画面・Flag OFF 画面は拒否', () {
@@ -35,10 +42,11 @@ void main() {
     });
   });
 
-  group('isAllowedPushType（v1 の2種類のみ）', () {
-    test('daily_outfit_reminder / wear_log_reminder のみ許可', () {
+  group('isAllowedPushType', () {
+    test('daily_outfit_reminder / wear_log_reminder / admin_test を許可', () {
       expect(isAllowedPushType('daily_outfit_reminder'), isTrue);
       expect(isAllowedPushType('wear_log_reminder'), isTrue);
+      expect(isAllowedPushType('admin_test'), isTrue);
     });
 
     test('未知 type・非文字列は拒否（表示・遷移しない）', () {

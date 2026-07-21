@@ -4,6 +4,7 @@ import '../../../core/utils/auth_error_log.dart';
 import '../../../data/datasources/mock/mock_data.dart';
 import '../../../data/datasources/supabase/supabase_client_provider.dart';
 import '../models/admin_dashboard_summary.dart';
+import '../models/admin_test_push_result.dart';
 
 /// 管理者機能（Phase 5.29）。
 /// - 管理者判定は DB 側の is_admin() RPC（クライアントでは付与できない）
@@ -39,6 +40,40 @@ class AdminRepository {
       logAuthError('[admin] dashboard summary failed:', e, st);
       if (e is AppError) rethrow;
       throw const AppError('管理ダッシュボードの取得に失敗しました');
+    }
+  }
+
+  /// 管理者テストPush（本番FCM経路）の送信結果。
+  /// 送信対象は「管理者本人の有効端末」のみ（Edge 側で権限・対象を強制）。
+  Future<AdminTestPushResult> sendTestNotification({
+    required String title,
+    required String body,
+    required String deepLinkPreset, // home / closet / notification_settings / none
+  }) async {
+    if (Env.useMock) {
+      // mock では実送信しない（UI 動作確認用のダミー結果）。
+      return const AdminTestPushResult(
+          success: true, targetCount: 1, sentCount: 1, failedCount: 0);
+    }
+    try {
+      final res = await SupabaseClientProvider.client.functions.invoke(
+        'send-admin-test-notification',
+        body: {
+          'title': title,
+          'body': body,
+          'deepLink': deepLinkPreset,
+        },
+      );
+      final data = res.data;
+      if (data is Map) {
+        return AdminTestPushResult.fromMap(Map<String, dynamic>.from(data));
+      }
+      throw const AppError('送信結果の形式が不正です');
+    } catch (e, st) {
+      // タイトル・本文・token はログに出さない（例外オブジェクトのみ整形）。
+      logAuthError('[admin] test push failed:', e, st);
+      if (e is AppError) rethrow;
+      throw const AppError('テスト通知の送信に失敗しました');
     }
   }
 

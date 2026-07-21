@@ -32,14 +32,29 @@ class AdmobAdsService implements AdsService {
 
   bool get _supportedPlatform => Platform.isAndroid || Platform.isIOS;
 
-  String get _bannerUnitId => Platform.isIOS
-      ? Env.admobIosBannerAdUnitId
-      : Env.admobAndroidBannerAdUnitId;
+  // dart-define があれば優先し、無ければプラットフォーム別の本番既定 ID を使う。
+  // Android/iOS の広告ユニットは相互に流用しない。
+  String get _bannerUnitId {
+    if (Platform.isIOS) {
+      final env = Env.admobIosBannerAdUnitId;
+      return env.isNotEmpty ? env : AdmobProdIds.iosBanner;
+    }
+    final env = Env.admobAndroidBannerAdUnitId;
+    return env.isNotEmpty ? env : AdmobProdIds.androidBanner;
+  }
+
   String get _bannerTestId =>
       Platform.isIOS ? AdmobTestIds.iosBanner : AdmobTestIds.androidBanner;
-  String get _rewardedUnitId => Platform.isIOS
-      ? Env.admobIosRewardedAdUnitId
-      : Env.admobAndroidRewardedAdUnitId;
+
+  String get _rewardedUnitId {
+    if (Platform.isIOS) {
+      final env = Env.admobIosRewardedAdUnitId;
+      return env.isNotEmpty ? env : AdmobProdIds.iosRewarded;
+    }
+    final env = Env.admobAndroidRewardedAdUnitId;
+    return env.isNotEmpty ? env : AdmobProdIds.androidRewarded;
+  }
+
   String get _rewardedTestId => Platform.isIOS
       ? AdmobTestIds.iosRewarded
       : AdmobTestIds.androidRewarded;

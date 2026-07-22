@@ -45,13 +45,13 @@ class FcmPushService extends PushService {
   static const int _recentMessageIdsMax = 50;
 
   @override
-  bool get isAvailable => firebaseOptionsFromEnv() != null;
+  bool get isAvailable => resolveFirebaseOptions() != null;
 
   @override
   Future<void> initialize(
       {required void Function(String route) onOpenRoute}) async {
     _onOpenRoute = onOpenRoute;
-    final options = firebaseOptionsFromEnv();
+    final options = resolveFirebaseOptions();
     if (options == null) return; // 未設定なら何もしない（クラッシュさせない）
     if (_initialized) return; // 二重初期化なし（§5）
     _initialized = true;

@@ -1,8 +1,11 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'config/env.dart';
+import 'config/firebase_options_env.dart';
 import 'core/providers.dart';
 import 'data/datasources/supabase/supabase_client_provider.dart';
 import 'domain/services/analytics_service.dart';
@@ -15,6 +18,20 @@ Future<void> main() async {
     await dotenv.load(fileName: '.env');
   } catch (_) {
     // .env が無い場合はモックモード
+  }
+
+  // Firebase 初期化（Push・PROD-4）。Android/iOS の生成 firebase_options を使う。
+  // 初期化はここで1回だけ（Push サービスの初期化より前）。mock / 未対応・
+  // 失敗時は安全にスキップし、Push は Noop へフォールバックする。
+  if (!Env.useMock) {
+    try {
+      final options = resolveFirebaseOptions();
+      if (options != null && Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(options: options);
+      }
+    } catch (_) {
+      // 初期化失敗でも起動は継続（Token/JWT/メールはログに出さない）。
+    }
   }
 
   // Supabase 初期化（未設定なら内部でスキップ＝モックモード）

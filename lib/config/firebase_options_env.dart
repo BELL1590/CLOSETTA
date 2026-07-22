@@ -1,42 +1,25 @@
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
-import 'env.dart';
+import '../firebase_options.dart';
 
-/// Firebase 初期化オプション（Phase PROD-4）。
+/// Firebase 初期化オプションの解決（Phase PROD-4）。
 ///
-/// google-services.json / GoogleService-Info.plist に依存せず、
-/// .env / --dart-define の値から Dart 側で組み立てる
-/// （Env の他キーと同じ注入パターン・架空IDの既定値は置かない）。
-///
-/// 未設定（null）の場合は Push を Noop にし、Firebase を初期化しない。
-FirebaseOptions? firebaseOptionsFromEnv() {
-  if (!Env.isFirebaseConfigured) return null;
-  switch (defaultTargetPlatform) {
-    case TargetPlatform.android:
-      if (Env.firebaseAndroidApiKey.isEmpty ||
-          Env.firebaseAndroidAppId.isEmpty) {
-        return null;
-      }
-      return FirebaseOptions(
-        apiKey: Env.firebaseAndroidApiKey,
-        appId: Env.firebaseAndroidAppId,
-        messagingSenderId: Env.firebaseMessagingSenderId,
-        projectId: Env.firebaseProjectId,
-      );
-    case TargetPlatform.iOS:
-      if (Env.firebaseIosApiKey.isEmpty || Env.firebaseIosAppId.isEmpty) {
-        return null;
-      }
-      return FirebaseOptions(
-        apiKey: Env.firebaseIosApiKey,
-        appId: Env.firebaseIosAppId,
-        messagingSenderId: Env.firebaseMessagingSenderId,
-        projectId: Env.firebaseProjectId,
-        iosBundleId: 'jp.closetta.app',
-      );
-    default:
-      // v1 は iOS / Android のみ（Web Push は対象外・§2）
-      return null;
+/// flutterfire configure が生成した `firebase_options.dart` の
+/// `DefaultFirebaseOptions.currentPlatform` を使う。
+/// - Android / iOS 以外、または生成物が未対応のプラットフォームでは null
+/// - 例外時も null（呼び出し側が Noop へフォールバックする）
+FirebaseOptions? resolveFirebaseOptions() {
+  if (kIsWeb) return null; // v1 はモバイルのみ（Web Push は対象外）
+  if (defaultTargetPlatform != TargetPlatform.android &&
+      defaultTargetPlatform != TargetPlatform.iOS) {
+    return null;
+  }
+  try {
+    return DefaultFirebaseOptions.currentPlatform;
+  } catch (_) {
+    // 未設定・未対応時は Push を Noop にする（クラッシュさせない）。
+    return null;
   }
 }

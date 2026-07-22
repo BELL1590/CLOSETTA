@@ -207,9 +207,10 @@ final adPrivacyOptionsRequiredProvider = FutureProvider<bool>((ref) async {
 /// Push サービス。mock（テスト含む）/ Firebase 未設定では Noop
 /// （通知なしで安全動作・クラッシュしない）。
 final pushServiceProvider = Provider<PushService>((ref) {
-  if (Env.useMock || !Env.isFirebaseConfigured) {
-    return const NoopPushService();
-  }
+  // mock（テスト含む）は Noop。実機は FcmPushService（生成 firebase_options を使用）。
+  // Firebase 未設定・未対応プラットフォームでは FcmPushService.isAvailable=false
+  // となり、内部で安全に Noop 相当の動作にフォールバックする。
+  if (Env.useMock) return const NoopPushService();
   return FcmPushService(ref.read(analyticsServiceProvider));
 });
 

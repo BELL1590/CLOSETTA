@@ -34,19 +34,18 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_GENERATED_ANDROID_API_KEY',
+    apiKey: 'AIzaSyBR2bLUvsIA4S_sU1ETKocbQK5Wwf6PrPo',
     appId: '1:224687315003:android:66c90eaa93a99f7767241e',
     messagingSenderId: '224687315003',
     projectId: 'closetta-60cf6',
-    storageBucket: 'closetta-60cf6.appspot.com',
+    storageBucket: 'closetta-60cf6.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_GENERATED_IOS_API_KEY',
+    apiKey: 'AIzaSyBxwZ_7c5fCg0AYEhGk9m-6HAptlbeb720',
     appId: '1:224687315003:ios:4d11b174b7400ede67241e',
     messagingSenderId: '224687315003',
     projectId: 'closetta-60cf6',
-    storageBucket: 'closetta-60cf6.appspot.com',
+    storageBucket: 'closetta-60cf6.firebasestorage.app',
     iosBundleId: 'jp.closetta.app',
   );
 }

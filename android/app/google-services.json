@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "224687315003",
+    "project_id": "closetta-60cf6",
+    "storage_bucket": "closetta-60cf6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:224687315003:android:66c90eaa93a99f7767241e",
+        "android_client_info": {
+          "package_name": "jp.closetta.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBR2bLUvsIA4S_sU1ETKocbQK5Wwf6PrPo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

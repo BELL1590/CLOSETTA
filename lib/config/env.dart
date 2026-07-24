@@ -168,51 +168,8 @@ class Env {
       bool.fromEnvironment('ADS_USE_TEST_IDS', defaultValue: true);
 
   // ---- Firebase / FCM（Phase PROD-4）----
-  // Firebase は Dart 側 options で初期化する（google-services.json 非依存）。
-  // これらは公開 identifier（Secret ではない）だが、架空のIDを置かないため
-  // 既定値なし。未設定なら Push は Noop（クラッシュせず通知なしで動作）。
+  // Firebase 初期化オプションは flutterfire configure が生成した
+  // lib/firebase_options.dart（DefaultFirebaseOptions.currentPlatform）を
+  // 唯一の正とする。env からの options 組み立ては行わない（二重管理を避ける）。
   // Service Account 鍵など Secret 系は Edge Functions 側のみ（ここに置かない）。
-
-  static String _firebaseEnv(String key) {
-    final v = _dotenv(key);
-    if (v.isNotEmpty) return v;
-    // String.fromEnvironment は const 必須のためキー毎に分岐する。
-    switch (key) {
-      case 'FIREBASE_PROJECT_ID':
-        return const String.fromEnvironment('FIREBASE_PROJECT_ID',
-            defaultValue: '');
-      case 'FIREBASE_MESSAGING_SENDER_ID':
-        return const String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID',
-            defaultValue: '');
-      case 'FIREBASE_ANDROID_API_KEY':
-        return const String.fromEnvironment('FIREBASE_ANDROID_API_KEY',
-            defaultValue: '');
-      case 'FIREBASE_ANDROID_APP_ID':
-        return const String.fromEnvironment('FIREBASE_ANDROID_APP_ID',
-            defaultValue: '');
-      case 'FIREBASE_IOS_API_KEY':
-        return const String.fromEnvironment('FIREBASE_IOS_API_KEY',
-            defaultValue: '');
-      case 'FIREBASE_IOS_APP_ID':
-        return const String.fromEnvironment('FIREBASE_IOS_APP_ID',
-            defaultValue: '');
-      default:
-        return '';
-    }
-  }
-
-  static String get firebaseProjectId => _firebaseEnv('FIREBASE_PROJECT_ID');
-  static String get firebaseMessagingSenderId =>
-      _firebaseEnv('FIREBASE_MESSAGING_SENDER_ID');
-  static String get firebaseAndroidApiKey =>
-      _firebaseEnv('FIREBASE_ANDROID_API_KEY');
-  static String get firebaseAndroidAppId =>
-      _firebaseEnv('FIREBASE_ANDROID_APP_ID');
-  static String get firebaseIosApiKey => _firebaseEnv('FIREBASE_IOS_API_KEY');
-  static String get firebaseIosAppId => _firebaseEnv('FIREBASE_IOS_APP_ID');
-
-  /// Firebase（FCM）が構成済みか。プラットフォーム共通の必須値のみ判定し、
-  /// App ID / API Key の platform 判定は FirebaseOptions 組み立て側で行う。
-  static bool get isFirebaseConfigured =>
-      firebaseProjectId.isNotEmpty && firebaseMessagingSenderId.isNotEmpty;
 }

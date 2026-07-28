@@ -20,11 +20,28 @@ void main() {
       expect(entitlements.contains('<string>Default</string>'), true);
     });
 
-    test('Debug/Profile/Release に CODE_SIGN_ENTITLEMENTS が設定されている', () {
-      final matches =
+    test('RunnerDebug.entitlements にも Sign in with Apple を保持（Debug で壊さない）',
+        () {
+      final debug =
+          File('ios/Runner/RunnerDebug.entitlements').readAsStringSync();
+      expect(debug.contains('com.apple.developer.applesignin'), true);
+      expect(debug.contains('<string>Default</string>'), true);
+    });
+
+    test('CODE_SIGN_ENTITLEMENTS は構成別（Release/Profile=本番, Debug=開発）', () {
+      // aps-environment を構成別に分けるため Debug は専用 entitlements を使う。
+      // Release / Profile は Runner.entitlements（production）の2件。
+      expect(
           RegExp(r'CODE_SIGN_ENTITLEMENTS = Runner/Runner\.entitlements;')
-              .allMatches(pbxproj);
-      expect(matches.length, 3);
+              .allMatches(pbxproj)
+              .length,
+          2);
+      // Debug は RunnerDebug.entitlements（development）の1件。
+      expect(
+          RegExp(r'CODE_SIGN_ENTITLEMENTS = Runner/RunnerDebug\.entitlements;')
+              .allMatches(pbxproj)
+              .length,
+          1);
       // Bundle ID は変更しない
       expect(
           RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = jp\.closetta\.app;')

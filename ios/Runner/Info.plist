@@ -24,6 +24,11 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- 輸出コンプライアンス（ITSAppUsesNonExemptEncryption）。標準暗号（HTTPS等）
+	     のみ使用のため false。TestFlight/App Store の暗号使用に関する質問の
+	     自動提出エラーを防ぐ（毎ビルドの手動回答を不要にする）。 -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<!-- 写真・カメラ利用（クローゼット/購入予定メモの画像登録・撮影）の説明文 -->
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>クローゼット画像を登録するために写真へのアクセスを使用します。</string>

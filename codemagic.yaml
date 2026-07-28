@@ -354,6 +354,48 @@ workflows:
 
           echo "Archived Google Sign-In configuration validated"
 
+      - name: Push 通知 entitlement（aps-environment）の検証
+        script: |
+          set -euo pipefail
+
+          # 署名済み IPA から実際の entitlements を取り出し、
+          # aps-environment が production であることを確認する。
+          # 欠落・development の場合はビルドを失敗させる（本番 Push 不達の防止）。
+          IPA=$(find build/ios/ipa -name "*.ipa" -print -quit)
+          test -n "$IPA" || {
+            echo "Signed IPA not found for entitlements check"
+            exit 1
+          }
+
+          WORK="$(mktemp -d)"
+          unzip -o -q "$IPA" -d "$WORK"
+          APP=$(find "$WORK/Payload" -maxdepth 1 -name "*.app" -print -quit)
+          test -n "$APP" || {
+            echo "App bundle not found in signed IPA"
+            exit 1
+          }
+
+          ENT="$WORK/entitlements.plist"
+          codesign -d --entitlements :- "$APP" > "$ENT" 2>/dev/null || {
+            echo "Failed to read entitlements from signed app"
+            exit 1
+          }
+
+          APS=$(/usr/libexec/PlistBuddy -c "Print :aps-environment" "$ENT" 2>/dev/null || true)
+
+          test -n "$APS" || {
+            echo "aps-environment entitlement is missing from signed IPA"
+            exit 1
+          }
+
+          # ios-testflight は本番配信のため production 必須。
+          [ "$APS" = "production" ] || {
+            echo "aps-environment must be production for TestFlight, got: $APS"
+            exit 1
+          }
+
+          echo "Push entitlement (aps-environment=production) validated"
+
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

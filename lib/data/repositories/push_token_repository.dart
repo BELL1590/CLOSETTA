@@ -32,7 +32,7 @@ class PushTokenRepository {
   }) async {
     if (Env.useMock || !Env.isSupabaseConfigured) return false;
     try {
-      await _db.functions.invoke('register-push-token', body: {
+      final res = await _db.functions.invoke('register-push-token', body: {
         'token': token,
         'installation_id': installationId,
         'platform': _platform,
@@ -40,6 +40,8 @@ class PushTokenRepository {
         'locale': Platform.localeName,
         if (permissionStatus != null) 'permission_status': permissionStatus,
       });
+      // register 関数の HTTP status のみログ（token/JWT/メールは出さない・§9）。
+      debugPrint('[push-token] register status=${res.status}');
       return true;
     } on FunctionException catch (e) {
       debugPrint('[push-token] register failed status=${e.status}');

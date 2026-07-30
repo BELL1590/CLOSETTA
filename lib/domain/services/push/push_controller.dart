@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/widgets.dart'
+    show WidgetsBinding, WidgetsBindingObserver, AppLifecycleState;
 import 'package:flutter_timezone/flutter_timezone.dart';
 
 import '../../../data/models/user_profile.dart';
@@ -15,7 +18,7 @@ import 'push_service.dart';
 /// ログイン/ログアウト/設定変更/Token更新のライフサイクルを一元管理する。
 ///
 /// 権限 prompt は「設定で通知を ON にした時」のみ（ログイン直後に出さない・§6）。
-class PushController {
+class PushController with WidgetsBindingObserver {
   PushController({
     required PushService push,
     required PushTokenRepository tokenRepository,
@@ -41,6 +44,12 @@ class PushController {
   bool _loggedIn = false;
   bool _syncedForLogin = false;
   StreamSubscription<String>? _refreshSub;
+
+  // iOS の APNs Token 発行遅延対策（§1-4）。
+  bool _observerAdded = false; // アプリ resume 監視は1回だけ
+  bool _tokenRegistered = false; // 端末Token登録に成功したか
+  bool _registerInFlight = false; // 登録処理の同時実行防止
+  final List<Timer> _retryTimers = []; // 起動後 3/10/30 秒の再試行
 
   /// 端末の IANA Timezone（取得失敗時は空文字・呼び出し側で既定を使う）。
   Future<String> deviceTimezone() async {
@@ -68,9 +77,14 @@ class PushController {
       await _push.initialize(onOpenRoute: _handleDeepLink);
       _refreshSub = _push.onTokenRefresh.listen((_) {
         _analytics.log(AppEvents.pushTokenRefreshed);
-        // 更新 Token の再登録（通知 ON のユーザーのみ）
-        unawaited(_registerIfEnabled());
+        // 更新 Token は必ず再登録する（登録済みフラグを無視・§6）
+        unawaited(_registerIfEnabled(force: true));
       });
+    }
+    // アプリ resume で Token 登録を再試行（APNs 発行が起動後に間に合う場合・§4）
+    if (!_observerAdded) {
+      _observerAdded = true;
+      WidgetsBinding.instance.addObserver(this);
     }
     _loggedIn = true;
 
@@ -79,6 +93,16 @@ class PushController {
     if (initialRoute != null) _handleDeepLink(initialRoute);
 
     await _registerIfEnabled();
+  }
+
+  /// アプリ復帰時に Token 未登録なら再試行する（§4）。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _loggedIn &&
+        !_tokenRegistered) {
+      unawaited(_registerIfEnabled());
+    }
   }
 
   void _handleDeepLink(String route) {
@@ -90,12 +114,18 @@ class PushController {
   }
 
   /// 通知 ON かつ 権限許可済みのときだけ Token を登録する（§8）。
-  Future<void> _registerIfEnabled() async {
+  /// [force] は onTokenRefresh 用（登録済みでも再登録する）。
+  Future<void> _registerIfEnabled({bool force = false}) async {
     if (!_loggedIn || !_push.isAvailable) return;
+    if (_registerInFlight) return; // 同時実行防止（getToken が最大30秒待つため）
+    if (_tokenRegistered && !force) return; // 既に登録済み（再試行は不要）
+    _registerInFlight = true;
     try {
       final settings = await _settings.fetch();
       if (!settings.masterEnabled) return;
       final status = await _push.permissionStatus();
+      // 安全な診断ログのみ（メール・token・JWT は出さない・§9）
+      debugPrint('[push] register attempt permission=${status.name}');
       if (status != PushPermissionStatus.granted) return;
       await _registerToken(status);
       // Timezone 変更検知（§14）
@@ -104,13 +134,19 @@ class PushController {
         await _settings.updateTimezoneIfChanged(tz);
       }
     } catch (_) {
-      // 登録失敗でもアプリ動作を止めない（次回起動/refresh で再試行）
+      // 登録失敗でもアプリ動作を止めない（次回起動/refresh/resume で再試行）
+    } finally {
+      _registerInFlight = false;
     }
   }
 
   Future<bool> _registerToken(PushPermissionStatus status) async {
     final token = await _push.getToken();
-    if (token == null || token.isEmpty) return false;
+    if (token == null || token.isEmpty) {
+      // APNs/FCM がまだ揃っていない（iOS 初回など）。一度で諦めず後で再試行（§3/§4）。
+      _scheduleTokenRetries();
+      return false;
+    }
     final installationId = await _installations.getOrCreate();
     var tz = await deviceTimezone();
     if (tz.isEmpty) tz = 'Asia/Tokyo';
@@ -120,8 +156,29 @@ class PushController {
       timezone: tz,
       permissionStatus: status.name,
     );
-    if (ok) _analytics.log(AppEvents.pushTokenRegistered);
+    if (ok) {
+      _tokenRegistered = true;
+      _cancelTokenRetries();
+      _analytics.log(AppEvents.pushTokenRegistered);
+    }
     return ok;
+  }
+
+  /// 起動後 3/10/30 秒に Token 登録を再試行する（§4）。多重スケジュールしない。
+  void _scheduleTokenRetries() {
+    if (_retryTimers.isNotEmpty || _tokenRegistered) return;
+    for (final sec in const [3, 10, 30]) {
+      _retryTimers.add(Timer(Duration(seconds: sec), () {
+        if (!_tokenRegistered) unawaited(_registerIfEnabled());
+      }));
+    }
+  }
+
+  void _cancelTokenRetries() {
+    for (final t in _retryTimers) {
+      t.cancel();
+    }
+    _retryTimers.clear();
   }
 
   /// 設定画面「通知を受け取る」を ON にした時（§6/§13）。
@@ -155,6 +212,13 @@ class PushController {
   Future<void> onLogout() async {
     _loggedIn = false;
     _syncedForLogin = false;
+    _tokenRegistered = false;
+    _registerInFlight = false;
+    _cancelTokenRetries();
+    if (_observerAdded) {
+      WidgetsBinding.instance.removeObserver(this);
+      _observerAdded = false;
+    }
     if (!_push.isAvailable) return;
     try {
       final installationId = await _installations.getOrCreate();

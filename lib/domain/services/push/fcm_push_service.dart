@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io' show Platform;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../../config/firebase_options_env.dart';
@@ -197,22 +199,41 @@ class FcmPushService extends PushService {
   Future<String?> getToken() async {
     if (!_initialized) return null;
     try {
-      // iOS: APNs Token 準備前の FCM Token 取得は失敗する（§8）。短く待機する。
       final messaging = FirebaseMessaging.instance;
-      for (var attempt = 0; attempt < 5; attempt++) {
-        try {
-          final apns = await messaging.getAPNSToken();
-          // Android は常に null を返すためそのまま進む
-          if (apns != null || attempt == 4) break;
-        } catch (_) {
-          break; // Android 等 getAPNSToken 未対応でも続行
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+      // iOS は APNs Token 発行が初回起動・許可直後に数秒〜十数秒かかることがある。
+      // backoff（1,2,4,8,8,8 秒 = 最大約30秒）で待ち、揃ってから FCM を取得する。
+      // ここで揃わなくても null を返すだけ（PushController が resume / タイマーで
+      // 再試行するため、一度で永久に諦めない・§1-4）。
+      var apnsReady = true;
+      if (Platform.isIOS) {
+        apnsReady = await _waitForApnsToken(messaging);
       }
-      return await messaging.getToken();
+      final token = await messaging.getToken();
+      // 安全な診断ログのみ（Token 実値は出さない・§8/§9）。
+      debugPrint('[push] platform=${Platform.isIOS ? 'ios' : 'android'} '
+          'apns_ready=$apnsReady '
+          'fcm_token_present=${token != null && token.isNotEmpty}');
+      return token;
     } catch (_) {
       return null; // Token 取得失敗は登録スキップ（クラッシュさせない）
     }
+  }
+
+  /// iOS の APNs Token を backoff で待つ（最大約30秒）。取得できたら true。
+  Future<bool> _waitForApnsToken(FirebaseMessaging messaging) async {
+    const backoffSeconds = [1, 2, 4, 8, 8, 8];
+    for (var i = 0; i <= backoffSeconds.length; i++) {
+      try {
+        final apns = await messaging.getAPNSToken();
+        if (apns != null && apns.isNotEmpty) return true;
+      } catch (_) {
+        return false; // 未対応環境
+      }
+      if (i < backoffSeconds.length) {
+        await Future<void>.delayed(Duration(seconds: backoffSeconds[i]));
+      }
+    }
+    return false;
   }
 
   @override

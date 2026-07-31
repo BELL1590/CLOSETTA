@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers.dart';
+import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_design_theme.dart';
 import '../../../data/models/subscription_state.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../domain/services/revenuecat/revenuecat_service.dart';
+import '../../legal/legal_content.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../ads/widgets/reward_ad_button.dart';
@@ -155,13 +157,6 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       default:
         return '購入できませんでした。もう一度お試しください';
     }
-  }
-
-  /// 法務リンクは既存の安全な案内（準備中 SnackBar）に従う。
-  void _legalPlaceholder(String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label は準備中です')),
-    );
   }
 
   /// Paywall 起点（reason 文字列）に応じた見出し・説明。
@@ -496,18 +491,26 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
           ),
           const SizedBox(height: 8),
 
-          // 利用規約 / プライバシー（既存の安全な案内に従う）
+          // 利用規約 / プライバシー / 特商法（本番の法務ページへ・PROD-5）
           Wrap(
             alignment: WrapAlignment.center,
             children: [
               TextButton(
-                onPressed: () => _legalPlaceholder('利用規約'),
+                onPressed: () =>
+                    context.push(RouteNames.legal, extra: LegalDoc.terms),
                 child: const Text('利用規約',
                     style: TextStyle(fontSize: 12)),
               ),
               TextButton(
-                onPressed: () => _legalPlaceholder('プライバシーポリシー'),
+                onPressed: () =>
+                    context.push(RouteNames.legal, extra: LegalDoc.privacy),
                 child: const Text('プライバシーポリシー',
+                    style: TextStyle(fontSize: 12)),
+              ),
+              TextButton(
+                onPressed: () =>
+                    context.push(RouteNames.legal, extra: LegalDoc.tokushoho),
+                child: const Text('特定商取引法に基づく表記',
                     style: TextStyle(fontSize: 12)),
               ),
             ],

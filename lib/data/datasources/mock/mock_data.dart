@@ -33,6 +33,10 @@ class MockData {
   /// 通知設定（Phase PROD-4・既定はすべて OFF）。
   NotificationSettings notificationSettings = const NotificationSettings();
 
+  /// 同意済みバージョン（Phase PROD-5・mock 検証用）。
+  String? consentedTermsVersion;
+  String? consentedPrivacyVersion;
+
   /// 管理者フラグ（Phase 5.29・モック/テスト用）。既定は一般ユーザー。
   bool isAdmin = false;
 

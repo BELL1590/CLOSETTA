@@ -243,7 +243,8 @@ void main() {
       expect(find.text('復元できる購入が見つかりませんでした'), findsOneWidget);
     });
 
-    testWidgets('利用規約・プライバシーは既存の準備中案内', (tester) async {
+    testWidgets('利用規約・プライバシー・特商法の導線がある（PROD-5）',
+        (tester) async {
       useRose();
       await pump(tester);
       await tester.scrollUntilVisible(
@@ -251,10 +252,11 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      expect(find.text('利用規約'), findsOneWidget);
       expect(find.text('プライバシーポリシー'), findsOneWidget);
-      await tester.tap(find.text('利用規約'));
-      await tester.pumpAndSettle();
-      expect(find.text('利用規約 は準備中です'), findsOneWidget);
+      expect(find.text('特定商取引法に基づく表記'), findsOneWidget);
+      // 準備中案内は廃止（本番の法務ページへ遷移する導線に置換）
+      expect(find.text('利用規約 は準備中です'), findsNothing);
     });
 
     testWidgets('自動更新・解約説明を表示する', (tester) async {

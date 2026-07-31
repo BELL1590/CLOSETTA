@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/providers.dart';
+import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_design_theme.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -12,6 +14,7 @@ import '../../../core/theme/color_tokens.dart';
 import '../../../core/utils/auth_error_log.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../domain/services/analytics_service.dart';
+import '../../legal/legal_content.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../widgets/social_login_buttons.dart';
 
@@ -167,12 +170,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
     final auth = ref.read(authRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
     final userRepo = ref.read(userRepositoryProvider);
+    final consent = ref.read(consentRepositoryProvider);
     final authController = ref.read(authControllerProvider.notifier);
     analytics.log(AppEvents.emailOtpVerifyStarted);
     try {
       await auth.verifyEmailOtp(email: _sentEmail, token: code);
       // ログイン方式に依らず public.users を整える（共通化・Phase 5.27）。
       await userRepo.ensureCurrentUserProfile();
+      // 続行＝規約・プライバシーへの同意（メール入力画面で明示）。
+      // 同意したバージョン・日時を保存（冪等・失敗しても導線は止めない）。
+      unawaited(consent.recordCurrentConsent());
       analytics.log(AppEvents.emailOtpVerified);
       // 新規/既存判定はメールではなく、プロフィールの onboarding 状態で行う
       // （AuthController.resolve → Router redirect が Onboarding/Home へ）。
@@ -472,8 +479,40 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
         Text('初めての方はアカウントが作成されます',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11, color: subText)),
+        const SizedBox(height: 8),
+        // 新規登録時の同意（§6）。タップで各法務ページを開ける。
+        _consentNotice(subText, colors),
       ],
     );
+  }
+
+  /// 「続けると規約・プライバシーに同意」の注意書き＋法務リンク（§6）。
+  Widget _consentNotice(Color color, ColorTokens? colors) {
+    final linkColor = colors?.primaryDark ?? AppColors.primaryDark;
+    final linkStyle = TextStyle(
+        fontSize: 11, color: linkColor, fontWeight: FontWeight.w600);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('続けると', style: TextStyle(fontSize: 11, color: color)),
+        GestureDetector(
+          onTap: () => _openLegal(LegalDoc.terms),
+          child: Text('利用規約', style: linkStyle),
+        ),
+        Text('と', style: TextStyle(fontSize: 11, color: color)),
+        GestureDetector(
+          onTap: () => _openLegal(LegalDoc.privacy),
+          child: Text('プライバシーポリシー', style: linkStyle),
+        ),
+        Text('に同意したものとみなします',
+            style: TextStyle(fontSize: 11, color: color)),
+      ],
+    );
+  }
+
+  void _openLegal(LegalDoc doc) {
+    context.push(RouteNames.legal, extra: doc);
   }
 
   // --- step: OTP 入力 ---
@@ -619,21 +658,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
       alignment: WrapAlignment.center,
       children: [
         TextButton(
-          onPressed: () => _legalPlaceholder('利用規約'),
+          onPressed: () => _openLegal(LegalDoc.terms),
           child: const Text('利用規約', style: TextStyle(fontSize: 12)),
         ),
         TextButton(
-          onPressed: () => _legalPlaceholder('プライバシーポリシー'),
+          onPressed: () => _openLegal(LegalDoc.privacy),
           child:
               const Text('プライバシーポリシー', style: TextStyle(fontSize: 12)),
         ),
       ],
-    );
-  }
-
-  void _legalPlaceholder(String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label は準備中です')),
     );
   }
 }

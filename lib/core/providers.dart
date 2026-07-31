@@ -34,6 +34,7 @@ import '../data/repositories/ad_reward_repository.dart';
 import '../domain/services/ads/ads_service.dart';
 import '../domain/services/ads/admob_ads_service.dart';
 import '../data/models/notification_settings.dart';
+import '../data/repositories/consent_repository.dart';
 import '../data/repositories/notification_settings_repository.dart';
 import '../data/repositories/push_token_repository.dart';
 import '../domain/services/push/fcm_push_service.dart';
@@ -63,6 +64,7 @@ import '../shared/services/signed_url_cache_service.dart';
 // ---------------- リポジトリ ----------------
 final authRepositoryProvider = Provider((_) => AuthRepository());
 final userRepositoryProvider = Provider((_) => UserRepository());
+final consentRepositoryProvider = Provider((_) => ConsentRepository());
 final wardrobeRepositoryProvider = Provider((_) => WardrobeRepository());
 final outfitRepositoryProvider = Provider((_) => OutfitRepository());
 final weatherRepositoryProvider = Provider((_) => WeatherRepository());

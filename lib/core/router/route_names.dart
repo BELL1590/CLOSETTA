@@ -23,6 +23,10 @@ class RouteNames {
   static const String purchaseMemoForm = '/purchase-memo-form';
   static const String paywall = '/paywall';
 
+  // 法務・問い合わせ（Phase PROD-5）
+  static const String legal = '/legal'; // extra: LegalDoc
+  static const String contact = '/contact';
+
   // 管理者専用（Phase 5.29・Settings からのみ遷移）
   static const String adminDashboard = '/settings/admin';
   static const String aiProviderAdmin = '/settings/admin/ai-provider';

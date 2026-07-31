@@ -194,18 +194,21 @@ void main() {
   });
 
   group('サポート・法務', () {
-    testWidgets('利用規約・プライバシーは既存の準備中案内', (tester) async {
+    testWidgets('利用規約・プライバシー・特商法・問い合わせの導線がある（PROD-5）',
+        (tester) async {
       useRose();
       await pump(tester);
       await tester.scrollUntilVisible(
-        find.text('利用規約'),
+        find.text('特定商取引法に基づく表記'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.text('利用規約'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('利用規約 は準備中です'), findsOneWidget);
+      expect(find.text('利用規約'), findsOneWidget);
+      expect(find.text('プライバシーポリシー'), findsOneWidget);
+      expect(find.text('特定商取引法に基づく表記'), findsOneWidget);
+      expect(find.text('お問い合わせ'), findsOneWidget);
+      // 準備中案内は廃止（本番の法務ページへ遷移する導線に置換）
+      expect(find.text('利用規約 は準備中です'), findsNothing);
     });
   });
 

@@ -1,0 +1,28 @@
+import 'legal_env.dart';
+
+/// 法務・問い合わせの設定（Phase PROD-5）。
+///
+/// 外部公開URL・問い合わせ先・同意バージョンを一元管理する。
+/// URL は .env / --dart-define で差し替え可能（未設定ならアプリ内の下書き本文を表示）。
+/// 本文（下書き）は `legal_content.dart` にあり、正式文面へ差し替えやすい構造。
+class LegalConfig {
+  /// 利用規約の公開URL（空ならアプリ内下書きを表示）。
+  static String get termsUrl => LegalEnv.termsUrl;
+
+  /// プライバシーポリシーの公開URL。
+  static String get privacyUrl => LegalEnv.privacyUrl;
+
+  /// 特定商取引法に基づく表記の公開URL。
+  static String get tokushohoUrl => LegalEnv.tokushohoUrl;
+
+  /// 問い合わせフォームのURL（任意。空ならメール導線のみ）。
+  static String get contactFormUrl => LegalEnv.contactFormUrl;
+
+  /// 問い合わせ先メールアドレス。
+  static String get contactEmail => LegalEnv.contactEmail;
+
+  /// 同意管理のバージョン（規約・プライバシーを更新したら上げる）。
+  /// この値が保存済みと異なるユーザーには再同意を促せる（保存は日時と共に行う）。
+  static String get termsVersion => LegalEnv.termsVersion;
+  static String get privacyVersion => LegalEnv.privacyVersion;
+}

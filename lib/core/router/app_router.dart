@@ -25,6 +25,9 @@ import '../../features/purchase_memo/screens/purchase_memo_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
 import '../../features/admin/screens/admin_dashboard_screen.dart';
 import '../../features/billing/screens/paywall_screen.dart';
+import '../../features/legal/legal_content.dart';
+import '../../features/legal/screens/contact_screen.dart';
+import '../../features/legal/screens/legal_document_screen.dart';
 import '../../features/admin/screens/admin_test_notification_screen.dart';
 import '../../features/settings/screens/ai_provider_admin_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
@@ -36,6 +39,10 @@ final GlobalKey<NavigatorState> _shellKey = GlobalKey<NavigatorState>();
 
 /// 認証必須の保護ルート判定で「公開」とみなすパス
 const _publicPaths = {RouteNames.splash, RouteNames.auth, RouteNames.onboarding};
+
+/// 認証状態に関わらず常に開けるパス（法務・問い合わせ・Phase PROD-5）。
+/// 認証前（同意リンク）からも、認証後（設定）からも到達できるようにする。
+const _alwaysAccessiblePaths = {RouteNames.legal, RouteNames.contact};
 
 /// 認証状態に応じて起動導線を制御する Router（Provider 化）。
 final routerProvider = Provider<GoRouter>((ref) {
@@ -51,6 +58,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final auth = ref.read(authControllerProvider);
       final loc = state.matchedLocation;
+
+      // 法務・問い合わせは認証状態に関わらず常に開ける（redirect しない）。
+      if (_alwaysAccessiblePaths.contains(loc)) return null;
 
       // 判定中は Splash を表示（Home を一瞬も見せない）
       if (auth is AuthLoading) {
@@ -116,6 +126,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (_, __) => const SettingsScreen(),
         ),
       ],
+    ),
+
+    // 法務・問い合わせ（Phase PROD-5・認証前後どちらからも開ける）
+    GoRoute(
+      path: RouteNames.legal,
+      parentNavigatorKey: _rootKey,
+      builder: (_, state) =>
+          LegalDocumentScreen(doc: (state.extra as LegalDoc?) ?? LegalDoc.terms),
+    ),
+    GoRoute(
+      path: RouteNames.contact,
+      parentNavigatorKey: _rootKey,
+      builder: (_, __) => const ContactScreen(),
     ),
 
     // フルスクリーン系（ルートナビゲータ）

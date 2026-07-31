@@ -16,6 +16,7 @@ import '../../../data/models/subscription_state.dart';
 import '../../../data/models/user_profile.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../admin/providers/admin_providers.dart';
+import '../../legal/legal_content.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
@@ -38,12 +39,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _restoring = false; // 購入復元中（二重押し防止・PROD-2）
   bool _grantingReward = false; // リワード付与テスト中（二重押し防止）
   bool _signingOut = false; // ログアウト中（多重実行防止・Rose確認ダイアログ用）
-
-  void _placeholder(String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label は準備中です')),
-    );
-  }
 
   String _regionLabel(UserProfile? u) {
     final pref = u?.prefecture;
@@ -148,7 +143,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('アカウントを削除しますか？'),
         content: const Text(
-            '登録した服、購入予定メモ、画像、利用履歴はすべて削除されます。\n'
+            'これはログアウトではなく「退会」です。\n'
+            'アカウント（メール認証情報）・プロフィール・登録した服・画像・'
+            '購入予定メモ・利用履歴・通知トークンはすべて削除されます。\n'
             'この操作は取り消せません。'),
         actions: [
           TextButton(
@@ -183,9 +180,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await auth.signOut();
       await authController.refresh();
     } catch (_) {
+      // 失敗しても安全に元の状態へ戻し、再試行できるようにする（§11）。
       if (!mounted) return;
-      messenger.showSnackBar(
-          const SnackBar(content: Text('アカウント削除に失敗しました')));
+      messenger.showSnackBar(const SnackBar(
+          content: Text(
+              'アカウント削除に失敗しました。通信状態を確認して、もう一度お試しください。')));
     } finally {
       if (mounted) setState(() => _deletingAccount = false);
     }
@@ -542,11 +541,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               children: [
                 _tile(Icons.description_outlined, '利用規約',
-                    onTap: () => _placeholder('利用規約')),
+                    onTap: () =>
+                        context.push(RouteNames.legal, extra: LegalDoc.terms)),
                 const Divider(height: 1),
                 _tile(Icons.privacy_tip_outlined, 'プライバシーポリシー',
                     subtitle: '正確な住所は保存しません',
-                    onTap: () => _placeholder('プライバシーポリシー')),
+                    onTap: () => context.push(RouteNames.legal,
+                        extra: LegalDoc.privacy)),
+                const Divider(height: 1),
+                _tile(Icons.receipt_long_outlined, '特定商取引法に基づく表記',
+                    onTap: () => context.push(RouteNames.legal,
+                        extra: LegalDoc.tokushoho)),
+                const Divider(height: 1),
+                _tile(Icons.mail_outline, 'お問い合わせ',
+                    onTap: () => context.push(RouteNames.contact)),
                 // 広告プライバシー設定（UMP が要求する地域のみ表示・PROD-3）
                 ...ref.watch(adPrivacyOptionsRequiredProvider).maybeWhen(
                       data: (required) => required
@@ -756,18 +764,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ]),
 
-          // サポート・法務（実装済みの導線のみ。問い合わせ等は未実装のため非表示）
+          // サポート・法務（Phase PROD-5）
           _roseSection(colors, 'サポート・法務', [
             _roseTile(colors,
                 icon: Icons.description_outlined,
                 title: '利用規約',
-                onTap: () => _placeholder('利用規約')),
+                onTap: () =>
+                    context.push(RouteNames.legal, extra: LegalDoc.terms)),
             const Divider(height: 1),
             _roseTile(colors,
                 icon: Icons.privacy_tip_outlined,
                 title: 'プライバシーポリシー',
                 subtitle: '正確な住所は保存しません',
-                onTap: () => _placeholder('プライバシーポリシー')),
+                onTap: () =>
+                    context.push(RouteNames.legal, extra: LegalDoc.privacy)),
+            const Divider(height: 1),
+            _roseTile(colors,
+                icon: Icons.receipt_long_outlined,
+                title: '特定商取引法に基づく表記',
+                onTap: () =>
+                    context.push(RouteNames.legal, extra: LegalDoc.tokushoho)),
+            const Divider(height: 1),
+            _roseTile(colors,
+                icon: Icons.mail_outline,
+                title: 'お問い合わせ',
+                onTap: () => context.push(RouteNames.contact)),
             // 広告プライバシー設定（UMP が要求する地域のみ表示・PROD-3）
             ...ref.watch(adPrivacyOptionsRequiredProvider).maybeWhen(
                   data: (required) => required

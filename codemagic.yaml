@@ -265,6 +265,7 @@ workflows:
           python3 - <<'PY'
           import json
           import os
+          import re
           from pathlib import Path
 
           required = (
@@ -272,6 +273,19 @@ workflows:
               "SUPABASE_ANON_KEY",
               "IOS_GOOGLE_CLIENT_ID",
               "GOOGLE_SERVER_CLIENT_ID",
+              # 法務（PROD-5.1）: 問い合わせ先は本番で必須
+              "CONTACT_EMAIL",
+              "LEGAL_TERMS_VERSION",
+              "LEGAL_PRIVACY_VERSION",
+          )
+
+          # 空を許可する（未設定ならアプリ内の下書き本文にフォールバック）。
+          # 設定されている場合のみ https 形式を検証する。
+          optional_urls = (
+              "LEGAL_TERMS_URL",
+              "LEGAL_PRIVACY_URL",
+              "LEGAL_TOKUSHOHO_URL",
+              "CONTACT_FORM_URL",
           )
 
           missing = [key for key in required if not os.environ.get(key)]
@@ -281,12 +295,34 @@ workflows:
                   + ", ".join(missing)
               )
 
+          # CONTACT_EMAIL はリリースビルドで空・架空値を許可しない。
+          contact_email = os.environ["CONTACT_EMAIL"].strip()
+          if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", contact_email):
+              raise SystemExit("CONTACT_EMAIL is not a valid email address")
+          placeholder_domains = {
+              "example.com",
+              "example.org",
+              "example.net",
+              "test.com",
+              "localhost",
+              "closetta.app",
+          }
+          if contact_email.split("@")[-1].lower() in placeholder_domains:
+              raise SystemExit(
+                  "CONTACT_EMAIL must not use a placeholder domain"
+              )
+
+          defines = {key: os.environ[key].strip() for key in required}
+
+          for key in optional_urls:
+              value = (os.environ.get(key) or "").strip()
+              if value and not value.startswith("https://"):
+                  raise SystemExit(f"{key} must start with https://")
+              defines[key] = value
+
           output = Path(os.environ["CM_BUILD_DIR"]) / ".closetta_dart_defines.json"
           output.write_text(
-              json.dumps(
-                  {key: os.environ[key].strip() for key in required},
-                  ensure_ascii=False,
-              ),
+              json.dumps(defines, ensure_ascii=False),
               encoding="utf-8",
           )
           print("Dart defines JSON created")

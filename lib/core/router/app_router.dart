@@ -26,6 +26,7 @@ import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
 import '../../features/admin/screens/admin_dashboard_screen.dart';
 import '../../features/billing/screens/paywall_screen.dart';
 import '../../features/legal/legal_content.dart';
+import '../../features/legal/screens/consent_screen.dart';
 import '../../features/legal/screens/contact_screen.dart';
 import '../../features/legal/screens/legal_document_screen.dart';
 import '../../features/admin/screens/admin_test_notification_screen.dart';
@@ -72,6 +73,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       // ログイン済み
       final a = auth as Authenticated;
+      // 未同意・旧バージョンなら、ホーム/オンボーディングより先に同意画面へ
+      // （認証方式に依らず適用・既存ユーザーも対象・PROD-5.1）。
+      if (a.consentRequired) {
+        return loc == RouteNames.consent ? null : RouteNames.consent;
+      }
+      if (loc == RouteNames.consent) return RouteNames.home;
       if (!a.onboardingCompleted) {
         return loc == RouteNames.onboarding ? null : RouteNames.onboarding;
       }
@@ -139,6 +146,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       path: RouteNames.contact,
       parentNavigatorKey: _rootKey,
       builder: (_, __) => const ContactScreen(),
+    ),
+    GoRoute(
+      path: RouteNames.consent,
+      parentNavigatorKey: _rootKey,
+      builder: (_, __) => const ConsentScreen(),
     ),
 
     // フルスクリーン系（ルートナビゲータ）

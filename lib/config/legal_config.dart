@@ -25,4 +25,29 @@ class LegalConfig {
   /// この値が保存済みと異なるユーザーには再同意を促せる（保存は日時と共に行う）。
   static String get termsVersion => LegalEnv.termsVersion;
   static String get privacyVersion => LegalEnv.privacyVersion;
+
+  /// リリースビルドとして不備がある設定を列挙する（空なら問題なし）。
+  /// 起動時のログ確認と CI/テストでの検証に使う（アプリは落とさない）。
+  static List<String> releaseConfigIssues() {
+    final issues = <String>[];
+    if (!LegalEnv.isValidContactEmail(contactEmail)) {
+      issues.add('CONTACT_EMAIL が未設定または不正です');
+    }
+    for (final e in {
+      'LEGAL_TERMS_URL': termsUrl,
+      'LEGAL_PRIVACY_URL': privacyUrl,
+      'LEGAL_TOKUSHOHO_URL': tokushohoUrl,
+      'CONTACT_FORM_URL': contactFormUrl,
+    }.entries) {
+      // 空は許可（アプリ内下書きを表示）。設定時は https 必須。
+      if (!LegalEnv.isValidLegalUrl(e.value)) {
+        issues.add('${e.key} は https 形式で指定してください');
+      }
+    }
+    if (termsVersion.trim().isEmpty) issues.add('LEGAL_TERMS_VERSION が空です');
+    if (privacyVersion.trim().isEmpty) {
+      issues.add('LEGAL_PRIVACY_VERSION が空です');
+    }
+    return issues;
+  }
 }

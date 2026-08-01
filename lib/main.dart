@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app.dart';
 import 'config/env.dart';
 import 'config/firebase_options_env.dart';
+import 'config/legal_config.dart';
 import 'core/providers.dart';
 import 'data/datasources/supabase/supabase_client_provider.dart';
 import 'domain/services/analytics_service.dart';
@@ -54,6 +55,12 @@ Future<void> main() async {
   } catch (_) {
     // 補助キャッシュのため、失敗しても標準スキンで起動継続。
   }
+  // 法務・問い合わせ設定の不備を起動時に検出してログに出す（PROD-5.1）。
+  // アプリは落とさない（CI 側でもビルド前に検証する）。
+  for (final issue in LegalConfig.releaseConfigIssues()) {
+    debugPrint('[legal-config] $issue');
+  }
+
   container.read(analyticsServiceProvider).log(AppEvents.appOpen);
 
   runApp(

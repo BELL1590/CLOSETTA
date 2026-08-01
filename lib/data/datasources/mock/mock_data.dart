@@ -1,3 +1,4 @@
+import '../../../config/legal_config.dart';
 import '../../models/ai_suggestion.dart';
 import '../../models/credit_balance.dart';
 import '../../models/notification_settings.dart';
@@ -33,9 +34,11 @@ class MockData {
   /// 通知設定（Phase PROD-4・既定はすべて OFF）。
   NotificationSettings notificationSettings = const NotificationSettings();
 
-  /// 同意済みバージョン（Phase PROD-5・mock 検証用）。
-  String? consentedTermsVersion;
-  String? consentedPrivacyVersion;
+  /// 同意済みバージョン（Phase PROD-5 / 5.1・mock 検証用）。
+  /// mock の既定ユーザーは「同意済みの既存ユーザー」とする（開発・テストで
+  /// 毎回同意画面を挟まないため）。同意フローの検証時は null を設定する。
+  String? consentedTermsVersion = LegalConfig.termsVersion;
+  String? consentedPrivacyVersion = LegalConfig.privacyVersion;
 
   /// 管理者フラグ（Phase 5.29・モック/テスト用）。既定は一般ユーザー。
   bool isAdmin = false;

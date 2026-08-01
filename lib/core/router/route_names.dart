@@ -26,6 +26,7 @@ class RouteNames {
   // 法務・問い合わせ（Phase PROD-5）
   static const String legal = '/legal'; // extra: LegalDoc
   static const String contact = '/contact';
+  static const String consent = '/consent';
 
   // 管理者専用（Phase 5.29・Settings からのみ遷移）
   static const String adminDashboard = '/settings/admin';

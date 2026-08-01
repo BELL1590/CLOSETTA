@@ -170,16 +170,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
     final auth = ref.read(authRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
     final userRepo = ref.read(userRepositoryProvider);
-    final consent = ref.read(consentRepositoryProvider);
     final authController = ref.read(authControllerProvider.notifier);
     analytics.log(AppEvents.emailOtpVerifyStarted);
     try {
       await auth.verifyEmailOtp(email: _sentEmail, token: code);
       // ログイン方式に依らず public.users を整える（共通化・Phase 5.27）。
       await userRepo.ensureCurrentUserProfile();
-      // 続行＝規約・プライバシーへの同意（メール入力画面で明示）。
-      // 同意したバージョン・日時を保存（冪等・失敗しても導線は止めない）。
-      unawaited(consent.recordCurrentConsent());
+      // 同意の判定・保存は AuthController の共通 post-auth 処理が担う
+      // （メールOTP / Google / Apple で重複実装しない・PROD-5.1）。
       analytics.log(AppEvents.emailOtpVerified);
       // 新規/既存判定はメールではなく、プロフィールの onboarding 状態で行う
       // （AuthController.resolve → Router redirect が Onboarding/Home へ）。

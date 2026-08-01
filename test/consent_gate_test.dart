@@ -103,6 +103,33 @@ void main() {
     });
   });
 
+  group('認証方式別（Google / Apple / メールOTP のいずれでも表示）', () {
+    // どの方式でも post-auth は AuthController.resolve() に集約されるため、
+    // 「認証成功 → resolve」の結果が方式に依らず同一であることを確認する。
+    for (final method in ['google', 'apple', 'email_otp']) {
+      test('$method の新規ユーザーは同意画面が必要', () async {
+        final repo = _StubAuthRepository(userId: 'new-$method');
+        final c = containerFor(repo);
+        c.read(authControllerProvider);
+        await c.read(authControllerProvider.notifier).resolve();
+        expect(
+            (c.read(authControllerProvider) as Authenticated).consentRequired,
+            isTrue,
+            reason: method);
+      });
+    }
+
+    test('セッション復元（既存ユーザー・同意済み）はスキップ', () async {
+      MockData.instance.consentedTermsVersion = LegalConfig.termsVersion;
+      MockData.instance.consentedPrivacyVersion = LegalConfig.privacyVersion;
+      final c = containerFor(_StubAuthRepository(userId: 'restored'));
+      c.read(authControllerProvider);
+      await c.read(authControllerProvider.notifier).resolve();
+      expect((c.read(authControllerProvider) as Authenticated).consentRequired,
+          isFalse);
+    });
+  });
+
   group('ConsentStatus', () {
     test('片方だけ未同意でも needsConsent', () {
       expect(

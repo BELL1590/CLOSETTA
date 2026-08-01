@@ -478,33 +478,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11, color: subText)),
         const SizedBox(height: 8),
-        // 新規登録時の同意（§6）。タップで各法務ページを開ける。
-        _consentNotice(subText, colors),
-      ],
-    );
-  }
-
-  /// 「続けると規約・プライバシーに同意」の注意書き＋法務リンク（§6）。
-  Widget _consentNotice(Color color, ColorTokens? colors) {
-    final linkColor = colors?.primaryDark ?? AppColors.primaryDark;
-    final linkStyle = TextStyle(
-        fontSize: 11, color: linkColor, fontWeight: FontWeight.w600);
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text('続けると', style: TextStyle(fontSize: 11, color: color)),
-        GestureDetector(
-          onTap: () => _openLegal(LegalDoc.terms),
-          child: Text('利用規約', style: linkStyle),
-        ),
-        Text('と', style: TextStyle(fontSize: 11, color: color)),
-        GestureDetector(
-          onTap: () => _openLegal(LegalDoc.privacy),
-          child: Text('プライバシーポリシー', style: linkStyle),
-        ),
-        Text('に同意したものとみなします',
-            style: TextStyle(fontSize: 11, color: color)),
+        // 同意の取得は認証後の必須同意画面で行う（みなし同意にしない・PROD-5.1）。
+        Text('利用規約とプライバシーポリシーは登録時にご確認いただきます',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, color: subText)),
       ],
     );
   }

@@ -26,7 +26,7 @@ import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
 import '../../features/admin/screens/admin_dashboard_screen.dart';
 import '../../features/billing/screens/paywall_screen.dart';
 import '../../features/legal/legal_content.dart';
-import '../../features/legal/screens/consent_screen.dart';
+import '../../features/legal/screens/legal_consent_screen.dart';
 import '../../features/legal/screens/contact_screen.dart';
 import '../../features/legal/screens/legal_document_screen.dart';
 import '../../features/admin/screens/admin_test_notification_screen.dart';
@@ -150,7 +150,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     GoRoute(
       path: RouteNames.consent,
       parentNavigatorKey: _rootKey,
-      builder: (_, __) => const ConsentScreen(),
+      builder: (_, __) => const LegalConsentScreen(),
     ),
 
     // フルスクリーン系（ルートナビゲータ）

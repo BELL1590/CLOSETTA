@@ -89,7 +89,7 @@ void main() {
     // 既存画像は WardrobeImage で解決・表示される（プレースホルダーのままにしない）。
     expect(find.byType(WardrobeImage), findsWidgets);
     // 「写真を追加」プレースホルダー文言は出ない。
-    expect(find.text('写真を追加'), findsNothing);
+    expect(find.text('アイテムの写真を追加'), findsNothing);
   });
 
   testWidgets('新規登録では画像プレビューは WardrobeImage を出さない', (tester) async {
@@ -98,6 +98,6 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byType(WardrobeImage), findsNothing);
-    expect(find.text('写真を追加'), findsOneWidget);
+    expect(find.text('アイテムの写真を追加'), findsOneWidget);
   });
 }

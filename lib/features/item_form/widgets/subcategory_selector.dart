@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
-import '../../../shared/data/wardrobe_taxonomy.dart';
 
-/// サブカテゴリ選択（Phase 5.19）。
-/// - 大カテゴリに紐づくサブカテゴリ候補から選ぶ（自由記述は不可）。
+import '../../../core/theme/closetta_brand.dart';
+import '../../../shared/data/wardrobe_taxonomy.dart';
+import 'item_form_parts.dart';
+
+/// サブカテゴリ選択（Phase UI-3 §8.2）。
+///
+/// - 選択中の大カテゴリ配下の候補だけをピル型チップで表示する。
 /// - 「未設定」を許可（value=null）。
-/// - 既存データの未知の値は「○○（その他）」として表示し、消さない。
+/// - 既存データの未知の値は「○○（その他）」として残し、消さない。
+/// - サブカテゴリを持たないカテゴリでは案内文だけを出す。
 class SubcategorySelector extends StatelessWidget {
   final String mainCategory;
   final String? value;
@@ -17,27 +22,47 @@ class SubcategorySelector extends StatelessWidget {
     required this.onChanged,
   });
 
+  static const noneKey = Key('itemFormSubcategory:none');
+  static Key chipKey(String sub) => Key('itemFormSubcategory:$sub');
+
   @override
   Widget build(BuildContext context) {
     final options = WardrobeTaxonomy.subcategoriesOf(mainCategory);
+    if (options.isEmpty) {
+      return const Text(
+        'このカテゴリにはサブカテゴリがありません',
+        style: TextStyle(fontSize: 12, color: ClosettaBrand.textSecondary),
+      );
+    }
     final values = options.map((o) => o.value).toList();
     final hasUnknown =
         value != null && value!.isNotEmpty && !values.contains(value);
 
-    return DropdownButtonFormField<String?>(
-      // 大カテゴリ・選択値が変わったら FormField を作り直して確実に同期する。
-      key: ValueKey('sub-$mainCategory-$value'),
-      initialValue: value,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: 'サブカテゴリ'),
-      items: [
-        const DropdownMenuItem<String?>(value: null, child: Text('未設定')),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        ClosettaOptionChip(
+          key: noneKey,
+          label: '未設定',
+          selected: value == null,
+          onTap: () => onChanged(null),
+        ),
         for (final o in options)
-          DropdownMenuItem<String?>(value: o.value, child: Text(o.label)),
+          ClosettaOptionChip(
+            key: chipKey(o.value),
+            label: o.label,
+            selected: value == o.value,
+            onTap: () => onChanged(o.value),
+          ),
         if (hasUnknown)
-          DropdownMenuItem<String?>(value: value, child: Text('$value（その他）')),
+          ClosettaOptionChip(
+            key: chipKey(value!),
+            label: '$value（その他）',
+            selected: true,
+            onTap: () => onChanged(value),
+          ),
       ],
-      onChanged: onChanged,
     );
   }
 }

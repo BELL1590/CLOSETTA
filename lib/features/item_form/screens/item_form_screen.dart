@@ -10,7 +10,8 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/category_constants.dart';
 import '../../../core/providers.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/closetta_brand.dart';
+import '../../../core/theme/design_tokens.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/usage_summary.dart';
@@ -20,16 +21,14 @@ import '../../../shared/services/image_compression_service.dart';
 import '../../../shared/services/image_pick_service.dart';
 import '../../../shared/services/wardrobe_image_storage_service.dart';
 import '../../../domain/services/analytics_service.dart';
-import '../../../shared/widgets/app_button.dart';
-import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/app_chip.dart';
 import '../../../shared/data/wardrobe_taxonomy.dart';
-import '../../../shared/widgets/app_text_field.dart';
+import '../../../shared/widgets/closetta_components.dart';
 import '../../../shared/widgets/wardrobe_image.dart';
 import '../models/ai_image_tagging_candidate.dart';
 import '../widgets/ai_image_tagging_button.dart';
 import '../widgets/ai_tagging_candidate_preview.dart';
 import '../widgets/category_selector.dart';
+import '../widgets/item_form_parts.dart';
 import '../widgets/price_input_field.dart';
 import '../widgets/subcategory_selector.dart';
 import '../widgets/weather_tag_selector.dart';
@@ -131,57 +130,117 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     super.dispose();
   }
 
-  /// 画像追加/変更：取得元（写真/カメラ）と削除を選ぶシートを出す。
+  /// 画像追加/変更：取得元（写真/カメラ）と削除を選ぶシートを出す（§5.2）。
   Future<void> _showImageSourceSheet() async {
     final canDelete = _isEdit && _hasExistingImage && !_imageCleared;
+    final hasPhoto =
+        (_hasExistingImage && !_imageCleared) || _pickedImage != null;
     await showModalBottomSheet<void>(
       context: context,
+      backgroundColor: ClosettaBrand.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+            top: Radius.circular(DesignTokens.modalRadius)),
+      ),
       builder: (sheetCtx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                (_hasExistingImage && !_imageCleared) ? '画像を変更' : '画像を追加',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+            // ドラッグハンドル
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(top: 12, bottom: 8),
+              decoration: BoxDecoration(
+                color: ClosettaBrand.border,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined,
-                  color: AppColors.primaryDark),
-              title: const Text('写真から選ぶ'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  hasPhoto ? '写真を変更' : '写真を追加',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: ClosettaBrand.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+            _sheetTile(
+              icon: Icons.photo_library_outlined,
+              label: '写真から選ぶ',
               onTap: () {
                 Navigator.pop(sheetCtx);
                 _pick(ImagePickSource.gallery);
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined,
-                  color: AppColors.primaryDark),
-              title: const Text('カメラで撮る'),
+            _sheetTile(
+              icon: Icons.photo_camera_outlined,
+              label: 'カメラで撮る',
               onTap: () {
                 Navigator.pop(sheetCtx);
                 _pick(ImagePickSource.camera);
               },
             ),
             if (canDelete)
-              ListTile(
-                leading:
-                    const Icon(Icons.delete_outline, color: AppColors.warning),
-                title: const Text('画像を削除',
-                    style: TextStyle(color: AppColors.warning)),
+              _sheetTile(
+                icon: Icons.delete_outline,
+                label: '画像を削除',
+                danger: true,
                 onTap: () {
                   Navigator.pop(sheetCtx);
                   _confirmRemoveImage();
                 },
               ),
-            ListTile(
-              leading: const Icon(Icons.close, color: AppColors.textSub),
-              title: const Text('キャンセル'),
+            _sheetTile(
+              icon: Icons.close,
+              label: 'キャンセル',
+              muted: true,
               onTap: () => Navigator.pop(sheetCtx),
             ),
             const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 画像シートの項目（タップ領域48px以上）。
+  Widget _sheetTile({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool danger = false,
+    bool muted = false,
+  }) {
+    final color = danger
+        ? ClosettaDangerButton.danger
+        : (muted ? ClosettaBrand.textSecondary : ClosettaBrand.primary);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: danger
+                      ? ClosettaDangerButton.danger
+                      : ClosettaBrand.textPrimary,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -230,8 +289,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
               child: const Text('キャンセル')),
           TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child:
-                  const Text('削除', style: TextStyle(color: AppColors.warning))),
+              child: const Text('削除',
+                  style: TextStyle(color: ClosettaDangerButton.danger))),
         ],
       ),
     );
@@ -509,14 +568,17 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
           'total_ms=${totalSw.elapsedMilliseconds}');
       if (mounted) context.pop();
     } catch (e) {
+      final isImageError =
+          e is ImageCompressionException || e is WardrobeImageUploadException;
+      // 詳細は種別のみログへ（Token・メール・画像パス・署名URL・入力全文は出さない）
+      debugPrint('[item-form] 保存失敗 kind=${isImageError ? 'image' : 'other'} '
+          'type=${e.runtimeType}');
       if (mounted) {
-        final isImageError =
-            e is ImageCompressionException || e is WardrobeImageUploadException;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(isImageError
-                ? '画像の保存に失敗しました。通信状態を確認してもう一度お試しください。'
-                : '保存に失敗しました: $e'),
+                ? '画像を保存できませんでした。通信状態を確認して、もう一度お試しください。'
+                : '保存できませんでした。通信状態を確認して、もう一度お試しください。'),
           ),
         );
       }
@@ -527,158 +589,278 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'アイテムを編集' : 'アイテムを追加')),
-      bottomNavigationBar: Padding(
-        padding: EdgeInsets.fromLTRB(
-            16, 8, 16, MediaQuery.of(context).padding.bottom + 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 保存中の段階表示（体感遅延の軽減・Phase 5.33）
-            if (_saving)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(_saveStage,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSub)),
-              ),
-            AppButton(
-              // 保存中はボタンに段階表示。loading:_saving で disabled（二重送信防止）
-              label: _saving ? _saveStage : (_isEdit ? '更新する' : '登録する'),
-              loading: _saving,
-              onPressed: _save,
-            ),
-          ],
+    const tokens = DesignTokens.brand;
+    return PopScope(
+      // 保存中の戻る操作による事故を防ぐ（保存処理中だけ無効化）。
+      canPop: !_saving,
+      child: Scaffold(
+        backgroundColor: ClosettaBrand.background,
+        bottomNavigationBar: ClosettaFormBottomBar(
+          label: _isEdit ? '変更を保存' : 'アイテムを登録',
+          semanticsLabel: _isEdit ? 'アイテムの変更を保存' : 'アイテムを登録',
+          loading: _saving,
+          stageMessage: _saveStage,
+          onPressed: _save,
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          GestureDetector(
-            onTap: _showImageSourceSheet,
-            child: AppCard(
-              child: AspectRatio(
-                aspectRatio: 1.6,
-                child: _pickedImage != null
-                    // 1) 新しく選択したローカル画像
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.file(_pickedImage!, fit: BoxFit.cover),
-                      )
-                    // 2) 編集時：既存の登録画像を表示（storagePath→signed URL /
-                    //    imageUrl / imageLocalPath を WardrobeImage が解決）
-                    : (_isEdit && _hasExistingImage && !_imageCleared)
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child:
-                                WardrobeImage(item: widget.item!, radius: 12),
-                          )
-                        // 3) それ以外：写真追加/変更のプレースホルダー
-                        : Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.add_a_photo_outlined,
-                                  size: 40, color: AppColors.accent),
-                              const SizedBox(height: 8),
-                              Text(
-                                  (_hasExistingImage && !_imageCleared)
-                                      ? '写真を変更'
-                                      : '写真を追加',
-                                  style: const TextStyle(
-                                      color: AppColors.textSub)),
-                            ],
-                          ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ClosettaScreenHeader(
+                title: _isEdit ? 'アイテムを編集' : 'アイテムを追加',
+                // 保存中は戻れない（PopScope と揃える）。
+                onBack: _saving ? null : () => context.pop(),
               ),
-            ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                      tokens.screenPadding, 8, tokens.screenPadding, 32),
+                  children: [
+                    _photoSection(),
+                    if (_pickedImage != null) ...[
+                      SizedBox(height: tokens.sectionGap),
+                      ItemFormSection(
+                        title: 'AI入力補助',
+                        child: AiImageTaggingButton(
+                          hasImage: _pickedImage != null,
+                          loading: _tagging,
+                          onPressed: _analyzeImage,
+                        ),
+                      ),
+                    ],
+                    SizedBox(height: tokens.sectionGap),
+                    ItemFormSection(
+                      title: '基本情報',
+                      child: Column(
+                        children: [
+                          ItemFormField(
+                            label: 'アイテム名',
+                            controller: _name,
+                            hint: '例：白のリネンブラウス',
+                          ),
+                          const SizedBox(height: 12),
+                          ItemFormField(
+                            label: '色',
+                            controller: _color,
+                            hint: '例：アイボリー',
+                          ),
+                          const SizedBox(height: 12),
+                          ItemFormField(
+                            label: '柄',
+                            controller: _pattern,
+                            hint: '例：無地',
+                          ),
+                          const SizedBox(height: 12),
+                          ItemFormField(
+                            label: '素材',
+                            controller: _material,
+                            hint: '例：リネン',
+                          ),
+                          const SizedBox(height: 12),
+                          ItemFormField(label: 'ブランド', controller: _brand),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: tokens.sectionGap),
+                    ItemFormSection(
+                      title: 'カテゴリ',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          CategorySelector(
+                            value: _mainCategory,
+                            onChanged: (v) => setState(() {
+                              _mainCategory = v;
+                              // 新カテゴリに属さないサブカテゴリはリセットする。
+                              if (!WardrobeTaxonomy.isKnownSubcategory(
+                                  v, _subCategory)) {
+                                _subCategory = null;
+                              }
+                            }),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'サブカテゴリ',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: ClosettaBrand.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SubcategorySelector(
+                            mainCategory: _mainCategory,
+                            value: _subCategory,
+                            onChanged: (v) => setState(() => _subCategory = v),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: tokens.sectionGap),
+                    ItemFormSection(
+                      title: 'いつ着る？',
+                      description: 'コーデ提案の参考情報として使用します',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _FieldLabel('季節'),
+                          ClosettaOptionChips(
+                            options: AppConstants.seasons,
+                            isSelected: _seasons.contains,
+                            onTap: (o) => setState(() => _seasons.contains(o)
+                                ? _seasons.remove(o)
+                                : _seasons.add(o)),
+                          ),
+                          const SizedBox(height: 16),
+                          const _FieldLabel('シーン'),
+                          ClosettaOptionChips(
+                            options: AppConstants.scenes,
+                            isSelected: _scenes.contains,
+                            onTap: (o) => setState(() => _scenes.contains(o)
+                                ? _scenes.remove(o)
+                                : _scenes.add(o)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: tokens.sectionGap),
+                    ItemFormSection(
+                      title: '購入・管理情報',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _FieldLabel('状態'),
+                          ClosettaOptionChips(
+                            options: AppConstants.conditions,
+                            isSelected: (o) => _condition == o,
+                            onTap: (o) => setState(() => _condition = o),
+                          ),
+                          const SizedBox(height: 16),
+                          PriceInputField(controller: _price),
+                          const SizedBox(height: 12),
+                          ItemFormField(
+                            label: '購入したお店・メモ',
+                            controller: _store,
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: tokens.sectionGap),
+                    ItemFormSection(
+                      title: 'アイテムの特徴',
+                      description: '天気やシーンに合った提案の参考にします',
+                      child: WeatherTagSelector(
+                          state: _tags, onChanged: () => setState(() {})),
+                    ),
+                    SizedBox(height: tokens.sectionGap),
+                    ItemFormSection(
+                      title: 'メモ',
+                      child: ItemFormField(
+                        label: 'メモ',
+                        controller: _memo,
+                        hint: 'サイズ感や合わせ方などをメモ',
+                        maxLines: 4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          // 画像削除は画像エリアのシート内（_showImageSourceSheet）から行う
-          if (_imageCleared)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text('保存すると画像を削除します',
-                  style: TextStyle(color: AppColors.warning, fontSize: 12)),
-            ),
-          const SizedBox(height: 16),
-
-          // AI画像タグ付け（Phase 5.32・クレジット非消費の登録補助）
-          AiImageTaggingButton(
-            hasImage: _pickedImage != null,
-            loading: _tagging,
-            onPressed: _analyzeImage,
-          ),
-          const SizedBox(height: 16),
-
-          AppTextField(label: 'アイテム名', controller: _name, hint: '例: 白シャツ'),
-          const SizedBox(height: 12),
-          CategorySelector(
-              value: _mainCategory,
-              onChanged: (v) => setState(() {
-                    _mainCategory = v;
-                    // 新カテゴリに属さないサブカテゴリはリセットする。
-                    if (!WardrobeTaxonomy.isKnownSubcategory(v, _subCategory)) {
-                      _subCategory = null;
-                    }
-                  })),
-          const SizedBox(height: 12),
-          SubcategorySelector(
-            mainCategory: _mainCategory,
-            value: _subCategory,
-            onChanged: (v) => setState(() => _subCategory = v),
-          ),
-          const SizedBox(height: 12),
-          AppTextField(label: '色', controller: _color, hint: '例: 白'),
-          const SizedBox(height: 12),
-          AppTextField(label: '柄', controller: _pattern),
-          const SizedBox(height: 12),
-          AppTextField(label: '素材', controller: _material),
-          const SizedBox(height: 16),
-
-          const SectionTitle('季節'),
-          MultiSelectChips(
-            options: AppConstants.seasons,
-            selected: _seasons,
-            onToggle: (o) => setState(() =>
-                _seasons.contains(o) ? _seasons.remove(o) : _seasons.add(o)),
-          ),
-          const SizedBox(height: 16),
-          const SectionTitle('シーン'),
-          MultiSelectChips(
-            options: AppConstants.scenes,
-            selected: _scenes,
-            onToggle: (o) => setState(
-                () => _scenes.contains(o) ? _scenes.remove(o) : _scenes.add(o)),
-          ),
-          const SizedBox(height: 16),
-
-          AppTextField(label: 'ブランド', controller: _brand),
-          const SizedBox(height: 12),
-          PriceInputField(controller: _price),
-          const SizedBox(height: 12),
-          AppTextField(label: '購入店舗メモ', controller: _store),
-          const SizedBox(height: 16),
-
-          const SectionTitle('新品 / 中古'),
-          SingleSelectChips(
-            options: AppConstants.conditions,
-            selected: _condition,
-            onSelect: (v) => setState(() => _condition = v ?? '新品'),
-          ),
-          const SizedBox(height: 16),
-
-          const SectionTitle('天候適性タグ'),
-          AppCard(
-            child: WeatherTagSelector(
-                state: _tags, onChanged: () => setState(() {})),
-          ),
-          const SizedBox(height: 12),
-          AppTextField(label: 'メモ', controller: _memo, maxLines: 3),
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }
 
-  // ---- CLOSETTA Rose 専用レイアウト（Phase UI-4）----
-  // 画像を主役に、入力をセクションカードで整理する。ロジックは共通。
+  /// 写真セクション（画面上部で最も大きく表示する・§5）。
+  Widget _photoSection() {
+    final hasPhoto =
+        _pickedImage != null || (_hasExistingImage && !_imageCleared);
+    final radius = BorderRadius.circular(22);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          label: hasPhoto ? 'アイテムの写真を変更' : 'アイテムの写真を追加',
+          child: GestureDetector(
+            onTap: _showImageSourceSheet,
+            child: AspectRatio(
+              aspectRatio: 4 / 5,
+              child: ClipRRect(
+                borderRadius: radius,
+                child: ColoredBox(
+                  color: ClosettaBrand.secondarySurface,
+                  child: _pickedImage != null
+                      // 1) 新しく選択したローカル画像
+                      ? Image.file(_pickedImage!, fit: BoxFit.cover)
+                      // 2) 編集時：既存の登録画像（WardrobeImage が解決）
+                      : (_isEdit && _hasExistingImage && !_imageCleared)
+                          ? WardrobeImage(item: widget.item!, radius: 0)
+                          // 3) それ以外：プレースホルダー
+                          : const Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.add_a_photo_outlined,
+                                      size: 40, color: ClosettaBrand.disabled),
+                                  SizedBox(height: 12),
+                                  Text('アイテムの写真を追加',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: ClosettaBrand.textPrimary,
+                                      )),
+                                  SizedBox(height: 4),
+                                  Text('写真があるとAIで入力を補助できます',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: ClosettaBrand.textSecondary)),
+                                ],
+                              ),
+                            ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        // 画像だけをタップ領域にせず、明示的な文言のボタンも置く。
+        ClosettaSecondaryButton(
+          label: hasPhoto ? '写真を変更' : '写真を選ぶ',
+          icon: Icons.photo_outlined,
+          onPressed: _showImageSourceSheet,
+        ),
+        if (_imageCleared)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('保存すると画像を削除します',
+                style: TextStyle(
+                    color: ClosettaDangerButton.danger, fontSize: 12)),
+          ),
+      ],
+    );
+  }
+}
+
+/// セクション内の小見出し。
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: ClosettaBrand.textPrimary,
+          ),
+        ),
+      );
 }

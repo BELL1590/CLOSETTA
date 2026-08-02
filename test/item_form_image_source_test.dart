@@ -34,9 +34,12 @@ void main() {
     await tester.pumpWidget(_app(const ItemFormScreen(item: item)));
     await tester.pumpAndSettle();
 
-    // 編集時は既存画像（WardrobeImage）が表示される。タップで選択シートを開く。
+    // 編集時は既存画像（WardrobeImage）が表示される。「写真を変更」で選択シートを開く。
     expect(find.byType(WardrobeImage), findsWidgets);
-    await tester.tap(find.byType(WardrobeImage).first);
+    await tester.scrollUntilVisible(find.text('写真を変更'), 120,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('写真を変更'));
     await tester.pumpAndSettle();
 
     expect(find.text('写真から選ぶ'), findsOneWidget);

@@ -199,7 +199,7 @@ void main() {
               hasImage: false, loading: false, onPressed: () {}),
         ),
       ));
-      expect(find.text('画像から候補を入力'), findsOneWidget);
+      expect(find.text('AIで情報を入力'), findsOneWidget);
       expect(find.text('画像を選ぶと候補入力を使えます'), findsOneWidget);
       final btn = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
       expect(btn.onPressed, isNull);
@@ -213,7 +213,7 @@ void main() {
               hasImage: true, loading: false, onPressed: () => pressed = true),
         ),
       ));
-      await tester.tap(find.text('画像から候補を入力'));
+      await tester.tap(find.text('AIで情報を入力'));
       expect(pressed, true);
 
       await tester.pumpWidget(MaterialApp(
@@ -264,7 +264,7 @@ void main() {
       expect(find.text('白いブラウス'), findsOneWidget);
       expect(find.text('アイテム登録枠 4 / 30点'), findsOneWidget);
 
-      await tester.tap(find.text('反映する'));
+      await tester.tap(find.text('候補を反映'));
       expect(applied, true);
       await tester.tap(find.text('キャンセル'));
       expect(cancelled, true);

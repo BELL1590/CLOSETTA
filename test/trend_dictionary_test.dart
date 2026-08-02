@@ -81,7 +81,8 @@ void main() {
   });
 
   group('候補プレビューのトレンド表示', () {
-    testWidgets('trendTags があるとトレンド行が出る', (tester) async {
+    // Phase UI-3 §6.2：trendTags は内部保持用のため一般ユーザーへは表示しない。
+    testWidgets('trendTags があってもプレビューには出さない（内部保持のみ）', (tester) async {
       const candidate = AiImageTaggingCandidate(
         category: 'トップス',
         trendTags: ['シアー素材', 'スポーツミックス'],
@@ -97,8 +98,10 @@ void main() {
           ),
         ),
       ));
-      expect(find.text('トレンド'), findsOneWidget);
-      expect(find.text('シアー素材 / スポーツミックス'), findsOneWidget);
+      expect(find.text('トレンド'), findsNothing);
+      expect(find.text('シアー素材 / スポーツミックス'), findsNothing);
+      // 候補自体は保持されている（保存時に trend_tags へ入る）
+      expect(candidate.trendTags, ['シアー素材', 'スポーツミックス']);
     });
 
     testWidgets('trendTags が空ならトレンド行は出ない', (tester) async {

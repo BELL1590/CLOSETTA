@@ -17,6 +17,7 @@ workflows:
         - supabase
         - ios_signing
         - google_oauth
+        - legal
       vars:
         BUNDLE_ID: "jp.closetta.app"
       flutter: stable

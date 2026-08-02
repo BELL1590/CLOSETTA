@@ -27,11 +27,14 @@ import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
 import '../../features/admin/screens/admin_dashboard_screen.dart';
 import '../../features/billing/screens/paywall_screen.dart';
 import '../../features/legal/legal_content.dart';
+import '../../features/legal/screens/ai_data_usage_screen.dart';
 import '../../features/legal/screens/legal_consent_screen.dart';
 import '../../features/legal/screens/contact_screen.dart';
 import '../../features/legal/screens/legal_document_screen.dart';
 import '../../features/admin/screens/admin_test_notification_screen.dart';
 import '../../features/settings/screens/ai_provider_admin_screen.dart';
+import '../../features/settings/screens/notification_settings_screen.dart';
+import '../../features/settings/screens/profile_settings_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
 import '../../shared/widgets/app_bottom_navigation.dart';
 import 'route_names.dart';
@@ -48,7 +51,14 @@ const _publicPaths = {
 
 /// 認証状態に関わらず常に開けるパス（法務・問い合わせ・Phase PROD-5）。
 /// 認証前（同意リンク）からも、認証後（設定）からも到達できるようにする。
-const _alwaysAccessiblePaths = {RouteNames.legal, RouteNames.contact};
+///
+/// AIデータ利用（UI-7 §16）は同意画面からの情報リンクでもあるため同じ扱いにする。
+/// 静的な説明ページのみで、ユーザーデータは一切表示しない。
+const _alwaysAccessiblePaths = {
+  RouteNames.legal,
+  RouteNames.contact,
+  RouteNames.aiDataUsage,
+};
 
 /// 認証状態に応じて起動導線を制御する Router（Provider 化）。
 final routerProvider = Provider<GoRouter>((ref) {
@@ -137,11 +147,32 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: RouteNames.diagnosis,
             builder: (_, __) => const DiagnosisScreen(),
           ),
-          GoRoute(
-            path: RouteNames.settings,
-            builder: (_, __) => const SettingsScreen(),
-          ),
         ],
+      ),
+
+      // 設定とその子画面（UI-7 §2）。
+      // ShellRoute の外＝下部ナビを出さないフルスクリーン。ホーム右上の歯車から
+      // push し、戻る操作でホームへ戻る。管理者ルート（/settings/admin...）とは
+      // 別々の GoRoute として完全一致で解決されるため競合しない。
+      GoRoute(
+        path: RouteNames.settings,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.profileSettings,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const ProfileSettingsScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.notificationSettings,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const NotificationSettingsScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.aiDataUsage,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const AiDataUsageScreen(),
       ),
 
       // 法務・問い合わせ（Phase PROD-5・認証前後どちらからも開ける）

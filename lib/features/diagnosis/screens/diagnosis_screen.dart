@@ -53,13 +53,8 @@ class DiagnosisScreen extends ConsumerWidget {
             premiumOnly: true,
             onTap: () => _premiumNotice(context),
           ),
-          // Phase 5.21：買い物前チェックは購入予定メモに一本化（独立カードは廃止）
-          DiagnosisMenuCard(
-            icon: Icons.note_alt_outlined,
-            title: '購入予定メモ',
-            subtitle: '気になるアイテムを保存して、買う前に本当に必要か見直せます。',
-            onTap: () => context.push(RouteNames.purchaseMemo),
-          ),
+          // Phase UI-7 §25：購入予定メモの導線はホーム「便利な機能」へ一本化した。
+          // ここに残っていた旧CTAは重複のため削除（診断機能自体は v1 非公開のまま）。
           const SizedBox(height: 4),
           _CostSummaryCard(),
         ],

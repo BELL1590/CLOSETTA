@@ -1,12 +1,14 @@
 import 'package:closetta/data/datasources/mock/mock_data.dart';
 import 'package:closetta/data/models/notification_settings.dart';
 import 'package:closetta/data/models/user_profile.dart';
-import 'package:closetta/features/settings/screens/settings_screen.dart';
+import 'package:closetta/features/settings/screens/notification_settings_screen.dart';
+import 'package:closetta/features/settings/widgets/notification_settings_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// PROD-4 §10/§13：通知設定（既定OFF・保存・Rose/standard・準備中の置換）。
+/// PROD-4 §10/§13：通知設定（既定OFF・保存・個別値の保持）。
+/// Phase UI-7 §10〜§12：通知は設定トップから分離した子画面に集約する。
 void main() {
   late UserProfile originalUser;
   late NotificationSettings originalSettings;
@@ -84,7 +86,7 @@ void main() {
       child: MaterialApp(
         home: MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-          child: const SettingsScreen(),
+          child: const NotificationSettingsScreen(),
         ),
       ),
     ));
@@ -99,45 +101,56 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  SwitchListTile switchOf(WidgetTester tester, String label) {
-    return tester.widget<SwitchListTile>(find.ancestor(
-      of: find.text(label),
-      matching: find.byType(SwitchListTile),
-    ));
+  Switch switchOf(WidgetTester tester, Key key) {
+    return tester.widget<Switch>(
+      find.descendant(of: find.byKey(key), matching: find.byType(Switch)),
+    );
   }
 
-  group('設定画面（standard）', () {
-    testWidgets('準備中スイッチが本番設定に置き換わり、既定はすべてOFF', (tester) async {
+  group('通知設定画面（UI-7 §10）', () {
+    testWidgets('全項目が並び、既定はすべてOFF', (tester) async {
       await pump(tester);
-      expect(find.text('天気・着用リマインド（準備中）'), findsNothing);
-      await tester.scrollUntilVisible(find.text('通知を受け取る'), 200,
-          scrollable: find.byType(Scrollable).first);
+      expect(find.text('通知設定'), findsOneWidget);
+      expect(find.text('準備中'), findsNothing);
       expect(find.text('通知を受け取る'), findsOneWidget);
       expect(find.text('朝のコーデ通知'), findsOneWidget);
       expect(find.text('着用記録リマインド'), findsOneWidget);
-      expect(find.text('おやすみ時間'), findsOneWidget);
-      expect(switchOf(tester, '通知を受け取る').value, isFalse);
-      expect(switchOf(tester, '朝のコーデ通知').value, isFalse);
-      expect(switchOf(tester, '着用記録リマインド').value, isFalse);
+      expect(find.text('運営からのお知らせ'), findsOneWidget);
+      expect(find.text('おやすみ時間'), findsWidgets);
+
+      expect(switchOf(tester, NotificationSettingsSection.masterKey).value,
+          isFalse);
+      expect(switchOf(tester, NotificationSettingsSection.dailyOutfitKey).value,
+          isFalse);
+      expect(switchOf(tester, NotificationSettingsSection.wearLogKey).value,
+          isFalse);
+    });
+
+    testWidgets('画面を開いただけでは OS 権限 prompt を出さない', (tester) async {
+      await pump(tester);
+      // mock の PushController は enable 時のみ権限を要求する。
+      // 表示だけでは「端末設定で通知が許可されていません」も出ない。
+      expect(find.text('端末設定で通知が許可されていません'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Master OFF の間は個別トグルが無効（値は保持）', (tester) async {
       MockData.instance.notificationSettings = const NotificationSettings(
-        dailyOutfitEnabled: true, // 個別設定値は保持されている（§13）
+        dailyOutfitEnabled: true, // 個別設定値は保持されている（§12）
       );
       await pump(tester);
-      await tester.scrollUntilVisible(find.text('朝のコーデ通知'), 200,
-          scrollable: find.byType(Scrollable).first);
-      expect(switchOf(tester, '朝のコーデ通知').onChanged, isNull);
-      expect(switchOf(tester, '朝のコーデ通知').value, isTrue);
+      final s = switchOf(tester, NotificationSettingsSection.dailyOutfitKey);
+      expect(s.onChanged, isNull);
+      expect(s.value, isTrue);
+      expect(find.text('Master をオフにしても、個別の設定内容は保存されたままです。'), findsOneWidget);
     });
 
     testWidgets('通知を受け取る ON → 保存される（mock は prompt なし）', (tester) async {
       await pump(tester);
       await tapTile(tester, '通知を受け取る');
       expect(MockData.instance.notificationSettings.masterEnabled, isTrue);
-      expect(switchOf(tester, '通知を受け取る').value, isTrue);
-      // OS 権限拒否の文言は出ない（Noop は unavailable・denied のみ表示）
+      expect(switchOf(tester, NotificationSettingsSection.masterKey).value,
+          isTrue);
       expect(find.text('端末設定で通知が許可されていません'), findsNothing);
     });
 
@@ -157,9 +170,22 @@ void main() {
       expect(find.text('21:00'), findsOneWidget);
 
       // おやすみ時間（既定 ON・22:00〜07:00・日付跨ぎ）
-      expect(find.text('22:00〜07:00 は通知しません'), findsOneWidget);
+      expect(find.text('設定した時間帯は通知しません'), findsOneWidget);
       expect(find.text('おやすみ開始'), findsOneWidget);
       expect(find.text('おやすみ終了'), findsOneWidget);
+      expect(find.text('22:00'), findsOneWidget);
+      expect(find.text('07:00'), findsOneWidget);
+    });
+
+    testWidgets('お知らせ通知も Master ON で切り替えられる', (tester) async {
+      MockData.instance.notificationSettings = const NotificationSettings(
+        masterEnabled: true,
+        announcementEnabled: false,
+      );
+      await pump(tester);
+      await tapTile(tester, '運営からのお知らせ');
+      expect(
+          MockData.instance.notificationSettings.announcementEnabled, isTrue);
     });
 
     testWidgets('Master を OFF に戻しても個別設定値は保持される', (tester) async {
@@ -171,33 +197,23 @@ void main() {
       await tapTile(tester, '通知を受け取る');
       final s = MockData.instance.notificationSettings;
       expect(s.masterEnabled, isFalse);
-      expect(s.dailyOutfitEnabled, isTrue); // 値は保持（§13）
+      expect(s.dailyOutfitEnabled, isTrue); // 値は保持（§12）
     });
-  });
 
-  group('設定画面（Rose）', () {
-    testWidgets('Rose でも同じ通知設定が使える（準備中は出ない）', (tester) async {
-      MockData.instance.user =
-          MockData.instance.user.copyWith(designTheme: 'closettaRose');
+    testWidgets('OS権限が unavailable のときは端末の通知状態を出さない', (tester) async {
+      // mock 環境は Noop Push（unavailable）のため非表示になる。
       await pump(tester);
-      expect(find.text('天気・着用リマインド（準備中）'), findsNothing);
-      await tester.scrollUntilVisible(find.text('通知を受け取る'), 200,
-          scrollable: find.byType(Scrollable).first);
-      expect(find.text('通知を受け取る'), findsOneWidget);
-      await tapTile(tester, '通知を受け取る');
-      expect(MockData.instance.notificationSettings.masterEnabled, isTrue);
+      expect(find.text('端末の通知状態'), findsNothing);
     });
 
-    testWidgets('320px・textScale1.3 で overflow しない', (tester) async {
-      MockData.instance.user =
-          MockData.instance.user.copyWith(designTheme: 'closettaRose');
+    testWidgets('320px・textScale1.5 で overflow しない', (tester) async {
       MockData.instance.notificationSettings = const NotificationSettings(
         masterEnabled: true,
         dailyOutfitEnabled: true,
         wearLogEnabled: true,
       );
-      await pump(tester, size: const Size(320, 2800), textScale: 1.3);
-      await tester.scrollUntilVisible(find.text('おやすみ時間'), 200,
+      await pump(tester, size: const Size(320, 3400), textScale: 1.5);
+      await tester.scrollUntilVisible(find.text('おやすみ時間').first, 200,
           scrollable: find.byType(Scrollable).first);
       expect(tester.takeException(), isNull);
     });

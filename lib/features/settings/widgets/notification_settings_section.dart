@@ -2,28 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
+import '../../../core/theme/closetta_brand.dart';
+import '../../../core/theme/design_tokens.dart';
 import '../../../data/models/notification_settings.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../domain/services/push/push_service.dart';
+import 'settings_parts.dart';
 
-/// 通知設定セクション（Phase PROD-4 §13）。standard / Rose 両スキンで共用する
-/// （色は呼び出し側のトーンに合わせて引数で受ける）。
+/// 通知設定の本文（Phase PROD-4 §13 / Phase UI-7 §10〜§14）。
 ///
+/// 固定ブランドのトークンを内部で使う（色は引数で受け取らない）。
 /// - 既定はすべて OFF
-/// - 権限 prompt は「通知を受け取る」を ON にした時のみ（§6）
+/// - 権限 prompt は「通知を受け取る」を OFF→ON にした時のみ（§11）
 /// - Master OFF でも個別設定値は保持する（無効表示のみ）
 /// - OS権限拒否時は「端末設定で通知が許可されていません」を表示する
 class NotificationSettingsSection extends ConsumerStatefulWidget {
-  const NotificationSettingsSection({
-    super.key,
-    required this.activeColor,
-    required this.iconColor,
-    required this.subtleColor,
-  });
+  const NotificationSettingsSection({super.key});
 
-  final Color activeColor;
-  final Color iconColor;
-  final Color subtleColor;
+  static const masterKey = Key('notificationMasterSwitch');
+  static const dailyOutfitKey = Key('notificationDailyOutfitSwitch');
+  static const wearLogKey = Key('notificationWearLogSwitch');
+  static const announcementKey = Key('notificationAnnouncementSwitch');
+  static const quietHoursKey = Key('notificationQuietHoursSwitch');
 
   @override
   ConsumerState<NotificationSettingsSection> createState() =>
@@ -32,40 +32,71 @@ class NotificationSettingsSection extends ConsumerStatefulWidget {
 
 class _NotificationSettingsSectionState
     extends ConsumerState<NotificationSettingsSection> {
-  bool _busy = false; // 権限要求・保存中の多重操作防止
+  /// 権限要求・Master 切替中（画面全体の二重操作防止）。
+  bool _busy = false;
 
-  Future<void> _save(NotificationSettings next) async {
-    // await 前に依存を退避（画面 dispose 後も安全に完了させる）。
+  /// 保存中の個別項目（その項目だけ操作不可にする・§12）。
+  final Set<String> _savingKeys = <String>{};
+
+  bool _isSaving(String key) => _savingKeys.contains(key);
+
+  /// 1項目の保存。失敗時は元の値を再取得し、技術エラーは画面へ出さない。
+  Future<void> _saveField(String key, NotificationSettings next) async {
+    if (_savingKeys.contains(key)) return;
     final repo = ref.read(notificationSettingsRepositoryProvider);
     final analytics = ref.read(analyticsServiceProvider);
     final container = ProviderScope.containerOf(context, listen: false);
-    await repo.save(next);
-    analytics.log(AppEvents.notificationSettingUpdated);
-    container.invalidate(notificationSettingsProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _savingKeys.add(key));
+    try {
+      await repo.save(next);
+      analytics.log(AppEvents.notificationSettingUpdated);
+      container.invalidate(notificationSettingsProvider);
+    } catch (e) {
+      debugPrint('[notification] save failed type=${e.runtimeType}');
+      // 失敗したら保存済みの値を取り直す（画面と実データを食い違わせない）。
+      container.invalidate(notificationSettingsProvider);
+      if (!mounted) return;
+      messenger.showSnackBar(
+          const SnackBar(content: Text('通知設定を保存できませんでした\nもう一度お試しください。')));
+    } finally {
+      if (mounted) setState(() => _savingKeys.remove(key));
+    }
   }
 
   Future<void> _onMasterChanged(NotificationSettings current, bool on) async {
     if (_busy) return;
     setState(() => _busy = true);
     final controller = ref.read(pushControllerProvider);
+    final repo = ref.read(notificationSettingsRepositoryProvider);
+    final analytics = ref.read(analyticsServiceProvider);
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
     try {
       if (on) {
-        // 利点はスイッチの説明文で提示済み → 権限要求はこのタイミングのみ（§6）
+        // 利点はスイッチの説明文で提示済み → 権限要求はこのタイミングのみ（§11）
         final status = await controller.enableNotifications();
-        await _save(current.copyWith(masterEnabled: true));
+        await repo.save(current.copyWith(masterEnabled: true));
+        analytics.log(AppEvents.notificationSettingUpdated);
         if (status == PushPermissionStatus.denied) {
           messenger
               .showSnackBar(const SnackBar(content: Text('端末設定で通知が許可されていません')));
         }
       } else {
-        await _save(current.copyWith(masterEnabled: false));
-        // この端末を送信対象外にする（設定値は保持・§13）
+        await repo.save(current.copyWith(masterEnabled: false));
+        analytics.log(AppEvents.notificationSettingUpdated);
+        // この端末を送信対象外にする（設定値は保持・§12）
         await controller.disableNotifications();
       }
-      container.invalidate(pushPermissionStatusProvider);
+    } catch (e) {
+      debugPrint('[notification] master toggle failed type=${e.runtimeType}');
+      if (mounted) {
+        messenger.showSnackBar(
+            const SnackBar(content: Text('通知設定を保存できませんでした\nもう一度お試しください。')));
+      }
     } finally {
+      container.invalidate(notificationSettingsProvider);
+      container.invalidate(pushPermissionStatusProvider);
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -79,7 +110,9 @@ class _NotificationSettingsSectionState
       hour: int.tryParse(parts.first) ?? 7,
       minute: int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0,
     );
+    // 標準の TimePicker（日本語・固定ブランド配色は ThemeData 側で統一）。
     final picked = await showTimePicker(context: context, initialTime: initial);
+    // キャンセル時は値を変更しない。
     if (picked == null || !mounted) return;
     final hhmm = '${picked.hour.toString().padLeft(2, '0')}:'
         '${picked.minute.toString().padLeft(2, '0')}';
@@ -104,170 +137,175 @@ class _NotificationSettingsSectionState
     final settingsAsync = ref.watch(notificationSettingsProvider);
     return settingsAsync.when(
       loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
+        padding: EdgeInsets.symmetric(vertical: 32),
         child: Center(
             child: SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2))),
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: ClosettaBrand.primary))),
       ),
-      error: (_, __) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      error: (_, __) => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
         child: Text('通知設定を読み込めませんでした',
-            style: TextStyle(color: widget.subtleColor)),
+            style: TextStyle(color: ClosettaBrand.textSecondary)),
       ),
-      data: (s) => _buildTiles(context, s),
+      data: (s) => _buildSections(context, s),
     );
   }
 
-  Widget _buildTiles(BuildContext context, NotificationSettings s) {
+  Widget _buildSections(BuildContext context, NotificationSettings s) {
+    // Master OFF・権限要求中は個別項目を無効化する（値は消さない・§12）。
     final enabled = s.masterEnabled && !_busy;
     final permission = ref.watch(pushPermissionStatusProvider).valueOrNull;
+    final gap = DesignTokens.brand.sectionGap;
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          activeThumbColor: widget.activeColor,
-          secondary:
-              Icon(Icons.notifications_outlined, color: widget.iconColor),
-          title: const Text('通知を受け取る'),
-          subtitle: const Text('コーデ・着用記録のリマインドを受け取ります',
-              maxLines: 2, overflow: TextOverflow.ellipsis),
-          value: s.masterEnabled,
-          onChanged: _busy ? null : (v) => _onMasterChanged(s, v),
-        ),
-        const Divider(height: 1),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          activeThumbColor: widget.activeColor,
-          secondary: Icon(Icons.wb_sunny_outlined, color: widget.iconColor),
-          title: const Text('朝のコーデ通知'),
-          subtitle: const Text('今日のコーデを考えるきっかけに',
-              maxLines: 2, overflow: TextOverflow.ellipsis),
-          value: s.dailyOutfitEnabled,
-          onChanged:
-              enabled ? (v) => _save(s.copyWith(dailyOutfitEnabled: v)) : null,
-        ),
-        if (s.dailyOutfitEnabled)
-          _timeTile(
-            icon: Icons.schedule_outlined,
-            title: '朝の通知時刻',
-            value: s.dailyOutfitTime,
-            enabled: enabled,
-            onTap: () => _pickTime(
-              current: s.dailyOutfitTime,
-              onPicked: (t) => _save(s.copyWith(dailyOutfitTime: t)),
+        SettingsSection(
+          title: '通知',
+          children: [
+            SettingsSwitchTile(
+              key: NotificationSettingsSection.masterKey,
+              icon: Icons.notifications_outlined,
+              title: '通知を受け取る',
+              description: 'コーデ・着用記録のリマインドを受け取ります',
+              value: s.masterEnabled,
+              onChanged: _busy ? null : (v) => _onMasterChanged(s, v),
             ),
-          ),
-        const Divider(height: 1),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          activeThumbColor: widget.activeColor,
-          secondary: Icon(Icons.checkroom_outlined, color: widget.iconColor),
-          title: const Text('着用記録リマインド'),
-          subtitle: const Text('今日着た服の記録を忘れずに',
-              maxLines: 2, overflow: TextOverflow.ellipsis),
-          value: s.wearLogEnabled,
-          onChanged:
-              enabled ? (v) => _save(s.copyWith(wearLogEnabled: v)) : null,
+          ],
         ),
-        if (s.wearLogEnabled)
-          _timeTile(
-            icon: Icons.schedule_outlined,
-            title: '着用通知時刻',
-            value: s.wearLogTime,
-            enabled: enabled,
-            onTap: () => _pickTime(
-              current: s.wearLogTime,
-              onPicked: (t) => _save(s.copyWith(wearLogTime: t)),
+        SizedBox(height: gap),
+        SettingsSection(
+          title: '受け取る通知',
+          children: [
+            SettingsSwitchTile(
+              key: NotificationSettingsSection.dailyOutfitKey,
+              icon: Icons.wb_sunny_outlined,
+              title: '朝のコーデ通知',
+              description: '今日のコーデを考えるきっかけに',
+              value: s.dailyOutfitEnabled,
+              onChanged: (enabled && !_isSaving('dailyOutfit'))
+                  ? (v) => _saveField(
+                      'dailyOutfit', s.copyWith(dailyOutfitEnabled: v))
+                  : null,
             ),
-          ),
-        const Divider(height: 1),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          activeThumbColor: widget.activeColor,
-          secondary: Icon(Icons.campaign_outlined, color: widget.iconColor),
-          title: const Text('運営からのお知らせ'),
-          subtitle: const Text('新機能・重要なお知らせを受け取ります',
-              maxLines: 2, overflow: TextOverflow.ellipsis),
-          value: s.announcementEnabled,
-          onChanged:
-              enabled ? (v) => _save(s.copyWith(announcementEnabled: v)) : null,
+            // ON のときだけ通知時刻を出す。
+            if (s.dailyOutfitEnabled)
+              SettingsTile(
+                icon: Icons.schedule_outlined,
+                title: '朝の通知時刻',
+                trailingLabel: s.dailyOutfitTime,
+                enabled: enabled,
+                loading: _isSaving('dailyOutfitTime'),
+                onTap: () => _pickTime(
+                  current: s.dailyOutfitTime,
+                  onPicked: (t) => _saveField(
+                      'dailyOutfitTime', s.copyWith(dailyOutfitTime: t)),
+                ),
+              ),
+            SettingsSwitchTile(
+              key: NotificationSettingsSection.wearLogKey,
+              icon: Icons.checkroom_outlined,
+              title: '着用記録リマインド',
+              description: '今日着た服の記録を忘れずに',
+              value: s.wearLogEnabled,
+              onChanged: (enabled && !_isSaving('wearLog'))
+                  ? (v) => _saveField('wearLog', s.copyWith(wearLogEnabled: v))
+                  : null,
+            ),
+            if (s.wearLogEnabled)
+              SettingsTile(
+                icon: Icons.schedule_outlined,
+                title: '着用通知時刻',
+                trailingLabel: s.wearLogTime,
+                enabled: enabled,
+                loading: _isSaving('wearLogTime'),
+                onTap: () => _pickTime(
+                  current: s.wearLogTime,
+                  onPicked: (t) =>
+                      _saveField('wearLogTime', s.copyWith(wearLogTime: t)),
+                ),
+              ),
+            SettingsSwitchTile(
+              key: NotificationSettingsSection.announcementKey,
+              icon: Icons.campaign_outlined,
+              title: '運営からのお知らせ',
+              description: '新機能・重要なお知らせを受け取ります',
+              value: s.announcementEnabled,
+              onChanged: (enabled && !_isSaving('announcement'))
+                  ? (v) => _saveField(
+                      'announcement', s.copyWith(announcementEnabled: v))
+                  : null,
+            ),
+          ],
         ),
-        const Divider(height: 1),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          activeThumbColor: widget.activeColor,
-          secondary: Icon(Icons.bedtime_outlined, color: widget.iconColor),
-          title: const Text('おやすみ時間'),
-          subtitle: Text('${s.quietHoursStart}〜${s.quietHoursEnd} は通知しません',
-              maxLines: 2, overflow: TextOverflow.ellipsis),
-          value: s.quietHoursEnabled,
-          onChanged:
-              enabled ? (v) => _save(s.copyWith(quietHoursEnabled: v)) : null,
+        SizedBox(height: gap),
+        SettingsSection(
+          title: 'おやすみ時間',
+          children: [
+            SettingsSwitchTile(
+              key: NotificationSettingsSection.quietHoursKey,
+              icon: Icons.bedtime_outlined,
+              title: 'おやすみ時間',
+              description: '設定した時間帯は通知しません',
+              value: s.quietHoursEnabled,
+              onChanged: (enabled && !_isSaving('quietHours'))
+                  ? (v) =>
+                      _saveField('quietHours', s.copyWith(quietHoursEnabled: v))
+                  : null,
+            ),
+            if (s.quietHoursEnabled) ...[
+              SettingsTile(
+                icon: Icons.nights_stay_outlined,
+                title: 'おやすみ開始',
+                trailingLabel: s.quietHoursStart,
+                enabled: enabled,
+                loading: _isSaving('quietHoursStart'),
+                onTap: () => _pickTime(
+                  current: s.quietHoursStart,
+                  onPicked: (t) => _saveField(
+                      'quietHoursStart', s.copyWith(quietHoursStart: t)),
+                ),
+              ),
+              SettingsTile(
+                icon: Icons.wb_twilight_outlined,
+                title: 'おやすみ終了',
+                trailingLabel: s.quietHoursEnd,
+                enabled: enabled,
+                loading: _isSaving('quietHoursEnd'),
+                onTap: () => _pickTime(
+                  current: s.quietHoursEnd,
+                  onPicked: (t) =>
+                      _saveField('quietHoursEnd', s.copyWith(quietHoursEnd: t)),
+                ),
+              ),
+            ],
+          ],
         ),
-        if (s.quietHoursEnabled) ...[
-          _timeTile(
-            icon: Icons.nights_stay_outlined,
-            title: 'おやすみ開始',
-            value: s.quietHoursStart,
-            enabled: enabled,
-            onTap: () => _pickTime(
-              current: s.quietHoursStart,
-              onPicked: (t) => _save(s.copyWith(quietHoursStart: t)),
-            ),
-          ),
-          _timeTile(
-            icon: Icons.wb_twilight_outlined,
-            title: 'おやすみ終了',
-            value: s.quietHoursEnd,
-            enabled: enabled,
-            onTap: () => _pickTime(
-              current: s.quietHoursEnd,
-              onPicked: (t) => _save(s.copyWith(quietHoursEnd: t)),
-            ),
-          ),
-        ],
         // 端末の通知状態（Push が使えない環境=mock/未設定では非表示）
         if (permission != null &&
             permission != PushPermissionStatus.unavailable) ...[
-          const Divider(height: 1),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading:
-                Icon(Icons.phonelink_ring_outlined, color: widget.iconColor),
-            title: const Text('端末の通知状態'),
-            subtitle: Text(_permissionLabel(permission),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: widget.subtleColor)),
+          SizedBox(height: gap),
+          SettingsSection(
+            title: '端末の設定',
+            children: [
+              SettingsTile(
+                icon: Icons.phonelink_ring_outlined,
+                title: '端末の通知状態',
+                description: _permissionLabel(permission),
+              ),
+            ],
           ),
         ],
+        SizedBox(height: gap),
+        const Text(
+          'Master をオフにしても、個別の設定内容は保存されたままです。',
+          style: TextStyle(
+              fontSize: 12, height: 1.5, color: ClosettaBrand.textSecondary),
+        ),
       ],
-    );
-  }
-
-  Widget _timeTile({
-    required IconData icon,
-    required String title,
-    required String value,
-    required bool enabled,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      enabled: enabled,
-      leading: Icon(icon, color: widget.iconColor),
-      title: Text(title),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(value,
-              style: TextStyle(fontSize: 13, color: widget.subtleColor)),
-          Icon(Icons.chevron_right, size: 20, color: widget.subtleColor),
-        ],
-      ),
-      onTap: enabled ? onTap : null,
     );
   }
 }

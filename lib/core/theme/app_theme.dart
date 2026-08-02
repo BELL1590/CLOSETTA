@@ -180,6 +180,46 @@ class AppTheme {
           borderRadius: BorderRadius.circular(DesignTokens.modalRadius),
         ),
       ),
+      // TimePicker も固定ブランドで表示する（通知時刻・おやすみ時間・UI-7 §13）。
+      // 12/24時間表記は端末・ロケールの標準に従う（独自 Picker は作らない）。
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: _c.surface,
+        hourMinuteColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? ClosettaBrand.primarySoft
+              : _c.surfaceSoft,
+        ),
+        hourMinuteTextColor: WidgetStateColor.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ? _c.primary : _c.textMain,
+        ),
+        dayPeriodColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? ClosettaBrand.primarySoft
+              : Colors.transparent,
+        ),
+        dayPeriodTextColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? _c.primary
+              : _c.textSubtle,
+        ),
+        dialBackgroundColor: _c.surfaceSoft,
+        dialHandColor: _c.primary,
+        dialTextColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.white
+              : _c.textMain,
+        ),
+        entryModeIconColor: _c.textSubtle,
+        helpTextStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: _c.textSubtle,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DesignTokens.modalRadius),
+        ),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: _c.surface,
         surfaceTintColor: Colors.transparent,

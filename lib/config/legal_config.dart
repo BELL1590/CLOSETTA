@@ -1,3 +1,4 @@
+import '../features/legal/legal_content.dart';
 import 'legal_env.dart';
 
 /// 法務・問い合わせの設定（Phase PROD-5）。
@@ -27,7 +28,13 @@ class LegalConfig {
   static String get privacyVersion => LegalEnv.privacyVersion;
 
   /// リリースビルドとして不備がある設定を列挙する（空なら問題なし）。
-  /// 起動時のログ確認と CI/テストでの検証に使う（アプリは落とさない）。
+  /// 起動時のログ確認と CI/テストでの検証に使う（**アプリは落とさない**）。
+  ///
+  /// 各法務文書は次のいずれかを満たす必要がある（Phase UI-7 §19）。
+  /// - A. 有効な https 公開URLが設定済み
+  /// - B. アプリ内本文が正式版（下書き表示・未入力プレースホルダーがない）
+  ///
+  /// 秘密情報は含めない（URL 全文・メール本文などはメッセージへ出さない）。
   static List<String> releaseConfigIssues() {
     final issues = <String>[];
     if (!LegalEnv.isValidContactEmail(contactEmail)) {
@@ -39,9 +46,17 @@ class LegalConfig {
       'LEGAL_TOKUSHOHO_URL': tokushohoUrl,
       'CONTACT_FORM_URL': contactFormUrl,
     }.entries) {
-      // 空は許可（アプリ内下書きを表示）。設定時は https 必須。
+      // 空は許可（アプリ内本文を表示）。設定時は https 必須。
       if (!LegalEnv.isValidLegalUrl(e.value)) {
         issues.add('${e.key} は https 形式で指定してください');
+      }
+    }
+    // 公開URLがない文書は、アプリ内本文が正式版であること。
+    for (final doc in LegalDoc.values) {
+      if (doc.externalUrl.isNotEmpty) continue;
+      if (doc.hasPlaceholder) {
+        issues.add('${doc.title} は公開URLが未設定で、'
+            'アプリ内本文に下書き表示・未入力箇所が残っています');
       }
     }
     if (termsVersion.trim().isEmpty) issues.add('LEGAL_TERMS_VERSION が空です');

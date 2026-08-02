@@ -25,12 +25,50 @@ extension LegalDocX on LegalDoc {
         LegalDoc.privacy => LegalContent.privacyDraft,
         LegalDoc.tokushoho => LegalContent.tokushohoDraft,
       };
+
+  /// 外部公開URLがある場合にアプリ内へ出す短い案内（本文の代わり）。
+  /// 古い下書きを正式本文のように並べないための要約（UI-7 §18.1）。
+  String get externalSummary => switch (this) {
+        LegalDoc.terms => LegalContent.termsSummary,
+        LegalDoc.privacy => LegalContent.privacySummary,
+        LegalDoc.tokushoho => LegalContent.tokushohoSummary,
+      };
+
+  /// アプリ内本文に未入力プレースホルダーが残っているか（リリース検証用）。
+  bool get hasPlaceholder => LegalContent.hasPlaceholder(draftBody);
 }
 
 /// 法務本文（下書き）。正式版に差し替える際はこのクラスの文字列だけを更新する。
 /// 公開URLを設定した場合はアプリ内では要約＋「ブラウザで開く」導線になる。
 class LegalContent {
   static const String draftNotice = '※ これは公開前の下書きです。正式版の公開後に差し替えられます。';
+
+  /// 外部公開URLがある場合の案内文（UI-7 §18.1）。
+  static const String externalNotice = '最新版は公式ページで確認できます';
+
+  /// 外部公開URLがある場合にアプリ内へ出す要約。
+  /// **正式文面そのものではない**ため、断定的な条項は書かない。
+  static const String termsSummary = 'CLOSETTA の利用条件を定めた文書です。'
+      'アカウントの管理、禁止事項、登録データの取り扱い、AI提案の位置づけ、'
+      '免責、規約の変更などを記載しています。';
+  static const String privacySummary = '取得する情報とその利用目的、第三者提供、画像の取り扱い、'
+      '広告・計測、データの保存と削除について記載しています。';
+  static const String tokushohoSummary = '販売事業者・運営責任者・販売価格・支払方法・'
+      '役務の提供時期・解約や返金の取り扱いについて記載しています。';
+
+  /// 未入力のまま残してはいけないプレースホルダー（リリース検証用・§19）。
+  static const List<String> placeholderMarkers = [
+    '（正式名称を記載）',
+    '（氏名を記載）',
+    '（メールアドレスを記載）',
+    'TODO',
+  ];
+
+  /// 本文にプレースホルダー・下書き表示が残っているか。
+  static bool hasPlaceholder(String body) {
+    if (body.contains(draftNotice)) return true;
+    return placeholderMarkers.any(body.contains);
+  }
 
   static const String termsDraft = '''
 第1条（適用）

@@ -12,7 +12,14 @@ class RouteNames {
   static const String records = '/records'; // 記録タブ（着用記録の一覧）
   static const String diagnosis = '/diagnosis';
   static const String diagnosisResult = '/diagnosis-result';
+
+  /// 設定（ホーム右上の歯車から開く補助画面・下部ナビは出さない・UI-7 §2）。
   static const String settings = '/settings';
+
+  /// 設定の子画面（すべて root navigator 配下のフルスクリーン）。
+  static const String profileSettings = '/settings/profile';
+  static const String notificationSettings = '/settings/notifications';
+  static const String aiDataUsage = '/settings/ai-data-usage';
 
   // 詳細・サブ画面
   static const String itemForm = '/item-form';

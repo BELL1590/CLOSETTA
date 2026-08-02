@@ -4,23 +4,31 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../shared/widgets/app_button.dart';
+import '../../../core/theme/closetta_brand.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../shared/widgets/closetta_components.dart';
+import '../../item_form/widgets/item_form_parts.dart';
+import '../../settings/widgets/settings_parts.dart';
 import '../legal_content.dart';
 
-/// 利用規約等への必須同意画面（Phase PROD-5.1）。
+/// 利用規約等への必須同意画面（Phase PROD-5.1 / 固定ブランド化は UI-7 §20）。
 ///
 /// 認証成功後・オンボーディング/ホームへ進む前に、同意が必要なユーザーにだけ表示する。
 /// 表示条件の判定は AuthController の共通 post-auth 処理（認証方式に依らない）。
 ///
 /// - チェックボックスは初期 false。チェックされるまで同意ボタンは無効
+/// - 同意対象は利用規約・プライバシーポリシーのみ（AIデータ利用は情報リンク）
 /// - 法務ページはプッシュ遷移（戻ってもチェック状態を維持）
 /// - 保存成功を await してから通常画面へ進む（fire-and-forget にしない）
 /// - 保存失敗時は画面を維持し、エラー表示＋再試行できる
 /// - 保存中はチェックボックス・ボタンを操作不可（二重タップ防止）
-/// - standard / Rose 両デザイン（ColorTokens 経由）・Semantics 対応
 class LegalConsentScreen extends ConsumerStatefulWidget {
   const LegalConsentScreen({super.key});
+
+  static const termsLinkKey = Key('consentTermsLink');
+  static const privacyLinkKey = Key('consentPrivacyLink');
+  static const aiDataUsageLinkKey = Key('consentAiDataUsageLink');
+  static const agreeButtonKey = Key('consentAgreeButton');
 
   @override
   ConsumerState<LegalConsentScreen> createState() => _LegalConsentScreenState();
@@ -43,11 +51,13 @@ class _LegalConsentScreenState extends ConsumerState<LegalConsentScreen> {
     final controller = ref.read(authControllerProvider.notifier);
     try {
       // 保存成功を待ってから通常画面へ進む（fire-and-forget にしない）。
+      // 保存対象は terms / privacy のみ（AI学習等の同意レコードは追加しない）。
       final ok = await controller.submitConsent();
       if (!ok && mounted) {
         setState(() => _error = '同意の保存に失敗しました。通信状態を確認して、もう一度お試しください。');
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[consent] submit failed type=${e.runtimeType}');
       if (mounted) {
         setState(() => _error = '同意の保存に失敗しました。通信状態を確認して、もう一度お試しください。');
       }
@@ -72,7 +82,7 @@ class _LegalConsentScreenState extends ConsumerState<LegalConsentScreen> {
           TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('同意せず終了',
-                  style: TextStyle(color: AppColors.warning))),
+                  style: TextStyle(color: ClosettaDangerButton.danger))),
         ],
       ),
     );
@@ -88,7 +98,8 @@ class _LegalConsentScreenState extends ConsumerState<LegalConsentScreen> {
       await push.onLogout();
       await auth.signOut();
       await controller.refresh(); // Router が認証画面へ戻す
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[consent] decline failed type=${e.runtimeType}');
       if (mounted) {
         setState(() {
           _saving = false;
@@ -105,64 +116,98 @@ class _LegalConsentScreenState extends ConsumerState<LegalConsentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ref.watch(colorTokensProvider);
     final canSubmit = _agreed && !_saving;
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: ClosettaBrand.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(DesignTokens.brand.screenPadding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 8),
-                Icon(Icons.assignment_turned_in_outlined,
-                    size: 44, color: colors.primaryDark),
+                Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: ClosettaBrand.primarySoft,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.assignment_turned_in_outlined,
+                      size: 28, color: ClosettaBrand.primary),
+                ),
                 const SizedBox(height: 16),
                 Semantics(
                   header: true,
-                  child: Text('利用規約等への同意',
+                  child: const Text('利用規約等への同意',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: colors.textMain)),
+                          color: ClosettaBrand.textPrimary)),
                 ),
                 const SizedBox(height: 12),
-                Text(
+                const Text(
                     'CLOSETTA のご利用には、利用規約およびプライバシーポリシーへの同意が必要です。'
                     '内容をご確認のうえ、同意にチェックしてください。',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 13, height: 1.7, color: colors.textSubtle)),
+                        fontSize: 13,
+                        height: 1.7,
+                        color: ClosettaBrand.textSecondary)),
                 const SizedBox(height: 24),
-                OutlinedButton.icon(
-                  onPressed: _saving ? null : () => _openLegal(LegalDoc.terms),
-                  icon: const Icon(Icons.description_outlined),
-                  label: const Text('利用規約を確認する'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed:
-                      _saving ? null : () => _openLegal(LegalDoc.privacy),
-                  icon: const Icon(Icons.privacy_tip_outlined),
-                  label: const Text('プライバシーポリシーを確認する'),
-                ),
+                SettingsGroupCard(children: [
+                  SettingsTile(
+                    key: LegalConsentScreen.termsLinkKey,
+                    icon: Icons.description_outlined,
+                    title: '利用規約を確認する',
+                    onTap: _saving ? null : () => _openLegal(LegalDoc.terms),
+                  ),
+                  SettingsTile(
+                    key: LegalConsentScreen.privacyLinkKey,
+                    icon: Icons.privacy_tip_outlined,
+                    title: 'プライバシーポリシーを確認する',
+                    onTap: _saving ? null : () => _openLegal(LegalDoc.privacy),
+                  ),
+                  // 情報リンク（同意対象ではない）。
+                  SettingsTile(
+                    key: LegalConsentScreen.aiDataUsageLinkKey,
+                    icon: Icons.smart_toy_outlined,
+                    title: 'AI機能とデータ利用について',
+                    description: '画像や入力情報の取り扱い（同意項目ではありません）',
+                    onTap: _saving
+                        ? null
+                        : () => context.push(RouteNames.aiDataUsage),
+                  ),
+                ]),
                 const SizedBox(height: 20),
                 // 同意チェック（初期 false・保存中は操作不可）
-                Semantics(
-                  checked: _agreed,
-                  child: CheckboxListTile(
-                    value: _agreed,
-                    onChanged: _saving
-                        ? null
-                        : (v) => setState(() => _agreed = v ?? false),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    activeColor: colors.primary,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text('利用規約およびプライバシーポリシーを確認し、内容に同意します',
-                        style: TextStyle(fontSize: 13, color: colors.textMain)),
+                Material(
+                  color: ClosettaBrand.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(DesignTokens.brand.cardRadius),
+                    side: const BorderSide(color: ClosettaBrand.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Semantics(
+                    checked: _agreed,
+                    child: CheckboxListTile(
+                      value: _agreed,
+                      onChanged: _saving
+                          ? null
+                          : (v) => setState(() => _agreed = v ?? false),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      activeColor: ClosettaBrand.primary,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      title: const Text('利用規約およびプライバシーポリシーを確認し、内容に同意します',
+                          style: TextStyle(
+                              fontSize: 13,
+                              height: 1.5,
+                              color: ClosettaBrand.textPrimary)),
+                    ),
                   ),
                 ),
                 if (_error != null) ...[
@@ -172,11 +217,14 @@ class _LegalConsentScreenState extends ConsumerState<LegalConsentScreen> {
                     child: Text(_error!,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                            fontSize: 12, color: AppColors.warning)),
+                            fontSize: 12,
+                            height: 1.5,
+                            color: ClosettaDangerButton.danger)),
                   ),
                 ],
                 const SizedBox(height: 20),
-                AppButton(
+                ClosettaPrimaryButton(
+                  key: LegalConsentScreen.agreeButtonKey,
                   label: _error == null ? '同意して登録を完了' : '再試行する',
                   loading: _saving,
                   onPressed: canSubmit ? _submit : null,

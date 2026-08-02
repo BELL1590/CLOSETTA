@@ -87,7 +87,9 @@ void main() {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
 
-      expect(find.text('管理者メニュー'), findsNothing);
+      // Phase UI-7 §24：管理者セクション自体を出さない。
+      expect(find.byKey(SettingsScreenKeys.adminSection), findsNothing);
+      expect(find.text('管理ダッシュボード'), findsNothing);
     });
 
     testWidgets('管理者には管理者メニューが出る', (tester) async {
@@ -96,12 +98,15 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('管理者メニュー'),
+        find.byKey(SettingsScreenKeys.adminSection),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('管理者メニュー'), findsOneWidget);
-      expect(find.text('管理ダッシュボード（閲覧のみ）'), findsOneWidget);
+      // 最下部の「管理者」セクションにまとめる（通常設定へ混ぜない）。
+      expect(find.text('管理者'), findsOneWidget);
+      expect(find.text('管理ダッシュボード'), findsOneWidget);
+      expect(find.text('AIプロバイダー状態'), findsOneWidget);
+      expect(find.text('通知配信'), findsOneWidget);
     });
   });
 

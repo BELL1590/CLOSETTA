@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:closetta/config/legal_config.dart';
 import 'package:closetta/core/providers.dart';
 import 'package:closetta/core/router/route_names.dart';
@@ -5,6 +7,7 @@ import 'package:closetta/data/datasources/mock/mock_data.dart';
 import 'package:closetta/data/repositories/auth_repository.dart';
 import 'package:closetta/data/repositories/consent_repository.dart';
 import 'package:closetta/features/legal/legal_content.dart';
+import 'package:closetta/features/legal/screens/ai_data_usage_screen.dart';
 import 'package:closetta/features/legal/screens/legal_consent_screen.dart';
 import 'package:closetta/features/legal/screens/legal_document_screen.dart';
 import 'package:flutter/material.dart';
@@ -66,11 +69,14 @@ void main() {
     WidgetTester tester, {
     List<Override> overrides = const [],
     Size size = const Size(390, 1400),
+    double textScale = 1.0,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final router = GoRouter(
       initialLocation: RouteNames.consent,
       routes: [
@@ -82,6 +88,11 @@ void main() {
           path: RouteNames.legal,
           builder: (_, state) => LegalDocumentScreen(
               doc: (state.extra as LegalDoc?) ?? LegalDoc.terms),
+        ),
+        // AIデータ利用は同意画面からの情報リンク（同意対象ではない・UI-7 §20）。
+        GoRoute(
+          path: RouteNames.aiDataUsage,
+          builder: (_, __) => const AiDataUsageScreen(),
         ),
       ],
     );
@@ -127,8 +138,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('第1条'), findsOneWidget);
 
-      // 戻る（チェック状態が維持されていること）
-      await tester.pageBack();
+      // 戻る（チェック状態が維持されていること）。
+      // UI-7 で AppBar を廃止したため、共通ヘッダーの戻るボタンを使う。
+      await tester.tap(find.byTooltip('戻る'));
       await tester.pumpAndSettle();
       final checkbox =
           tester.widget<CheckboxListTile>(find.byType(CheckboxListTile));
@@ -140,6 +152,38 @@ void main() {
       await tester.tap(find.text('プライバシーポリシーを確認する'));
       await tester.pumpAndSettle();
       expect(find.textContaining('取得する情報'), findsOneWidget);
+    });
+
+    testWidgets('AIデータ利用は情報リンクで、チェック対象ではない（UI-7 §20）', (tester) async {
+      await pump(tester);
+      expect(find.byKey(LegalConsentScreen.aiDataUsageLinkKey), findsOneWidget);
+      expect(find.text('画像や入力情報の取り扱い（同意項目ではありません）'), findsOneWidget);
+      // 同意チェックは1つだけ（AI用の独立チェックを増やさない）
+      expect(find.byType(CheckboxListTile), findsOneWidget);
+      expect(find.textContaining('AI学習'), findsNothing);
+
+      await tester.tap(find.byKey(LegalConsentScreen.aiDataUsageLinkKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiDataUsageScreen), findsOneWidget);
+    });
+  });
+
+  group('固定ブランド化（UI-7 §20）', () {
+    testWidgets('320px・フォント1.5倍でも例外が出ない', (tester) async {
+      await pump(tester, size: const Size(320, 2400), textScale: 1.5);
+      expect(find.text('利用規約等への同意'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('旧 standard / Rose 分岐と色引数依存が残っていない', () {
+      final src = File('lib/features/legal/screens/legal_consent_screen.dart')
+          .readAsStringSync();
+      expect(src.contains('colorTokensProvider'), isFalse);
+      expect(src.contains('closettaRose'), isFalse);
+      expect(src.contains('designTheme'), isFalse);
+      // AI学習等の同意レコードは保存しない（terms/privacy のみ）
+      expect(src.contains("'ai_training'"), isFalse);
+      expect(src.contains('submitConsent'), isTrue);
     });
   });
 
@@ -210,11 +254,13 @@ void main() {
 }
 
 /// 「同意して登録を完了 / 再試行する」CTA の有効判定ヘルパ。
+/// UI-7 で固定ブランドの [ClosettaPrimaryButton]（FilledButton）へ置き換えた。
 class AppButtonFinder {
   bool isEnabled(WidgetTester tester) {
-    final buttons =
-        tester.widgetList<ElevatedButton>(find.byType(ElevatedButton));
-    if (buttons.isEmpty) return false;
-    return buttons.any((b) => b.onPressed != null);
+    final button = tester.widget<FilledButton>(find.descendant(
+      of: find.byKey(LegalConsentScreen.agreeButtonKey),
+      matching: find.byType(FilledButton),
+    ));
+    return button.onPressed != null;
   }
 }

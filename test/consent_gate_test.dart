@@ -6,6 +6,7 @@ import 'package:closetta/data/models/user_profile.dart';
 import 'package:closetta/data/repositories/auth_repository.dart';
 import 'package:closetta/data/repositories/consent_repository.dart';
 import 'package:closetta/domain/services/auth_controller.dart';
+import 'package:closetta/features/legal/legal_content.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
@@ -157,9 +158,32 @@ void main() {
       expect(LegalEnv.isValidContactEmail('support@closetta.app'), isFalse);
     });
 
-    test('既定設定にリリース不備がない（連絡先は実アドレス）', () {
+    test('連絡先・URL 設定にリリース不備がない（連絡先は実アドレス）', () {
       expect(LegalConfig.contactEmail, 'support@closetta.net');
-      expect(LegalConfig.releaseConfigIssues(), isEmpty);
+      final issues = LegalConfig.releaseConfigIssues();
+      for (final key in [
+        'CONTACT_EMAIL',
+        'LEGAL_TERMS_URL',
+        'LEGAL_PRIVACY_URL',
+        'LEGAL_TOKUSHOHO_URL',
+        'CONTACT_FORM_URL',
+        'LEGAL_TERMS_VERSION',
+        'LEGAL_PRIVACY_VERSION',
+      ]) {
+        expect(issues.any((e) => e.contains(key)), isFalse, reason: key);
+      }
+    });
+
+    test('公開URLなし＋未入力プレースホルダーはリリース不備として検知する（UI-7 §19）', () {
+      // 特商法の下書きには「（正式名称を記載）」等が残っており、
+      // 公開URLも未設定のため、リリース設定として不備を報告する。
+      expect(LegalDoc.tokushoho.externalUrl, isEmpty);
+      expect(LegalDoc.tokushoho.hasPlaceholder, isTrue);
+      expect(
+        LegalConfig.releaseConfigIssues()
+            .any((e) => e.contains('特定商取引法に基づく表記')),
+        isTrue,
+      );
     });
   });
 }

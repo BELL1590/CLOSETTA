@@ -2,25 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../config/env.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_error.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
-import '../../../data/models/share_card_payload.dart';
-import '../../share_card/share_card_sheet.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/closetta_brand.dart';
+import '../../../core/theme/design_tokens.dart';
 import '../../../data/models/ai_suggestion.dart';
+import '../../../data/models/share_card_payload.dart';
 import '../../../data/models/wardrobe_item.dart';
+import '../../../data/models/weather_context.dart';
 import '../../../domain/services/ai_output_validator.dart';
 import '../../../domain/services/analytics_service.dart';
-import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/app_chip.dart';
-import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/closetta_components.dart';
+import '../../home/widgets/ai_credit_chip.dart';
+import '../../item_form/widgets/item_form_parts.dart';
+import '../../share_card/share_card_sheet.dart';
 import '../widgets/ai_outfit_result_card.dart';
 
-/// AIOutfitScreen：シーン/気分/天気反映 → 提案 → 保存/もう1案/共有
+/// 画面内に表示する安全なエラー種別（ユーザー向け文言のみ・§17）。
+enum AiOutfitErrorKind {
+  notEnoughItems,
+  insufficientCredit,
+  provider,
+  invalidResponse,
+  unexpected,
+}
+
+/// AiOutfitScreen（Phase UI-4 Part B/C）。
+///
+/// 条件入力 → 生成 → 結果（保存 / 別の提案 / 共有）。
+/// 生成・検証・クレジット処理は既存サービスをそのまま使う。
 class AiOutfitScreen extends ConsumerStatefulWidget {
   const AiOutfitScreen({super.key});
 
@@ -29,8 +42,8 @@ class AiOutfitScreen extends ConsumerStatefulWidget {
 }
 
 class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
-  /// AIコーデ提案に必要な最低アイテム数（§3-5）。
-  static const int _minItems = 3;
+  /// AIコーデ提案に必要な最低アイテム数。
+  static const int minItems = 3;
 
   String _scene = AppConstants.scenes.first;
   String? _mood;
@@ -38,7 +51,14 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
   final _note = TextEditingController();
 
   bool _loading = false;
+  bool _saving = false;
   AiOutfitResult? _result;
+
+  /// 保存済みコーデのID（重複保存の防止・別提案でリセット）。
+  String? _savedOutfitId;
+
+  /// 画面内に表示するエラー（SnackBar だけだと見逃すため）。
+  AiOutfitErrorKind? _errorKind;
 
   @override
   void dispose() {
@@ -46,8 +66,7 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     super.dispose();
   }
 
-  /// SnackBar を短時間・重複なしで表示する（Hotfix: 通知残留・重なり防止）。
-  /// 既存の通知を消してから表示し、`duration` で自動消滅させる。
+  /// SnackBar を短時間・重複なしで表示する。
   void _snack(ScaffoldMessengerState messenger, String text,
       {int seconds = 4}) {
     messenger
@@ -59,53 +78,45 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       ));
   }
 
-  Future<void> _generate() async {
-    // 生成ボタンは AppButton(loading: _loading) のため、_loading 中のみ disabled。
-    if (_loading) {
-      debugPrint('[ai-outfit-ui] 生成中のため押下を無視（loading disabled）');
-      return;
-    }
-    debugPrint('[ai-outfit-ui] 生成ボタン押下 scene=$_scene mood=$_mood '
-        'useMock=${Env.useMock}');
+  // ---- 生成 ----
 
-    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
+  Future<void> _generate() async {
+    if (_loading) return;
+
+    // await 前に依存を退避（await 後は ref を触らない）
     final analytics = ref.read(analyticsServiceProvider);
     final outfitService = ref.read(aiOutfitServiceProvider);
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
 
-    // アイテム不足の事前チェック（クレジットを消費しない・§3-5）。
-    // 取得失敗で無音のまま止まらないよう、ここも try/catch してログを出す。
+    // アイテム不足の事前チェック（クレジットを消費しない）。
     final List<WardrobeItem> owned;
     try {
       owned = await container.read(allItemsProvider.future);
-    } catch (e, st) {
-      debugPrint('[ai-outfit-ui] アイテム一覧の取得に失敗（事前チェック中断）: $e');
-      debugPrint('$st');
+    } catch (e) {
+      debugPrint('[ai-outfit-ui] アイテム一覧の取得に失敗 type=${e.runtimeType}');
       if (mounted) {
-        _snack(messenger, 'アイテム一覧を取得できませんでした。通信状態を確認してもう一度お試しください。');
+        _snack(messenger, 'アイテム一覧を取得できませんでした。通信状態を確認して、もう一度お試しください。');
       }
       return;
     }
     if (!mounted) return;
-    debugPrint('[ai-outfit-ui] 手持ちアイテム ${owned.length}件（必要$_minItems件）');
-    if (owned.length < _minItems) {
-      debugPrint('[ai-outfit-ui] アイテム不足のため生成中止（クレジット消費なし）: '
-          '現在${owned.length}件 / 必要$_minItems件');
-      _snack(
-          messenger,
-          'AIコーデを作るには、もう少しアイテム登録が必要です。\n'
-          '現在${owned.length}件・あと${_minItems - owned.length}件。'
-          'トップス・ボトムス・靴などを登録してからお試しください。');
+    if (owned.length < minItems) {
+      setState(() => _errorKind = AiOutfitErrorKind.notEnoughItems);
       return;
     }
 
     setState(() {
       _loading = true;
       _result = null;
+      _savedOutfitId = null;
+      _errorKind = null;
     });
-    analytics
-        .log(AppEvents.aiOutfitButtonTapped, properties: {'scene': _scene});
+    analytics.log(AppEvents.aiOutfitButtonTapped, properties: {
+      'scene': _scene,
+      'weather_enabled': _weatherEnabled,
+      'has_mood': _mood != null,
+    });
     final note = _note.text.trim();
     try {
       final raw = await outfitService.generate(
@@ -115,80 +126,106 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
         weatherEnabled: _weatherEnabled,
       );
       if (!mounted) return;
-      // クライアント側でも登録外item_idを再検証・除外（二重防御・§8-2）
+      // クライアント側でも登録外item_idを再検証・除外（二重防御）
       final ownedNow = await container.read(allItemsProvider.future);
       if (!mounted) return;
       final result = AiOutputValidator.filterOwnedItems(raw, ownedNow);
       final validation = AiOutputValidator.validateOutfit(result, ownedNow);
       if (!validation.isValid) {
-        debugPrint('[ai-outfit] 検証警告: ${validation.errors.join(", ")}');
+        debugPrint('[ai-outfit] 検証警告: ${validation.errors.length}件');
       }
-      // 生成成功 → AIクレジット残高を更新（AI n回表示に反映）
+      // 生成成功 → AIクレジット残高を更新
       invalidateAiCreditState(container);
-      analytics.log(AppEvents.aiOutfitGenerated,
-          properties: {'scene': _scene, 'score': result.score});
+      analytics.log(AppEvents.aiOutfitGenerated, properties: {
+        'scene': _scene,
+        'item_count': result.items.length,
+      });
       setState(() => _result = result);
-      // 成功通知は短時間で自動消滅（2秒・重複なし）。
       if (mounted) _snack(messenger, 'AIコーデを作成しました', seconds: 2);
     } on NotEnoughItemsError catch (e) {
-      debugPrint('[ai-outfit-ui] サーバー側アイテム不足: ${e.message}');
+      debugPrint('[ai-outfit-ui] サーバー側アイテム不足 type=${e.runtimeType}');
       if (mounted) {
-        _snack(
-            messenger,
-            'AIコーデを作るには、もう少しアイテム登録が必要です。\n'
-            'トップス・ボトムス・靴などを登録してからお試しください。');
+        setState(() => _errorKind = AiOutfitErrorKind.notEnoughItems);
       }
     } on InsufficientCreditError catch (e) {
-      // 残高不足（消費されていない）。簡易案内（本格Paywallは別Phase・§3-4）。
-      final balance = container.read(creditBalanceProvider).valueOrNull;
-      debugPrint('[ai-outfit-ui] クレジット不足: ${e.message} '
-          '現在残高=${balance?.total ?? '不明'}');
+      // 残高不足（消費されていない）。
+      debugPrint('[ai-outfit-ui] クレジット不足 type=${e.runtimeType}');
       if (mounted) {
-        _snack(
-            messenger,
-            'AIクレジットが不足しています'
-            '${balance != null ? '（残り${balance.total}回）' : ''}。\n'
-            'リワードで回復するか、今後追加予定のプランをご利用ください。');
+        setState(() => _errorKind = AiOutfitErrorKind.insufficientCredit);
       }
     } on AiProviderError catch (e) {
-      // プロバイダー障害（モデル404等）。サーバー側で返却済み → 残高表示を更新
-      debugPrint('[ai-outfit-ui] AIプロバイダーエラー（クレジット返却済み）: '
-          '${e.message} reason=${e.reason}');
+      // プロバイダー障害。サーバー側で返却済み → 残高表示を更新。
+      debugPrint('[ai-outfit-ui] AIプロバイダーエラー（返却済み） '
+          'type=${e.runtimeType} reason=${e.reason} scene=$_scene');
       invalidateAiCreditState(container);
-      if (mounted) {
-        _snack(
-            messenger,
-            'AIプロバイダーに接続できませんでした。\n'
-            'AIクレジットは返却されました。時間をおいてもう一度お試しください。');
-      }
+      if (mounted) setState(() => _errorKind = AiOutfitErrorKind.provider);
     } on AiInvalidResponseError catch (e) {
-      // サーバー側で返却済み → 残高表示を更新
-      debugPrint('[ai-outfit-ui] AI応答不正（クレジット返却済み）: ${e.message}');
+      // サーバー側で返却済み。
+      debugPrint('[ai-outfit-ui] AI応答不正（返却済み） type=${e.runtimeType}');
       invalidateAiCreditState(container);
       if (mounted) {
-        _snack(
-            messenger,
-            'AIコーデの作成に失敗しました。\n'
-            'AIクレジットは返却されました。時間をおいてもう一度お試しください。');
+        setState(() => _errorKind = AiOutfitErrorKind.invalidResponse);
       }
-    } catch (e, st) {
-      // 通信失敗等。返却状況は不明なので残高を再取得して案内。
-      debugPrint('[ai-outfit-ui] 生成失敗（想定外）: $e');
-      debugPrint('$st');
+    } catch (e) {
+      // 通信失敗等。返却状況は不明なので「返却済み」と断定しない。
+      debugPrint('[ai-outfit-ui] 生成失敗（想定外） type=${e.runtimeType} '
+          'scene=$_scene');
       invalidateAiCreditState(container);
-      if (mounted) {
-        _snack(messenger, '生成に失敗しました: ${humanizeError(e)}');
-      }
+      if (mounted) setState(() => _errorKind = AiOutfitErrorKind.unexpected);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  /// 提案結果を実データの共有カードとして共有する（Phase 5.36）。
+  // ---- 保存・共有 ----
+
+  Future<void> _save() async {
+    final result = _result;
+    if (result == null || _saving) return;
+    // 保存済みの結果は連打しても重複保存しない。
+    if (_savedOutfitId != null) return;
+
+    setState(() => _saving = true);
+    // await 前に依存を退避
+    final outfitRepo = ref.read(outfitRepositoryProvider);
+    final analytics = ref.read(analyticsServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final id = await outfitRepo.saveAiOutfit(result, scene: _scene);
+      analytics.log(AppEvents.aiOutfitSaved);
+      container.invalidate(outfitsProvider(true));
+      if (!mounted) return;
+      setState(() => _savedOutfitId = id);
+      final itemIds = result.items.map((e) => e.itemId).toList();
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(
+          content: const Text('コーデを保存しました'),
+          duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: '着用を記録',
+            onPressed: () => context.push(RouteNames.wearLog, extra: {
+              'outfit_id': id,
+              'item_ids': itemIds,
+            }),
+          ),
+        ));
+    } catch (e) {
+      debugPrint('[ai-outfit-ui] 保存失敗 type=${e.runtimeType}');
+      if (mounted) {
+        _snack(messenger, 'コーデを保存できませんでした。通信状態を確認して、もう一度お試しください。');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// 提案結果を実データの共有カードとして共有する。
   void _shareOutfit() {
     final result = _result;
     if (result == null) return;
-    ref.read(analyticsServiceProvider).log(AppEvents.aiOutfitShared);
     final all =
         ref.read(allItemsProvider).valueOrNull ?? const <WardrobeItem>[];
     final byId = {for (final i in all) i.id: i};
@@ -196,6 +233,11 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
         .map((it) => byId[it.itemId])
         .whereType<WardrobeItem>()
         .toList();
+    if (items.isEmpty) {
+      _snack(ScaffoldMessenger.of(context), '共有できるアイテムがありませんでした。');
+      return;
+    }
+    ref.read(analyticsServiceProvider).log(AppEvents.aiOutfitShared);
     showShareCardSheet(
       context,
       ref,
@@ -208,123 +250,454 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     );
   }
 
-  Future<void> _save() async {
-    if (_result == null) return;
-    // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
-    final outfitRepo = ref.read(outfitRepositoryProvider);
-    final analytics = ref.read(analyticsServiceProvider);
-    final container = ProviderScope.containerOf(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final id = await outfitRepo.saveAiOutfit(_result!, scene: _scene);
-      analytics.log(AppEvents.aiOutfitSaved);
-      container.invalidate(outfitsProvider(true));
-      if (!mounted) return;
-      if (mounted) {
-        final itemIds = _result!.items.map((e) => e.itemId).toList();
-        // 既存通知を消してから表示（重なり防止）。操作用アクション付きのため 4 秒。
-        messenger
-          ..clearSnackBars()
-          ..showSnackBar(SnackBar(
-            content: const Text('コーデを保存しました'),
-            duration: const Duration(seconds: 4),
-            behavior: SnackBarBehavior.floating,
-            action: SnackBarAction(
-              label: '着用記録',
-              onPressed: () => context.push(RouteNames.wearLog, extra: {
-                'outfit_id': id,
-                'item_ids': itemIds,
-              }),
-            ),
-          ));
-      }
-    } catch (e) {
-      if (mounted) {
-        _snack(messenger, '保存に失敗しました: $e');
-      }
-    }
-  }
+  // ---- build ----
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('今日のAIコーデ')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const SectionTitle('シーン'),
-          SingleSelectChips(
+    const tokens = DesignTokens.brand;
+    final itemsAsync = ref.watch(allItemsProvider);
+    final owned = itemsAsync.valueOrNull;
+    final itemCount = owned?.length ?? 0;
+    // 取得失敗・未取得のときは「生成可能」と決めつけない。
+    final itemsReady = owned != null;
+    final enoughItems = itemsReady && itemCount >= minItems;
+    final result = _result;
+
+    return PopScope(
+      // 生成中の戻る事故を防ぐ（通信キャンセル機能は新設しない）。
+      canPop: !_loading && !_saving,
+      child: Scaffold(
+        backgroundColor: ClosettaBrand.background,
+        bottomNavigationBar: result == null
+            ? ClosettaFormBottomBar(
+                label: 'AIでコーデを提案',
+                semanticsLabel: '選択した条件でAIコーデを作る',
+                loading: _loading,
+                stageMessage: 'AIがコーデを考えています',
+                onPressed: enoughItems ? _generate : null,
+              )
+            : _resultActions(),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ClosettaScreenHeader(
+                title: 'AIコーデ',
+                onBack: (_loading || _saving) ? null : () => context.pop(),
+                trailing: const Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: AiCreditChip(),
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                      tokens.screenPadding, 4, tokens.screenPadding, 24),
+                  children: [
+                    const Text(
+                      '手持ちのアイテムからコーデを提案します',
+                      style: TextStyle(
+                          fontSize: 12, color: ClosettaBrand.textSecondary),
+                    ),
+                    const SizedBox(height: 16),
+                    if (_errorKind != null) ...[
+                      _errorCard(_errorKind!),
+                      SizedBox(height: tokens.sectionGap),
+                    ],
+                    // アイテム不足の事前表示（§10）
+                    if (itemsReady && !enoughItems) ...[
+                      _shortageCard(itemCount),
+                      SizedBox(height: tokens.sectionGap),
+                    ] else if (!itemsReady && itemsAsync.hasError) ...[
+                      _itemsErrorCard(),
+                      SizedBox(height: tokens.sectionGap),
+                    ],
+                    if (_loading) ...[
+                      _generatingCard(),
+                      SizedBox(height: tokens.sectionGap),
+                    ],
+                    if (result != null) ...[
+                      AiOutfitResultCard(result: result),
+                      SizedBox(height: tokens.sectionGap),
+                      // 結果表示後、条件入力は優先度を下げて折りたたむ。
+                      _conditionsSummary(),
+                    ] else
+                      _conditionsForm(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 生成前の条件入力（天気・シーン・気分・追加リクエスト）。
+  Widget _conditionsForm() {
+    const tokens = DesignTokens.brand;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _weatherCard(),
+        SizedBox(height: tokens.sectionGap),
+        ItemFormSection(
+          title: 'どんな予定？',
+          description: '今日のシーンを選んでください',
+          child: ClosettaOptionChips(
             options: AppConstants.scenes,
-            selected: _scene,
-            onSelect: (v) => setState(() => _scene = v ?? _scene),
+            isSelected: (o) => _scene == o,
+            onTap: _loading ? (_) {} : (o) => setState(() => _scene = o),
           ),
-          const SizedBox(height: 16),
-          const SectionTitle('気分（任意）'),
-          SingleSelectChips(
+        ),
+        SizedBox(height: tokens.sectionGap),
+        ItemFormSection(
+          title: '気分（任意）',
+          child: ClosettaOptionChips(
             options: AppConstants.moods,
-            selected: _mood,
-            allowDeselect: true,
-            onSelect: (v) => setState(() => _mood = v),
+            isSelected: (o) => _mood == o,
+            onTap: _loading
+                ? (_) {}
+                : (o) => setState(() => _mood = _mood == o ? null : o),
           ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            activeThumbColor: AppColors.primary,
-            title: const Text('天気を反映する'),
-            subtitle: const Text('気温や降水確率に合わせて提案します'),
-            value: _weatherEnabled,
-            onChanged: (v) => setState(() => _weatherEnabled = v),
-          ),
-          const SizedBox(height: 8),
-          const SectionTitle('メモ（任意）'),
-          TextField(
+        ),
+        SizedBox(height: tokens.sectionGap),
+        ItemFormSection(
+          title: '追加リクエスト',
+          child: TextField(
             controller: _note,
             maxLength: 200,
+            maxLines: 3,
+            enabled: !_loading,
             decoration: const InputDecoration(
-              hintText: '例：今日は外出が多い',
+              hintText: '例：たくさん歩くので動きやすくしたい',
               counterText: '',
             ),
           ),
-          const SizedBox(height: 8),
-          if (_loading)
-            const AppLoadingCard(
-                message: 'AIが今日のコーデを考えています...\n天気と登録アイテムをもとに提案しています'),
-          if (_result != null) AiOutfitResultCard(result: _result!),
-          const SizedBox(height: 24),
+        ),
+      ],
+    );
+  }
+
+  /// 結果表示後の条件サマリ（優先度を下げる）。
+  Widget _conditionsSummary() {
+    return AppCard(
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(top: 8),
+          title: const Text(
+            '条件を変えて作り直す',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: ClosettaBrand.textPrimary,
+            ),
+          ),
+          subtitle: Text(
+            [
+              _scene,
+              if (_mood != null) _mood!,
+              _weatherEnabled ? '天気を反映' : '天気なし',
+            ].join('・'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+                fontSize: 11, color: ClosettaBrand.textSecondary),
+          ),
+          children: [_conditionsForm()],
+        ),
+      ),
+    );
+  }
+
+  /// 今日の天気カード（§11）。新しい天気APIは呼ばない。
+  Widget _weatherCard() {
+    final weather = ref.watch(todayWeatherProvider).valueOrNull;
+    final summary = weatherSummaryOf(weather);
+
+    return AppCard(
+      child: Row(
+        children: [
+          Icon(
+            weather == null
+                ? Icons.cloud_off_outlined
+                : Icons.wb_sunny_outlined,
+            size: 20,
+            color: ClosettaBrand.weatherAccent,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '今日の天気を反映',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: ClosettaBrand.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  summary,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12, color: ClosettaBrand.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            label: _weatherEnabled ? '天気を反映する、オン' : '天気を反映する、オフ',
+            child: Switch(
+              value: _weatherEnabled,
+              onChanged:
+                  _loading ? null : (v) => setState(() => _weatherEnabled = v),
+            ),
+          ),
         ],
       ),
-      bottomNavigationBar: Padding(
-        padding: EdgeInsets.fromLTRB(
-            16, 8, 16, MediaQuery.of(context).padding.bottom + 12),
-        child: _result == null
-            ? AppButton(
-                label: 'コーデを提案してもらう',
-                icon: Icons.auto_awesome,
-                loading: _loading,
-                onPressed: _generate,
-              )
-            : Row(
+    );
+  }
+
+  /// 天気の要約文（位置情報・住所は出さない）。
+  static String weatherSummaryOf(WeatherContext? w) {
+    if (w == null) return '天気情報を取得できませんでした';
+    final parts = <String>[
+      if (w.conditionText != null && w.conditionText!.isNotEmpty)
+        w.conditionText!,
+      if (w.tempC != null) '${w.tempC!.round()}℃',
+      if (w.dailyChanceOfRain != null) '降水確率${w.dailyChanceOfRain}%',
+    ];
+    return parts.isEmpty ? '天気情報を取得できませんでした' : parts.join('・');
+  }
+
+  /// アイテム追加へ遷移し、戻ったらアイテム数を再確認する。
+  Future<void> _openItemForm() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    await context.push(RouteNames.itemForm);
+    invalidateWardrobe(container);
+  }
+
+  /// アイテム不足の事前案内（§10）。
+  Widget _shortageCard(int count) {
+    final need = minItems - count;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'AIコーデには3点以上の登録が必要です',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: ClosettaBrand.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '現在$count点・あと$need点登録すると使えます',
+            style: const TextStyle(
+                fontSize: 12, color: ClosettaBrand.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          ClosettaSecondaryButton(
+            label: 'アイテムを追加',
+            icon: Icons.add,
+            onPressed: _openItemForm,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// アイテム一覧の取得に失敗したときの案内（生成可能と決めつけない）。
+  Widget _itemsErrorCard() {
+    return AppCard(
+      child: ClosettaEmptyState(
+        icon: Icons.cloud_off_outlined,
+        message: 'アイテムを読み込めませんでした',
+        description: '通信状態を確認して、もう一度お試しください。',
+        actionLabel: '再読み込み',
+        onAction: () => ref.invalidate(allItemsProvider),
+      ),
+    );
+  }
+
+  /// 生成中の表示（§16）。進捗率や所要時間は断定しない。
+  Widget _generatingCard() {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'AIがコーデを考えています',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: ClosettaBrand.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            '手持ちの服と選んだ条件を確認しています…',
+            style: TextStyle(fontSize: 12, color: ClosettaBrand.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          LayoutBuilder(builder: (context, constraints) {
+            const gap = 8.0;
+            final w = (constraints.maxWidth - gap * 2) / 3;
+            return Row(
+              children: [
+                for (var i = 0; i < 3; i++) ...[
+                  if (i > 0) const SizedBox(width: gap),
+                  Expanded(
+                    child: SizedBox(
+                      height: w / (4 / 5),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: ClosettaBrand.secondarySurface,
+                          borderRadius:
+                              BorderRadius.circular(DesignTokens.chipRadius),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  /// 種類別のエラーカード（§17）。技術的な詳細は出さない。
+  Widget _errorCard(AiOutfitErrorKind kind) {
+    final (title, body) = switch (kind) {
+      AiOutfitErrorKind.notEnoughItems => (
+          'アイテムが足りません',
+          'トップス・ボトムス・靴などを登録してからお試しください。'
+        ),
+      AiOutfitErrorKind.insufficientCredit => (
+          'AIコーデの残り回数がありません',
+          '時間をおいて、もう一度お試しください。'
+        ),
+      AiOutfitErrorKind.provider => (
+          'AIに接続できませんでした',
+          'AIクレジットは返却されています。時間をおいてもう一度お試しください。'
+        ),
+      AiOutfitErrorKind.invalidResponse => (
+          'コーデを作成できませんでした',
+          'AIクレジットは返却されています。もう一度お試しください。'
+        ),
+      // 返却状況が不明なケースでは「返却済み」と断定しない。
+      AiOutfitErrorKind.unexpected => (
+          'コーデを作成できませんでした',
+          '通信状態を確認して、もう一度お試しください。'
+        ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: ClosettaBrand.primarySoft,
+        borderRadius: BorderRadius.circular(DesignTokens.brand.cardRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: ClosettaBrand.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            body,
+            style: const TextStyle(
+                fontSize: 12, height: 1.5, color: ClosettaBrand.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          if (kind == AiOutfitErrorKind.notEnoughItems)
+            ClosettaSecondaryButton(
+              label: 'アイテムを追加',
+              icon: Icons.add,
+              onPressed: _openItemForm,
+            )
+          else
+            ClosettaSecondaryButton(
+              label: 'もう一度試す',
+              icon: Icons.refresh,
+              loading: _loading,
+              onPressed: _generate,
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 結果表示中の操作（§21）。横3分割にしない。
+  Widget _resultActions() {
+    final saved = _savedOutfitId != null;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: ClosettaBrand.surface,
+        border: Border(top: BorderSide(color: ClosettaBrand.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 12, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ClosettaPrimaryButton(
+                label: saved ? '保存済み' : 'このコーデを保存',
+                icon: saved ? Icons.check : Icons.bookmark_outline,
+                loading: _saving,
+                onPressed: saved ? null : _save,
+              ),
+              const SizedBox(height: 8),
+              Row(
                 children: [
                   Expanded(
-                    child: AppOutlinedButton(
-                      label: 'もう1案',
+                    child: ClosettaSecondaryButton(
+                      label: '別の提案',
+                      icon: Icons.refresh,
                       loading: _loading,
                       onPressed: _generate,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: AppOutlinedButton(label: '保存', onPressed: _save),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AppButton(
-                      label: '共有',
+                    child: OutlinedButton.icon(
                       onPressed: _shareOutfit,
+                      icon: const Icon(Icons.ios_share, size: 16),
+                      label: const Text('共有する',
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        shape: const StadiumBorder(),
+                      ),
                     ),
                   ),
                 ],
               ),
+            ],
+          ),
+        ),
       ),
     );
   }

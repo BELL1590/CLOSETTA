@@ -2,105 +2,103 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/closetta_brand.dart';
 import '../../../data/models/ai_suggestion.dart';
+import '../../../data/models/wardrobe_item.dart';
 import '../../../shared/widgets/app_card.dart';
-import 'outfit_item_list.dart';
+import '../../../shared/widgets/closetta_components.dart';
+import '../../../shared/widgets/closetta_outfit_parts.dart';
 
-/// AIコーデ結果カード（コーデ名・使用アイテム・天気ポイント・理由・注意点・スコア）
+/// AIコーデ結果カード（Phase UI-4 Part C）。
+///
+/// アイテム画像を主役に、タイトル・天気・コメントを整理する。
+/// 表示するアイテムは既存の resolveOwnedItems で所有アイテムだけに絞る
+/// （登録外 item_id は出さない）。score は主役にしないため表示しない。
 class AiOutfitResultCard extends ConsumerWidget {
   final AiOutfitResult result;
   const AiOutfitResultCard({super.key, required this.result});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final itemsAsync = ref.watch(allItemsProvider);
+    final owned =
+        ref.watch(allItemsProvider).valueOrNull ?? const <WardrobeItem>[];
     final service = ref.read(aiOutfitServiceProvider);
+    final resolved = service.resolveOwnedItems(result, owned);
+    final items = resolved.map((e) => e.item).toList();
+    final title =
+        result.outfitTitle.trim().isEmpty ? '今日のコーデ' : result.outfitTitle;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 8),
         AppCard(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(result.outfitTitle,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w800)),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text('スコア ${result.score}',
-                        style: const TextStyle(
-                            color: AppColors.success,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12)),
-                  ),
-                ],
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: ClosettaChip(label: 'AI提案', icon: Icons.auto_awesome),
               ),
-              if (result.weatherSummary.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(result.weatherSummary,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSub)),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 18,
+                  height: 1.3,
+                  fontWeight: FontWeight.w800,
+                  color: ClosettaBrand.textPrimary,
+                ),
+              ),
+              if (result.weatherSummary.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ClosettaWeatherChip(label: result.weatherSummary),
+                ),
               ],
-              const SizedBox(height: 12),
-              itemsAsync.maybeWhen(
-                data: (owned) => OutfitItemList(
-                    resolved: service.resolveOwnedItems(result, owned)),
-                orElse: () => const SizedBox.shrink(),
-              ),
+              const SizedBox(height: 14),
+              if (items.isEmpty)
+                const Text(
+                  '表示できる登録アイテムがありませんでした。',
+                  style: TextStyle(
+                      fontSize: 12, color: ClosettaBrand.textSecondary),
+                )
+              else
+                ClosettaOutfitItems(
+                  items: items,
+                  slots: items.length > 3 ? 3 : items.length,
+                  onTapItem: (item) => openItemDetail(context, item),
+                ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        if (result.weatherPoint.isNotEmpty)
-          _note(Icons.umbrella_outlined, '天気ポイント', result.weatherPoint),
-        if (result.styleComment.isNotEmpty)
-          _note(Icons.favorite_outline, 'スタイルコメント', result.styleComment),
-        if (result.caution.isNotEmpty)
-          _note(Icons.info_outline, '注意点', result.caution),
+        if (result.styleComment.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ClosettaOutfitReasonCard(
+            title: 'このコーデのポイント',
+            body: result.styleComment,
+            icon: Icons.favorite_outline,
+          ),
+        ],
+        if (result.weatherPoint.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ClosettaOutfitReasonCard(
+            title: '天気のポイント',
+            body: result.weatherPoint,
+            icon: Icons.umbrella_outlined,
+          ),
+        ],
+        if (result.caution.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ClosettaOutfitReasonCard(
+            title: 'ひとこと',
+            body: result.caution,
+            icon: Icons.info_outline,
+          ),
+        ],
       ],
-    );
-  }
-
-  Widget _note(IconData icon, String title, String body) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: AppCard(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 18, color: AppColors.primaryDark),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 13)),
-                  const SizedBox(height: 2),
-                  Text(body,
-                      style: const TextStyle(
-                          fontSize: 13,
-                          height: 1.5,
-                          color: AppColors.textMain)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

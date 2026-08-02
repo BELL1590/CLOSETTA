@@ -7,6 +7,7 @@ import 'package:closetta/domain/services/ai_output_validator.dart';
 import 'package:closetta/features/ai_outfit/screens/ai_outfit_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:closetta/features/item_form/widgets/item_form_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Phase 5.31：AIコーデ提案MVP。
@@ -95,10 +96,11 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('今日のAIコーデ'), findsOneWidget);
-      expect(find.text('シーン'), findsOneWidget);
-      expect(find.text('コーデを提案してもらう'), findsOneWidget);
-      expect(find.text('メモ（任意）'), findsOneWidget);
+      expect(find.text('AIコーデ'), findsOneWidget);
+      expect(find.text('どんな予定？'), findsOneWidget);
+      expect(find.text('AIでコーデを提案'), findsOneWidget);
+      expect(find.text('気分（任意）'), findsOneWidget);
+      expect(find.text('追加リクエスト'), findsOneWidget);
     });
 
     testWidgets('アイテム3件未満なら消費せず不足メッセージ（生成しない）', (tester) async {
@@ -116,12 +118,14 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('コーデを提案してもらう'));
-      await tester.pump(); // pre-check の await を進める
-      await tester.pump();
-
-      expect(find.textContaining('もう少しアイテム登録が必要です'), findsOneWidget);
-      // 結果カードは出ない
+      // 事前チェックで不足カードが出て、生成ボタンは無効になる（§10）
+      expect(find.text('AIコーデには3点以上の登録が必要です'), findsOneWidget);
+      expect(find.text('現在2点・あと1点登録すると使えます'), findsOneWidget);
+      final button = tester.widget<FilledButton>(find.descendant(
+        of: find.byType(ClosettaFormBottomBar),
+        matching: find.byType(FilledButton),
+      ));
+      expect(button.onPressed, isNull);
       expect(find.byType(AiOutfitScreen), findsOneWidget);
     });
 
@@ -131,14 +135,15 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('コーデを提案してもらう'));
+      await tester.tap(find.text('AIでコーデを提案'));
       await tester.pump(); // pre-check
       await tester.pump(const Duration(milliseconds: 800)); // fake delay
       await tester.pumpAndSettle();
 
-      // mock の結果（保存/もう1案/共有ボタン）が出る
-      expect(find.text('もう1案'), findsOneWidget);
-      expect(find.text('共有'), findsOneWidget);
+      // mock の結果（保存/別の提案/共有ボタン）が出る（横3分割にしない）
+      expect(find.text('このコーデを保存'), findsOneWidget);
+      expect(find.text('別の提案'), findsOneWidget);
+      expect(find.text('共有する'), findsOneWidget);
     });
 
     testWidgets('生成成功で成功SnackBarが出て、数秒後に自動で消える（Hotfix）', (tester) async {
@@ -147,7 +152,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('コーデを提案してもらう'));
+      await tester.tap(find.text('AIでコーデを提案'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(); // SnackBar 表示フレーム
@@ -167,14 +172,14 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('コーデを提案してもらう'));
+      await tester.tap(find.text('AIでコーデを提案'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump();
       expect(find.text('AIコーデを作成しました'), findsOneWidget);
 
       // もう1案（連続生成）: clearSnackBars で1つだけになる
-      await tester.tap(find.text('もう1案'));
+      await tester.tap(find.text('別の提案'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump();

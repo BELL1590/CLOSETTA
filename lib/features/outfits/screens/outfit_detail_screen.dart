@@ -4,139 +4,191 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/closetta_brand.dart';
+import '../../../core/theme/design_tokens.dart';
 import '../../../data/models/outfit.dart';
 import '../../../data/models/share_card_payload.dart';
 import '../../../data/models/wardrobe_item.dart';
-import '../../share_card/share_card_sheet.dart';
-import '../../../shared/widgets/wardrobe_image.dart';
-import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
+import '../../../shared/widgets/closetta_components.dart';
+import '../../../shared/widgets/closetta_outfit_parts.dart';
+import '../../item_form/widgets/item_form_parts.dart';
+import '../../share_card/share_card_sheet.dart';
 
-/// OutfitDetailScreen：コーデの構成アイテムと操作（着用記録へ / 共有）
+/// OutfitDetailScreen（Phase UI-4 Part D）。
+///
+/// 使用アイテムを画像主役で見せ、着用記録・共有への導線を下部に固定する。
+/// 既存の extra（outfit_id / item_ids）と共有 payload は変更しない。
 class OutfitDetailScreen extends ConsumerWidget {
   final Outfit outfit;
   const OutfitDetailScreen({super.key, required this.outfit});
 
+  List<String> get _itemIds =>
+      outfit.items.map((e) => e.wardrobeItemId).toList();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    const tokens = DesignTokens.brand;
     final itemsAsync = ref.watch(allItemsProvider);
+    final title = outfit.name ?? 'コーデ';
 
     return Scaffold(
-      appBar: AppBar(title: Text(outfit.name ?? 'コーデ')),
-      bottomNavigationBar: Padding(
-        padding: EdgeInsets.fromLTRB(
-            16, 8, 16, MediaQuery.of(context).padding.bottom + 12),
-        child: Row(
+      backgroundColor: ClosettaBrand.background,
+      bottomNavigationBar: _actions(context, ref),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: AppOutlinedButton(
-                label: '共有',
-                icon: Icons.ios_share,
-                onPressed: () {
-                  final all = ref.read(allItemsProvider).valueOrNull ??
-                      const <WardrobeItem>[];
-                  final byId = {for (final i in all) i.id: i};
-                  final items = outfit.items
-                      .map((oi) => byId[oi.wardrobeItemId])
-                      .whereType<WardrobeItem>()
-                      .toList();
-                  showShareCardSheet(
-                    context,
-                    ref,
-                    ShareCardPayload.fromOutfit(
-                      title: outfit.name ?? 'コーデ',
-                      items: items,
-                    ),
-                  );
-                },
-              ),
+            ClosettaScreenHeader(
+              title: 'コーデ詳細',
+              onBack: () => context.pop(),
             ),
-            const SizedBox(width: 12),
             Expanded(
-              child: AppButton(
-                label: '着用記録へ',
-                icon: Icons.event_available_outlined,
-                onPressed: () => context.push(RouteNames.wearLog, extra: {
-                  'outfit_id': outfit.id,
-                  'item_ids':
-                      outfit.items.map((e) => e.wardrobeItemId).toList(),
-                }),
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                    tokens.screenPadding, 4, tokens.screenPadding, 32),
+                children: [
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      height: 1.3,
+                      fontWeight: FontWeight.w800,
+                      color: ClosettaBrand.textPrimary,
+                    ),
+                  ),
+                  if (outfit.scene != null || outfit.aiGenerated) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (outfit.scene != null && outfit.scene!.isNotEmpty)
+                          ClosettaChip(label: outfit.scene!),
+                        if (outfit.aiGenerated)
+                          const ClosettaChip(
+                              label: 'AI提案', icon: Icons.auto_awesome),
+                      ],
+                    ),
+                  ],
+                  SizedBox(height: tokens.sectionGap),
+                  const ClosettaSectionHeader(title: '使用アイテム'),
+                  const SizedBox(height: 8),
+                  _items(context, itemsAsync),
+                  if (outfit.aiComment != null &&
+                      outfit.aiComment!.trim().isNotEmpty) ...[
+                    SizedBox(height: tokens.sectionGap),
+                    ClosettaOutfitReasonCard(
+                      title: 'このコーデのポイント',
+                      body: outfit.aiComment!,
+                      icon: Icons.favorite_outline,
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          AppCard(
-            child: Row(
-              children: [
-                if (outfit.scene != null) _chip(outfit.scene!),
-                if (outfit.aiGenerated) _chip('AI提案'),
-                const Spacer(),
-                if (outfit.score != null)
-                  Text('スコア ${outfit.score}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryDark)),
-              ],
+    );
+  }
+
+  /// 使用アイテム（読み込み中はスケルトン・削除済みは安全に除外）。
+  Widget _items(
+      BuildContext context, AsyncValue<List<WardrobeItem>> itemsAsync) {
+    return itemsAsync.when(
+      loading: () => const AppCard(
+        child: ClosettaOutfitItems(items: [], showLabels: false),
+      ),
+      // 技術エラーは出さない。
+      error: (_, __) => const AppCard(
+        child: Text(
+          'アイテム情報を表示できません',
+          style: TextStyle(fontSize: 12, color: ClosettaBrand.textSecondary),
+        ),
+      ),
+      data: (owned) {
+        final used = resolveOutfitItems(_itemIds, owned);
+        if (used.isEmpty) {
+          return const AppCard(
+            child: Text(
+              'アイテム情報を表示できません',
+              style:
+                  TextStyle(fontSize: 12, color: ClosettaBrand.textSecondary),
             ),
+          );
+        }
+        return AppCard(
+          child: ClosettaOutfitItems(
+            items: used,
+            slots: used.length > 3 ? 3 : used.length,
+            onTapItem: (item) => openItemDetail(context, item),
           ),
-          if (outfit.aiComment != null && outfit.aiComment!.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            AppCard(
-              child:
-                  Text(outfit.aiComment!, style: const TextStyle(height: 1.5)),
-            ),
-          ],
-          const SizedBox(height: 12),
-          const SectionTitle('使用アイテム'),
-          itemsAsync.maybeWhen(
-            data: (owned) {
-              final map = {for (final i in owned) i.id: i};
-              final used = outfit.items
-                  .map((oi) => map[oi.wardrobeItemId])
-                  .whereType<WardrobeItem>()
-                  .toList();
-              if (used.isEmpty) {
-                return const Text('アイテム情報がありません',
-                    style: TextStyle(color: AppColors.textSub));
-              }
-              return Column(
-                children: used
-                    .map((item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 56,
-                                height: 56,
-                                child: WardrobeImage(
-                                    item: item, preferThumbnail: true),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(item.itemName ?? item.mainCategory,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w600)),
-                              ),
-                            ],
-                          ),
-                        ))
-                    .toList(),
-              );
-            },
-            orElse: () => const SizedBox.shrink(),
+        );
+      },
+    );
+  }
+
+  /// 下部固定の操作（着用記録 primary / 共有 outlined）。
+  Widget _actions(BuildContext context, WidgetRef ref) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: ClosettaBrand.surface,
+        border: Border(top: BorderSide(color: ClosettaBrand.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ClosettaPrimaryButton(
+                label: '着用を記録',
+                icon: Icons.event_available_outlined,
+                onPressed: () => context.push(RouteNames.wearLog, extra: {
+                  'outfit_id': outfit.id,
+                  'item_ids': _itemIds,
+                }),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => _share(context, ref),
+                icon: const Icon(Icons.ios_share, size: 16),
+                label: const Text('共有する'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _chip(String label) => Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: Chip(label: Text(label)),
+  void _share(BuildContext context, WidgetRef ref) {
+    final owned =
+        ref.read(allItemsProvider).valueOrNull ?? const <WardrobeItem>[];
+    final items = resolveOutfitItems(_itemIds, owned);
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('共有できるアイテムがありませんでした。')),
       );
+      return;
+    }
+    showShareCardSheet(
+      context,
+      ref,
+      ShareCardPayload.fromOutfit(
+        title: outfit.name ?? 'コーデ',
+        items: items,
+      ),
+    );
+  }
 }

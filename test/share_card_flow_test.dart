@@ -619,8 +619,8 @@ void main() {
       final sheet = read('lib/features/share_card/share_card_sheet.dart');
       expect(sheet.contains('renderToFile'), true);
       expect(sheet.contains('shareImage'), true);
-      expect(sheet.contains('共有カードを作成しています...'), true);
-      expect(sheet.contains('共有カードの作成に失敗しました。もう一度お試しください。'), true);
+      expect(sheet.contains('共有カードを作成しています…'), true);
+      expect(sheet.contains('共有カードを作成できませんでした。もう一度お試しください。'), true);
       final render = read('lib/domain/services/share_card_render_service.dart');
       // share_plus 12+ の API（OS標準共有シート）
       expect(render.contains('SharePlus.instance.share'), true);

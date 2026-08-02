@@ -158,6 +158,28 @@ class AppTheme {
           borderRadius: BorderRadius.circular(DesignTokens.modalRadius),
         ),
       ),
+      // DatePicker も固定ブランドで表示する（端末テーマへ切り替わらない・UI-6）。
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: _c.surface,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: _c.primary,
+        headerForegroundColor: Colors.white,
+        todayForegroundColor: WidgetStatePropertyAll(_c.primary),
+        todayBorder: BorderSide(color: _c.primary),
+        dayForegroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.white
+              : _c.textMain,
+        ),
+        dayBackgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? _c.primary
+              : Colors.transparent,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DesignTokens.modalRadius),
+        ),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: _c.surface,
         surfaceTintColor: Colors.transparent,

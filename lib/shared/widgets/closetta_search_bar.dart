@@ -16,7 +16,11 @@ class ClosettaSearchBar extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onChanged,
+    this.hintText = 'アイテムを検索',
   });
+
+  /// プレースホルダー（画面ごとに変えられる）。
+  final String hintText;
 
   static const clearKey = Key('closettaSearchClear');
 
@@ -40,7 +44,7 @@ class ClosettaSearchBar extends StatelessWidget {
           textInputAction: TextInputAction.search,
           style: const TextStyle(color: ClosettaBrand.textPrimary),
           decoration: InputDecoration(
-            hintText: 'アイテムを検索',
+            hintText: hintText,
             hintStyle: const TextStyle(color: ClosettaBrand.textSecondary),
             prefixIcon:
                 const Icon(Icons.search, color: ClosettaBrand.textSecondary),

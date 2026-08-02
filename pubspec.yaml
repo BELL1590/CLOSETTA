@@ -10,6 +10,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # 日本語ローカライズ（DatePicker 等の Material/Cupertino 文言・Phase UI-6）
+  flutter_localizations:
+    sdk: flutter
   cupertino_icons: ^1.0.6
 
   # 状態管理
@@ -41,7 +44,7 @@ dependencies:
   screenshot: ^3.0.0
 
   # ユーティリティ
-  intl: ^0.19.0
+  intl: ^0.20.2
   uuid: ^4.4.0
   shared_preferences: ^2.2.3
   crypto: ^3.0.7

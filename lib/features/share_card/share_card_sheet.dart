@@ -9,7 +9,9 @@ import '../../core/providers.dart';
 import '../../data/models/share_card_payload.dart';
 import '../../data/models/wardrobe_item.dart';
 import '../../domain/services/analytics_service.dart';
-import '../../shared/widgets/app_button.dart';
+import '../../core/theme/closetta_brand.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../shared/widgets/closetta_components.dart';
 import 'widgets/share_card_content.dart';
 
 /// 共有カードのプレビュー BottomSheet を開く（Phase 5.36 / Hotfix グリッド型）。
@@ -25,11 +27,15 @@ Future<void> showShareCardSheet(
     AppEvents.shareCardOpened,
     properties: {'type': payload.type.name},
   );
-  // 背景・角丸は ThemeData（bottomSheetTheme）に委ねてスキン追従にする
-  // （Rose はアイボリー＋角丸 → 補正なしで反映される・Phase UI-7E）。
+  // 共有カードはCLOSETTA固定デザイン1種類（テンプレート・色選択は持たない）。
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    backgroundColor: ClosettaBrand.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(DesignTokens.modalRadius)),
+    ),
     builder: (_) => _ShareCardSheet(payload: payload),
   );
 }
@@ -158,10 +164,13 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
     } catch (e) {
       analytics.log(AppEvents.shareCardFailed,
           properties: {'type': widget.payload.type.name});
+      // 例外全文・signed URL・画像パスは出さない（種別のみログ）。
+      debugPrint('[share-card] 共有に失敗 type=${e.runtimeType}');
       if (mounted) {
+        // シートは閉じず、再試行できるようにする。
         setState(() => _busy = false);
         messenger.showSnackBar(const SnackBar(
-          content: Text('共有カードの作成に失敗しました。もう一度お試しください。'),
+          content: Text('共有カードを作成できませんでした。もう一度お試しください。'),
         ));
       }
     }
@@ -170,65 +179,77 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
   @override
   Widget build(BuildContext context) {
     final images = _resolveImages();
-    final colors = ref.watch(colorTokensProvider);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 8,
-          bottom: 16 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // ドラッグハンドル（スキン追従）
-            Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: colors.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
+    return PopScope(
+      // 共有処理中は閉じさせない（setState エラー・二重共有を防ぐ）。
+      canPop: !_busy,
+      child: SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+          ),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 8,
+              bottom: 16 + MediaQuery.viewInsetsOf(context).bottom,
             ),
-            Text('共有カードを作成',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: colors.textMain)),
-            const SizedBox(height: 2),
-            Text('デザインを選んでSNSなどに共有できます',
-                style: TextStyle(fontSize: 12, color: colors.textSubtle)),
-            const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 340),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: Screenshot(
-                  controller: _shot,
-                  child: ShareCardContent(
-                    payload: widget.payload,
-                    images: images,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: ClosettaBrand.border,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-              ),
+                const Text(
+                  '共有カード',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: ClosettaBrand.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  '共有する前にプレビューを確認できます',
+                  style: TextStyle(
+                      fontSize: 12, color: ClosettaBrand.textSecondary),
+                ),
+                const SizedBox(height: 16),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 340),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Screenshot(
+                      controller: _shot,
+                      child: ShareCardContent(
+                        payload: widget.payload,
+                        images: images,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ClosettaPrimaryButton(
+                  label: _busy ? '共有カードを作成しています…' : '共有する',
+                  icon: Icons.ios_share,
+                  loading: _busy,
+                  onPressed: _busy ? null : _share,
+                ),
+                const SizedBox(height: 4),
+                TextButton(
+                  onPressed: _busy ? null : () => Navigator.of(context).pop(),
+                  child: const Text('キャンセル',
+                      style: TextStyle(color: ClosettaBrand.textSecondary)),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: AppButton(
-                label: _busy ? '共有カードを作成しています...' : '共有する',
-                icon: Icons.ios_share,
-                loading: _busy,
-                onPressed: _busy ? null : _share,
-              ),
-            ),
-            TextButton(
-              onPressed: _busy ? null : () => Navigator.of(context).pop(),
-              child: Text('キャンセル', style: TextStyle(color: colors.textSubtle)),
-            ),
-          ],
+          ),
         ),
       ),
     );

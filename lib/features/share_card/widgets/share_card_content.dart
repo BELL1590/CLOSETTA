@@ -55,13 +55,14 @@ class ShareCardContent extends StatelessWidget {
   const ShareCardContent(
       {super.key, required this.payload, this.images = const []});
 
-  // アイボリー系のライトトーン（背景/文字/ピル）。
-  static const _bg = Color(0xFFF3EDE6);
-  static const _ink = Color(0xFF3B2F2A);
-  static const _muted = Color(0xFF8A7A72);
-  static const _chipBg = Color(0xFFEBE1D6);
-  static const _tileContainBg = Color(0xFFEFE7DD);
-  static const _accent = Color(0xFFB07A5B);
+  // CLOSETTA 固定ブランドの出力配色（Phase UI-6 §26）。
+  // 出力画像は端末テーマに依存させないため、ここで定数として持つ。
+  static const _bg = Color(0xFFFAF7F5);
+  static const _ink = Color(0xFF2D2320);
+  static const _muted = Color(0xFF8B7B75);
+  static const _chipBg = Color(0xFFF8E9EC);
+  static const _tileContainBg = Color(0xFFF3EAE6);
+  static const _accent = Color(0xFFBD6D7D);
 
   bool get _isItem => payload.type == ShareCardType.item;
 

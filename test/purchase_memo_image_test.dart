@@ -42,7 +42,7 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
-    expect(find.text('チェック 0/5'), findsOneWidget);
+    expect(find.text('0 / 5'), findsOneWidget);
     expect(find.text('今回は見送りでもいいかも'), findsOneWidget);
 
     // 4項目チェック → 良い買い物かも
@@ -50,7 +50,7 @@ void main() {
       await tester.tap(find.text(item.$2));
       await tester.pumpAndSettle();
     }
-    expect(find.text('チェック 4/5'), findsOneWidget);
+    expect(find.text('4 / 5'), findsOneWidget);
     expect(find.text('良い買い物かも'), findsOneWidget);
   });
 
@@ -58,7 +58,7 @@ void main() {
     await tester.pumpWidget(_wrap(const PurchaseMemoFormScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('写真を追加（任意）'), findsOneWidget);
+    expect(find.text('商品の写真を追加'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.add_a_photo_outlined));
     await tester.pumpAndSettle();
 

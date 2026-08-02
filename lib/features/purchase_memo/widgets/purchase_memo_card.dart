@@ -1,45 +1,48 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/plan_constants.dart';
-import '../../../core/providers.dart';
+import '../../../core/theme/closetta_brand.dart';
 import '../../../core/theme/design_tokens.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/purchase_memo.dart';
+import '../../../shared/widgets/app_card.dart';
+import '../../../shared/widgets/closetta_components.dart';
+import '../../item_form/widgets/item_form_parts.dart';
 import 'purchase_memo_image.dart';
 
-/// 購入予定メモ一覧カード（Phase 5.21 / 5.22 / 5.24.1）。
-/// 画像サムネ + カテゴリ/サブカテゴリ + 主要情報 + 買う前チェック進捗。
-/// 複数選択モードに対応（選択中はテーマカラーの淡い背景＋枠線＋チェック）。
-class PurchaseMemoCard extends ConsumerWidget {
+/// 購入予定メモの一覧カード（Phase UI-6 §11）。
+///
+/// 画像を主役に、名前・価格・カテゴリ・ステータス・優先度・チェック進捗を並べる。
+/// 複数選択は廃止したため、選択状態のAPIは持たない。
+class PurchaseMemoCard extends StatelessWidget {
   final PurchaseMemo memo;
   final VoidCallback onTap;
-  final VoidCallback? onLongPress;
   final ValueChanged<String> onStatusChange;
   final VoidCallback onDelete;
-  final bool selectionMode;
-  final bool selected;
+
+  /// ステータス更新・削除の進行中（メニューを無効化する）。
+  final bool busy;
 
   const PurchaseMemoCard({
     super.key,
     required this.memo,
     required this.onTap,
-    this.onLongPress,
     required this.onStatusChange,
     required this.onDelete,
-    this.selectionMode = false,
-    this.selected = false,
+    this.busy = false,
   });
 
+  static const menuKey = Key('purchaseMemoCardMenu');
+  static const deleteValue = '__delete__';
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = ref.watch(colorTokensProvider);
-    final accent = colors.primary;
+  Widget build(BuildContext context) {
     final m = memo;
     final checked = m.checkedCount;
+    final name = m.itemName ?? '名称未設定';
+    final statusLabel = PurchaseMemoStatus.labels[m.status] ?? m.status;
 
-    // カテゴリ / サブカテゴリ を優先表示。無ければブランド/色をフォールバック。
+    // カテゴリ / サブカテゴリ を優先。無ければブランド/色をフォールバック。
     final catLine = [m.category, m.subCategory]
         .where((e) => e != null && e.isNotEmpty)
         .join(' / ');
@@ -47,80 +50,89 @@ class PurchaseMemoCard extends ConsumerWidget {
         [m.brand, m.color].where((e) => e != null && e.isNotEmpty).join(' / ');
     final sub = catLine.isNotEmpty ? catLine : fallback;
 
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: selected ? colors.selectedBackground : colors.cardBackground,
-          borderRadius: BorderRadius.circular(DesignTokens.brand.cardRadius),
-          border: Border.all(
-            color: selected ? colors.selectedBorder : colors.border,
-            width: selected ? 2 : 1,
-          ),
-        ),
+    return Semantics(
+      button: true,
+      label: [
+        name,
+        if (m.expectedPrice != null) PriceUtils.yen(m.expectedPrice),
+        statusLabel,
+      ].join('、'),
+      child: AppCard(
+        onTap: busy ? null : onTap,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 64,
-              height: 64,
-              child: PurchaseMemoImage(memo: m, preferThumbnail: true),
+              width: 80,
+              height: 80 / (4 / 5),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(DesignTokens.chipRadius),
+                child: ColoredBox(
+                  color: ClosettaBrand.secondarySurface,
+                  child: PurchaseMemoImage(memo: m, preferThumbnail: true),
+                ),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(m.itemName ?? '名称未設定',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700, fontSize: 15)),
-                      ),
-                      if (m.expectedPrice != null)
-                        Text(PriceUtils.yen(m.expectedPrice),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primaryDark)),
-                    ],
+                  Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.3,
+                      fontWeight: FontWeight.w800,
+                      color: ClosettaBrand.textPrimary,
+                    ),
                   ),
-                  if (sub.isNotEmpty)
-                    Text(sub,
+                  if (m.expectedPrice != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      PriceUtils.yen(m.expectedPrice),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: ClosettaBrand.primary,
+                      ),
+                    ),
+                  ],
+                  if (sub.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 11, color: ClosettaBrand.textSecondary),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      ClosettaChip(label: statusLabel),
+                      if (m.priority != null &&
+                          PurchaseMemoPriority.labels.containsKey(m.priority))
+                        ClosettaChip(
+                          label:
+                              '優先度 ${PurchaseMemoPriority.labels[m.priority]}',
+                          backgroundColor: ClosettaBrand.secondarySurface,
+                          foregroundColor: ClosettaBrand.textSecondary,
+                        ),
+                      Text(
+                        'チェック $checked/${PrePurchaseCheck.totalCount}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            color: AppColors.textSub, fontSize: 12)),
-                  const SizedBox(height: 6),
-                  // 狭幅・文字拡大でも overflow しないよう、バッジ側を
-                  // Flexible にして省略する（通常幅の見た目は不変・UI-8）。
-                  Row(
-                    children: [
-                      Flexible(
-                          child: _badge(
-                              PurchaseMemoStatus.labels[m.status] ?? m.status)),
-                      if (m.priority != null &&
-                          PurchaseMemoPriority.labels
-                              .containsKey(m.priority)) ...[
-                        const SizedBox(width: 6),
-                        Flexible(
-                            child: _badge(
-                                '優先度 ${PurchaseMemoPriority.labels[m.priority]}')),
-                      ],
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                            'チェック $checked/${PrePurchaseCheck.totalCount}',
-                            textAlign: TextAlign.right,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 11, color: AppColors.textSub)),
+                            fontSize: 11, color: ClosettaBrand.textSecondary),
                       ),
                     ],
                   ),
@@ -128,53 +140,55 @@ class PurchaseMemoCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 4),
-            _trailing(accent),
+            _menu(),
           ],
         ),
       ),
     );
   }
 
-  Widget _trailing(Color accent) {
-    if (selectionMode) {
-      return Icon(
-        selected ? Icons.check_circle : Icons.circle_outlined,
-        color: selected ? accent : AppColors.textSub,
-      );
-    }
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_horiz, color: AppColors.textSub),
-      onSelected: (v) {
-        if (v == '__delete__') {
-          onDelete();
-        } else {
+  /// 三点メニュー（ステータス変更・削除）。タップ領域は44px以上。
+  Widget _menu() {
+    return Semantics(
+      button: true,
+      label: 'その他の操作',
+      child: PopupMenuButton<String>(
+        key: menuKey,
+        enabled: !busy,
+        tooltip: 'その他の操作',
+        icon: const Icon(Icons.more_horiz, color: ClosettaBrand.textSecondary),
+        constraints: const BoxConstraints(minWidth: 44),
+        onSelected: (v) {
+          if (v == deleteValue) {
+            onDelete();
+            return;
+          }
+          // 同じステータスへの無駄な更新は行わない。
+          if (v == memo.status) return;
           onStatusChange(v);
-        }
-      },
-      itemBuilder: (_) => [
-        for (final e in PurchaseMemoStatus.labels.entries)
-          PopupMenuItem(value: e.key, child: Text('「${e.value}」に変更')),
-        const PopupMenuDivider(),
-        const PopupMenuItem(
-          value: '__delete__',
-          child: Text('削除', style: TextStyle(color: AppColors.warning)),
-        ),
-      ],
-    );
-  }
-
-  Widget _badge(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        },
+        itemBuilder: (_) => [
+          for (final e in PurchaseMemoStatus.labels.entries)
+            PopupMenuItem(
+              value: e.key,
+              enabled: e.key != memo.status,
+              child: Row(
+                children: [
+                  Expanded(child: Text('「${e.value}」に変更')),
+                  if (e.key == memo.status)
+                    const Icon(Icons.check,
+                        size: 16, color: ClosettaBrand.primary),
+                ],
+              ),
+            ),
+          const PopupMenuDivider(),
+          const PopupMenuItem(
+            value: deleteValue,
+            child: Text('削除',
+                style: TextStyle(color: ClosettaDangerButton.danger)),
+          ),
+        ],
       ),
-      child: Text(text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11, color: AppColors.primaryDark)),
     );
   }
 }

@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_design_theme.dart';
-import '../../../core/theme/color_tokens.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_chip.dart';
@@ -107,11 +105,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // CLOSETTA Rose 選択時のみ専用レイアウト（Phase UI-7A）。
-    // ページ数・完了フラグ・地域設定フローは standard と完全共有する。
-    if (ref.watch(designThemeProvider) == AppDesignTheme.closettaRose) {
-      return _buildRose(context);
-    }
     return Scaffold(
       appBar: AppBar(
         title: Text('はじめの設定 (${_page + 1}/4)'),
@@ -152,158 +145,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   // ---- CLOSETTA Rose 専用レイアウト（Phase UI-7A）----
-
-  Widget _buildRose(BuildContext context) {
-    final colors = ref.watch(colorTokensProvider);
-    return Scaffold(
-      backgroundColor: colors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('はじめの設定',
-                        style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: colors.textMain)),
-                  ),
-                  Text('${_page + 1}/4',
-                      style: TextStyle(
-                          fontSize: 13, color: colors.textSubtle)),
-                ],
-              ),
-            ),
-            // ページインジケーター（色だけに頼らず読み上げも提供）
-            Semantics(
-              label: 'ページ ${_page + 1} / 4',
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < 4; i++)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      width: i == _page ? 18 : 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: i == _page ? colors.primary : colors.border,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: PageView(
-                controller: _pageCtrl,
-                physics: const NeverScrollableScrollPhysics(),
-                onPageChanged: (i) => setState(() => _page = i),
-                children: [
-                  _roseChipPage(colors, 'CLOSETTAで叶えたいことは？',
-                      AppConstants.usagePurposes, _purposes),
-                  _roseChipPage(colors, '好きなスタイルは？',
-                      AppConstants.stylePreferences, _styles),
-                  _roseChipPage(
-                      colors, 'よく使うシーンは？', AppConstants.scenes, _scenes),
-                  _roseLocationPage(colors),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: AppButton(
-                label: _page < 3 ? '次へ' : 'はじめる',
-                loading: _saving,
-                onPressed: (_page == 3 && !_canFinish) ? null : _next,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _roseChipPage(ColorTokens colors, String title, List<String> options,
-      Set<String> selected) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: colors.textMain)),
-          const SizedBox(height: 4),
-          Text('複数選べます',
-              style: TextStyle(fontSize: 13, color: colors.textSubtle)),
-          const SizedBox(height: 20),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: colors.border),
-            ),
-            child: MultiSelectChips(
-              options: options,
-              selected: selected,
-              onToggle: (o) => setState(() =>
-                  selected.contains(o) ? selected.remove(o) : selected.add(o)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _roseLocationPage(ColorTokens colors) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('お住まいの地域は？',
-              style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: colors.textMain)),
-          const SizedBox(height: 12),
-          Text(
-            '天気や気温に合わせて、今日のコーデを提案します。\n'
-            '地域はあとから変更できます。\n'
-            '正確な住所は保存しません。市区町村レベルの情報を使います。',
-            style: TextStyle(color: colors.textSubtle, height: 1.6),
-          ),
-          const SizedBox(height: 20),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: colors.border),
-            ),
-            child: LocationPicker(
-              prefecture: _prefecture,
-              city: _city,
-              onPrefectureChanged: (p) => setState(() {
-                _prefecture = p;
-                _city = null; // 都道府県変更で市区町村をリセット
-              }),
-              onCityChanged: (c) => setState(() => _city = c),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _chipPage(String title, List<String> options, Set<String> selected) {
     return SingleChildScrollView(

@@ -10,7 +10,6 @@ import '../../../core/router/route_names.dart';
 import '../../../data/models/share_card_payload.dart';
 import '../../share_card/share_card_sheet.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_design_theme.dart';
 import '../../../data/models/ai_suggestion.dart';
 import '../../../data/models/wardrobe_item.dart';
 import '../../../domain/services/ai_output_validator.dart';
@@ -247,8 +246,7 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     }
   }
 
-  bool get _isRose =>
-      ref.watch(designThemeProvider) == AppDesignTheme.closettaRose;
+  bool get _isRose => false; // 固定デザイン（UI-1）
 
   @override
   Widget build(BuildContext context) {

@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_design_theme.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/color_tokens.dart';
 import '../../../core/utils/auth_error_log.dart';
@@ -311,15 +310,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isRose =
-        ref.watch(designThemeProvider) == AppDesignTheme.closettaRose;
-    final colors = isRose ? ref.watch(colorTokensProvider) : null;
+    const isRose = false; // 固定デザイン（スキン分岐は廃止・UI-1）
+    const colors = ColorTokens.brand;
     return Scaffold(
-      backgroundColor: colors?.background,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: EdgeInsets.all(isRose ? 20 : 24),
+            padding: const EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

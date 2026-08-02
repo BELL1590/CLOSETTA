@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/plan_constants.dart';
 import '../../../core/providers.dart';
+import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../data/models/purchase_memo.dart';
@@ -34,7 +35,6 @@ class PurchaseMemoCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = ref.watch(colorTokensProvider);
-    final skin = ref.watch(designThemeProvider);
     final accent = colors.primary;
     final m = memo;
     final checked = m.checkedCount;
@@ -56,20 +56,11 @@ class PurchaseMemoCard extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: selected ? colors.selectedBackground : colors.cardBackground,
-          borderRadius: BorderRadius.circular(skin.cardRadius),
+          borderRadius: BorderRadius.circular(DesignTokens.brand.cardRadius),
           border: Border.all(
             color: selected ? colors.selectedBorder : colors.border,
-            width: selected ? 2 : skin.cardBorderWidth,
+            width: selected ? 2 : 1,
           ),
-          boxShadow: skin.hasHardShadow
-              ? [
-                  BoxShadow(
-                    color: colors.textMain.withValues(alpha: 0.16),
-                    offset: const Offset(3, 3),
-                    blurRadius: 0,
-                  ),
-                ]
-              : null,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

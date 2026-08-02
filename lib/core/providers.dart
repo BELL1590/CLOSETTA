@@ -51,12 +51,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../domain/services/share_card_render_service.dart';
 import '../domain/services/usage_limit_service.dart';
 import '../domain/services/weather_service.dart';
-import 'theme/app_design_theme.dart';
-import 'theme/app_theme_color.dart';
 import 'theme/color_tokens.dart';
 import 'theme/design_tokens.dart';
-import 'theme/design_theme_cache.dart';
-import 'theme/theme_color_cache.dart';
 import '../shared/services/image_pick_service.dart';
 import '../shared/services/recent_image_preview_cache.dart';
 import '../shared/services/signed_url_cache_service.dart';
@@ -260,51 +256,12 @@ final todayWeatherProvider = FutureProvider<WeatherContext?>((ref) async {
   return weather;
 });
 
-/// 見た目テーマ（Phase 5.24 / UI-7A）。
-/// 優先順位：1) users.design_theme（取得済み）→ 2) 前回スキンキャッシュ → 3) standard。
-/// 認証前（プロフィール未取得）はキャッシュで判定する（Rose ログイン画面等）。
-final designThemeProvider = Provider<AppDesignTheme>((ref) {
-  final profile = ref.watch(currentProfileProvider).valueOrNull;
-  if (profile != null) return AppDesignTheme.fromValue(profile.designTheme);
-  return ref.watch(cachedDesignThemeProvider);
-});
+/// 配色トークン（Phase UI-1：CLOSETTA 固定ブランド配色の1種類のみ）。
+/// ユーザーによる変更・端末保存は行わない。
+final colorTokensProvider = Provider<ColorTokens>((_) => ColorTokens.brand);
 
-/// デザインスキンの補助キャッシュ（Phase UI-7A・SharedPreferences）。
-final designThemeCacheProvider =
-    Provider<DesignThemeCache>((_) => const DesignThemeCache());
-
-/// 起動直後（プロフィール取得前）に使う前回デザインスキン。main で seed する。
-final cachedDesignThemeProvider =
-    StateProvider<AppDesignTheme>((_) => AppDesignTheme.standard);
-
-final designTokensProvider = Provider<DesignTokens>((ref) {
-  return DesignTokens.forTheme(ref.watch(designThemeProvider));
-});
-
-/// テーマカラーの補助キャッシュ（Phase 5.25.1・SharedPreferences）。
-final themeColorCacheProvider =
-    Provider<ThemeColorCache>((_) => const ThemeColorCache());
-
-/// 起動直後（プロフィール取得前）に使う前回テーマカラー。main で seed する。
-final cachedThemeColorProvider =
-    StateProvider<AppThemeColor>((_) => AppThemeColor.closettaPink);
-
-/// テーマカラー（Phase 5.24.1 / 5.25.1）。
-/// 優先順位：1) users.theme_color（取得済み）→ 2) 前回色キャッシュ → 3) closettaPink。
-final themeColorProvider = Provider<AppThemeColor>((ref) {
-  final profile = ref.watch(currentProfileProvider).valueOrNull;
-  if (profile != null) return AppThemeColor.fromValue(profile.themeColor);
-  // プロフィール未取得時は前回色（キャッシュ）で起動画面を表示する。
-  return ref.watch(cachedThemeColorProvider);
-});
-
-/// テーマカラー × デザインスキン（Phase 5.29）の最終カラートークン。
-final colorTokensProvider = Provider<ColorTokens>((ref) {
-  return ColorTokens.forTheme(
-    ref.watch(themeColorProvider),
-    ref.watch(designThemeProvider),
-  );
-});
+/// 寸法トークン（Phase UI-1：固定）。
+final designTokensProvider = Provider<DesignTokens>((_) => DesignTokens.brand);
 
 /// クローゼットのカテゴリフィルタ
 final selectedCategoryProvider = StateProvider<String?>((_) => null);

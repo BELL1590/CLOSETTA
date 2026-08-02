@@ -1,7 +1,7 @@
-import 'app_design_theme.dart';
-
-/// テーマごとの見た目差分（余白・角丸・文字サイズ・密度・影）。
-/// 各画面はこの値を参照して数値をベタ書きしない（Phase 5.24）。
+/// 余白・角丸などの寸法トークン（Phase UI-1 で**1種類に固定**）。
+///
+/// 角丸基準（§3）: 小さい部品 10〜12 / 入力欄・チップ 14〜18 /
+/// カード 20〜24 / ボタン ピル / モーダル 24〜28。
 class DesignTokens {
   final double screenPadding;
   final double cardPadding;
@@ -29,60 +29,23 @@ class DesignTokens {
     required this.smallFontSize,
   });
 
-  static const DesignTokens standard = DesignTokens(
+  /// CLOSETTA 固定寸法（余白は広め・カードは大きな角丸）。
+  static const DesignTokens brand = DesignTokens(
     screenPadding: 20,
-    cardPadding: 16,
-    sectionGap: 16,
-    cardRadius: 20,
-    buttonRadius: 18,
-    dropdownHeight: 48,
-    listItemMinHeight: 96,
-    cardElevation: 1,
-    titleFontSize: 18,
-    bodyFontSize: 14,
-    smallFontSize: 12,
-  );
-
-  static const DesignTokens compact = DesignTokens(
-    screenPadding: 14,
-    cardPadding: 12,
-    sectionGap: 10,
-    cardRadius: 14,
-    buttonRadius: 14,
-    dropdownHeight: 42,
-    listItemMinHeight: 76,
-    cardElevation: 0,
-    titleFontSize: 17,
-    bodyFontSize: 13,
-    smallFontSize: 11,
-  );
-
-  static const DesignTokens soft = DesignTokens(
-    screenPadding: 24,
     cardPadding: 20,
-    sectionGap: 20,
-    cardRadius: 26,
-    buttonRadius: 24,
+    sectionGap: 24,
+    cardRadius: 22,
+    buttonRadius: 999,
     dropdownHeight: 52,
-    listItemMinHeight: 108,
-    cardElevation: 2,
-    titleFontSize: 19,
+    listItemMinHeight: 52,
+    cardElevation: 0,
+    titleFontSize: 20,
     bodyFontSize: 14,
     smallFontSize: 12,
   );
 
-  static DesignTokens forTheme(AppDesignTheme theme) {
-    switch (theme) {
-      case AppDesignTheme.compact:
-        return compact;
-      case AppDesignTheme.soft:
-        return soft;
-      // スキン（洋裁室/手帳/Rose）は余白・密度を standard と共有し、装飾のみ変える。
-      case AppDesignTheme.standard:
-      case AppDesignTheme.atelier:
-      case AppDesignTheme.notebook:
-      case AppDesignTheme.closettaRose:
-        return standard;
-    }
-  }
+  /// 小さな部品（チップ・入力欄）の角丸。
+  static const double chipRadius = 16;
+  static const double smallRadius = 12;
+  static const double modalRadius = 26;
 }

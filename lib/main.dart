@@ -39,22 +39,6 @@ Future<void> main() async {
   await SupabaseClientProvider.initialize();
 
   final container = ProviderContainer();
-  // 前回のテーマカラーを起動画面に反映（プロフィール取得前のフォールバック）。
-  try {
-    final last =
-        await container.read(themeColorCacheProvider).readLastThemeColor();
-    container.read(cachedThemeColorProvider.notifier).state = last;
-  } catch (_) {
-    // 補助キャッシュのため、失敗しても標準色で起動継続。
-  }
-  // 前回のデザインスキンも同様に反映（認証前の画面を前回スキンで表示・UI-7A）。
-  try {
-    final lastSkin =
-        await container.read(designThemeCacheProvider).readLastDesignTheme();
-    container.read(cachedDesignThemeProvider.notifier).state = lastSkin;
-  } catch (_) {
-    // 補助キャッシュのため、失敗しても標準スキンで起動継続。
-  }
   // 法務・問い合わせ設定の不備を起動時に検出してログに出す（PROD-5.1）。
   // アプリは落とさない（CI 側でもビルド前に検証する）。
   for (final issue in LegalConfig.releaseConfigIssues()) {

@@ -9,21 +9,15 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_design_theme.dart';
-import '../../../core/theme/app_theme_color.dart';
-import '../../../core/theme/color_tokens.dart';
 import '../../../data/models/subscription_state.dart';
 import '../../../data/models/user_profile.dart';
 import '../../../domain/services/analytics_service.dart';
 import '../../admin/providers/admin_providers.dart';
 import '../../legal/legal_content.dart';
-import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/premium_badge.dart';
-import '../widgets/design_skin_sheet.dart';
 import '../widgets/notification_settings_section.dart';
 import '../widgets/region_edit_sheet.dart';
-import '../widgets/theme_color_sheet.dart';
 import '../widgets/usage_summary_card.dart';
 
 /// SettingsScreen
@@ -38,7 +32,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _deletingAccount = false; // 退会処理中（二重押し防止）
   bool _restoring = false; // 購入復元中（二重押し防止・PROD-2）
   bool _grantingReward = false; // リワード付与テスト中（二重押し防止）
-  bool _signingOut = false; // ログアウト中（多重実行防止・Rose確認ダイアログ用）
 
   String _regionLabel(UserProfile? u) {
     final pref = u?.prefecture;
@@ -73,57 +66,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const SnackBar(
             content:
                 Text('地域の更新に失敗しました。通信状態を確認してもう一度お試しください。')),
-      );
-    }
-  }
-
-  Future<void> _onEditThemeColor(AppThemeColor current) async {
-    final selected = await showThemeColorSheet(context, current: current);
-    if (selected == null || selected == current || !mounted) return;
-    // await 前に必要な repository / notifier / cache を退避する。
-    final repo = ref.read(userRepositoryProvider);
-    final cacheNotifier = ref.read(cachedThemeColorProvider.notifier);
-    final cache = ref.read(themeColorCacheProvider);
-    try {
-      await repo.updateThemeColor(selected);
-      // 退避済みの notifier / cache を使う（await 後に ref は触らない）。
-      // これらは root container 上のオブジェクトで、画面 dispose 後も安全。
-      cacheNotifier.state = selected;
-      cache.saveLastThemeColor(selected); // fire-and-forget（内部 try/catch 済み）
-      if (!mounted) return;
-      ref.invalidate(currentProfileProvider);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('テーマカラーを変更しました')),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('テーマカラーの変更に失敗しました。もう一度お試しください。')),
-      );
-    }
-  }
-
-  Future<void> _onEditDesignSkin(AppDesignTheme current) async {
-    final selected = await showDesignSkinSheet(context, current: current);
-    if (selected == null || selected == current || !mounted) return;
-    // await 前に repository / notifier / cache を退避（await 後に ref は触らない）。
-    final repo = ref.read(userRepositoryProvider);
-    final cacheNotifier = ref.read(cachedDesignThemeProvider.notifier);
-    final cache = ref.read(designThemeCacheProvider);
-    try {
-      await repo.updateDesignTheme(selected);
-      // 認証前画面用の前回スキンキャッシュも同期（fire-and-forget・UI-7A）。
-      cacheNotifier.state = selected;
-      cache.saveLastDesignTheme(selected);
-      if (!mounted) return;
-      ref.invalidate(currentProfileProvider);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('デザインを変更しました')),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('デザインの変更に失敗しました。もう一度お試しください。')),
       );
     }
   }
@@ -242,36 +184,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await authController.refresh();
   }
 
-  /// Rose：確認ダイアログ付きログアウト（処理は _signOut を共有）。
-  Future<void> _confirmSignOut() async {
-    if (_signingOut) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('ログアウトしますか？'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('キャンセル')),
-          TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('ログアウトする')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    setState(() => _signingOut = true);
-    try {
-      await _signOut();
-    } catch (_) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('ログアウトに失敗しました。もう一度お試しください。')));
-    } finally {
-      if (mounted) setState(() => _signingOut = false);
-    }
-  }
-
   /// 購入の復元（RevenueCat・PROD-2）。ユーザー操作時のみ実行する。
   Future<void> _restorePurchases() async {
     if (_restoring) return;
@@ -342,16 +254,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final userAsync = ref.watch(currentProfileProvider);
-    final themeColor = ref.watch(themeColorProvider);
-    final designSkin = ref.watch(designThemeProvider);
     final colors = ref.watch(colorTokensProvider);
     final tokens = ref.watch(designTokensProvider);
-
-    // CLOSETTA Rose 選択時のみ専用レイアウト（Phase UI-7B）。
-    // 保存処理・Premium/管理者判定・ログアウト・削除処理は standard と共有する。
-    if (designSkin == AppDesignTheme.closettaRose) {
-      return _buildRose(context, userAsync, designSkin, colors);
-    }
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -394,47 +298,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const UsageSummaryCard(),
           const SizedBox(height: 16),
 
-          // テーマカラー（Phase 5.24.1）
-          AppCard(
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: colors.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.border),
-                ),
-              ),
-              title: const Text('テーマカラー'),
-              subtitle: Text('現在：${themeColor.label}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _onEditThemeColor(themeColor),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // デザイン（Phase 5.29：スタンダード / 洋裁室 / クローゼット手帳）
-          AppCard(
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading:
-                  const Icon(Icons.palette_outlined, color: AppColors.primaryDark),
-              title: const Text('デザイン'),
-              subtitle: Text('現在：${designSkin.label}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _onEditDesignSkin(designSkin),
-            ),
-          ),
-          const SizedBox(height: 16),
-
           // 課金スタブ
           AppCard(
             child: Column(
               children: [
                 _tile(Icons.workspace_premium_outlined, 'Premiumにアップグレード',
                     onTap: () => context.push(RouteNames.paywall)),
+                const Divider(height: 1),
+                // 購入の復元（ストア要件・PROD-2 の処理を共有）。
+                _tile(Icons.restore, '購入を復元',
+                    subtitle: _restoring ? '復元しています...' : null,
+                    onTap: _restoring ? null : _restorePurchases),
+                // Premium 利用中のみ管理導線（managementUrl がある時のみ開く）。
+                ...userAsync.maybeWhen(
+                  data: (u) => u?.isPremium == true
+                      ? [
+                          const Divider(height: 1),
+                          _tile(Icons.manage_accounts_outlined,
+                              'サブスクリプションを管理',
+                              onTap: _openManagementUrl),
+                        ]
+                      : const <Widget>[],
+                  orElse: () => const <Widget>[],
+                ),
                 // Premium 切替スタブは debug かつ mock モードのみ（Phase 5.28）。
                 // 本番の plan 更新はストア課金 Webhook 側のみ（クライアント変更はDBが拒否）。
                 if (kDebugMode && Env.useMock)
@@ -665,452 +551,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   // ---- CLOSETTA Rose 専用レイアウト（Phase UI-7B）----
-
-  Widget _buildRose(
-    BuildContext context,
-    AsyncValue<UserProfile?> userAsync,
-    AppDesignTheme designSkin,
-    ColorTokens colors,
-  ) {
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(title: const Text('設定')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
-          // プロフィールサマリー（既存データのみ・編集画面は未実装のためタップ不可）
-          userAsync.when(
-            data: (u) => _roseProfile(colors, u),
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(
-                  child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2))),
-            ),
-            error: (_, __) => AppCard(
-              child: Text('設定情報を読み込めませんでした',
-                  style: TextStyle(color: colors.textSubtle)),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Premium カード（価格・無料期間・無制限は固定表示しない）
-          userAsync.maybeWhen(
-            data: (u) => _rosePremiumCard(context, colors, u),
-            orElse: () => const SizedBox.shrink(),
-          ),
-          const SizedBox(height: 16),
-
-          // 使用状況（既存カードを共有）
-          const UsageSummaryCard(),
-          const SizedBox(height: 20),
-
-          // アプリ設定
-          _roseSection(colors, 'アプリ設定', [
-            userAsync.maybeWhen(
-              data: (u) => _roseTile(
-                colors,
-                icon: Icons.location_on_outlined,
-                title: '地域',
-                value: _regionLabel(u),
-                onTap: () => _onEditRegion(u),
-              ),
-              orElse: () => _roseTile(colors,
-                  icon: Icons.location_on_outlined, title: '地域'),
-            ),
-            const Divider(height: 1),
-            userAsync.maybeWhen(
-              data: (u) => SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeThumbColor: colors.primary,
-                secondary:
-                    Icon(Icons.cloud_outlined, color: colors.primaryDark),
-                title: const Text('天気連動'),
-                subtitle: const Text('天気に合わせたコーデ提案',
-                    maxLines: 2, overflow: TextOverflow.ellipsis),
-                value: u?.weatherEnabled ?? true,
-                onChanged: (v) async {
-                  final repo = ref.read(userRepositoryProvider);
-                  await repo.updateUserProfile({'weather_enabled': v});
-                  if (!mounted) return;
-                  ref.invalidate(currentProfileProvider);
-                },
-              ),
-              orElse: () => const SizedBox.shrink(),
-            ),
-          ]),
-
-          // 通知設定（Phase PROD-4・本番設定）
-          _roseSection(colors, '通知', [
-            NotificationSettingsSection(
-              activeColor: colors.primary,
-              iconColor: colors.primaryDark,
-              subtleColor: colors.textSubtle,
-            ),
-          ]),
-
-          // デザイン（既存シート・保存処理を共有）。
-          // Rose はアクセント色をローズで固定するため、テーマカラー変更は出さない
-          // （選んでも見た目が変わらず違和感が出るため・Phase UI-4 補正）。
-          _roseSection(colors, 'デザイン', [
-            _roseTile(
-              colors,
-              icon: Icons.palette_outlined,
-              title: 'デザインスキン',
-              value: designSkin.label,
-              onTap: () => _onEditDesignSkin(designSkin),
-            ),
-          ]),
-
-          // サポート・法務（Phase PROD-5）
-          _roseSection(colors, 'サポート・法務', [
-            _roseTile(colors,
-                icon: Icons.description_outlined,
-                title: '利用規約',
-                onTap: () =>
-                    context.push(RouteNames.legal, extra: LegalDoc.terms)),
-            const Divider(height: 1),
-            _roseTile(colors,
-                icon: Icons.privacy_tip_outlined,
-                title: 'プライバシーポリシー',
-                subtitle: '正確な住所は保存しません',
-                onTap: () =>
-                    context.push(RouteNames.legal, extra: LegalDoc.privacy)),
-            const Divider(height: 1),
-            _roseTile(colors,
-                icon: Icons.receipt_long_outlined,
-                title: '特定商取引法に基づく表記',
-                onTap: () =>
-                    context.push(RouteNames.legal, extra: LegalDoc.tokushoho)),
-            const Divider(height: 1),
-            _roseTile(colors,
-                icon: Icons.mail_outline,
-                title: 'お問い合わせ',
-                onTap: () => context.push(RouteNames.contact)),
-            // 広告プライバシー設定（UMP が要求する地域のみ表示・PROD-3）
-            ...ref.watch(adPrivacyOptionsRequiredProvider).maybeWhen(
-                  data: (required) => required
-                      ? [
-                          const Divider(height: 1),
-                          _roseTile(colors,
-                              icon: Icons.ads_click_outlined,
-                              title: '広告プライバシー設定',
-                              onTap: () => ref
-                                  .read(adsServiceProvider)
-                                  .showPrivacyOptionsForm()),
-                        ]
-                      : const <Widget>[],
-                  orElse: () => const <Widget>[],
-                ),
-          ]),
-
-          // 開発用（standard と同じ表示条件。本番ビルドでは出ない）
-          if (kDebugMode && Env.useMock)
-            userAsync.maybeWhen(
-              data: (u) => _roseSection(colors, '開発用', [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeThumbColor: colors.primary,
-                  secondary:
-                      Icon(Icons.science_outlined, color: colors.primaryDark),
-                  title: const Text('Premium（開発用スタブ）'),
-                  subtitle: const Text('課金連携前の動作確認用'),
-                  value: u?.isPremium ?? false,
-                  onChanged: (v) async {
-                    final repo = ref.read(userRepositoryProvider);
-                    await repo.updatePlanMock(v ? 'premium' : 'free');
-                    if (!mounted) return;
-                    ref.invalidate(currentProfileProvider);
-                  },
-                ),
-              ]),
-              orElse: () => const SizedBox.shrink(),
-            ),
-          if (kDebugMode && !Env.useMock)
-            _roseSection(colors, '開発用', [
-              _roseTile(
-                colors,
-                icon: Icons.card_giftcard_outlined,
-                title: '開発用：リワード付与テスト',
-                subtitle: 'AIクレジットを1回分付与（Edge Function）',
-                onTap: _grantingReward ? null : _onGrantRewardTest,
-              ),
-            ]),
-
-          // 管理者メニュー（is_admin() RPC 判定を共有・一般ユーザーは完全非表示）
-          ...ref.watch(adminStatusProvider).maybeWhen(
-                data: (isAdmin) => isAdmin
-                    ? [
-                        _roseSection(colors, '管理者メニュー', [
-                          _roseTile(
-                            colors,
-                            icon: Icons.admin_panel_settings_outlined,
-                            title: '管理ダッシュボード',
-                            subtitle: '閲覧のみ',
-                            onTap: () =>
-                                context.push(RouteNames.adminDashboard),
-                          ),
-                          const Divider(height: 1),
-                          _roseTile(
-                            colors,
-                            icon: Icons.smart_toy_outlined,
-                            title: 'AIプロバイダー状態',
-                            subtitle: 'Gemini設定・モデル対応・疎通テスト',
-                            onTap: () =>
-                                context.push(RouteNames.aiProviderAdmin),
-                          ),
-                          const Divider(height: 1),
-                          _roseTile(
-                            colors,
-                            icon: Icons.notifications_active_outlined,
-                            title: '通知配信',
-                            subtitle: '本人テスト / 全ユーザー一斉配信',
-                            onTap: () =>
-                                context.push(RouteNames.adminTestPush),
-                          ),
-                        ]),
-                      ]
-                    : const <Widget>[],
-                orElse: () => const <Widget>[],
-              ),
-
-          // ログアウト・アカウント削除（通常項目と区別した危険操作ゾーン）
-          _roseSection(colors, 'アカウント', [
-            _roseTile(
-              colors,
-              icon: Icons.logout,
-              title: 'ログアウト',
-              onTap: _signingOut ? null : _confirmSignOut,
-            ),
-            const Divider(height: 1),
-            _roseTile(
-              colors,
-              icon: Icons.delete_forever_outlined,
-              iconColor: AppColors.warning,
-              title: _deletingAccount ? '削除中...' : 'アカウントを削除',
-              titleColor: AppColors.warning,
-              onTap: _deletingAccount ? null : _onDeleteAccount,
-            ),
-          ]),
-
-          // アプリ情報
-          const SizedBox(height: 4),
-          Center(
-            child: Column(
-              children: [
-                Text('CLOSETTA',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 4,
-                        color: colors.textSubtle)),
-                const SizedBox(height: 2),
-                Text('バージョン v1.0.0',
-                    style:
-                        TextStyle(fontSize: 12, color: colors.textSubtle)),
-                if (Env.useMock) ...[
-                  const SizedBox(height: 4),
-                  Text('モックモードで起動中',
-                      style:
-                          TextStyle(fontSize: 12, color: colors.textSubtle)),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _roseProfile(ColorTokens colors, UserProfile? u) {
-    final name = u?.displayName ?? u?.email ?? 'ユーザー';
-    final trimmedName = u?.displayName?.trim() ?? '';
-    final email = u?.email ?? '';
-    return AppCard(
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: colors.selectedBackground,
-            child: trimmedName.isNotEmpty
-                ? Text(trimmedName.characters.first,
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: colors.primaryDark))
-                : Icon(Icons.person, color: colors.primaryDark),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: colors.textMain)),
-                // メールアドレスが取得できない場合は非表示（§7）
-                if (email.isNotEmpty && email != name)
-                  Text(email,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 12, color: colors.textSubtle)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: colors.selectedBackground,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(u?.isPremium == true ? 'Premium' : 'Free',
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: colors.primaryDark)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _rosePremiumCard(
-      BuildContext context, ColorTokens colors, UserProfile? u) {
-    final isPremium = u?.isPremium == true;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceSoft,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                  isPremium
-                      ? Icons.verified_outlined
-                      : Icons.workspace_premium_outlined,
-                  color: colors.primaryDark),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(isPremium ? 'Premium利用中' : 'CLOSETTA Premium',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: colors.textMain)),
-                    if (!isPremium)
-                      Text('広告なし・登録枠拡張・AI利用枠アップ',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 12, color: colors.textSubtle)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (!isPremium) ...[
-            const SizedBox(height: 12),
-            AppButton(
-              label: '詳しく見る',
-              onPressed: () => context.push(RouteNames.paywall),
-            ),
-          ],
-          // Premium 利用中はサブスクリプション管理導線（managementURL がある時のみ）
-          if (isPremium)
-            TextButton(
-              onPressed: _openManagementUrl,
-              child: const Text('サブスクリプションを管理'),
-            ),
-          // 復元は Free / Premium を問わず利用可能（PROD-2・実処理）
-          TextButton(
-            onPressed: _restoring ? null : _restorePurchases,
-            child: Text(_restoring ? '復元しています...' : '購入を復元'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _roseSection(
-      ColorTokens colors, String title, List<Widget> children) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(title,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textSubtle)),
-          ),
-          AppCard(child: Column(children: children)),
-        ],
-      ),
-    );
-  }
-
-  Widget _roseTile(
-    ColorTokens colors, {
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    String? value,
-    Color? iconColor,
-    Color? titleColor,
-    VoidCallback? onTap,
-  }) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      minVerticalPadding: 10,
-      leading: Icon(icon, color: iconColor ?? colors.primaryDark),
-      title: Text(title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: titleColor ?? colors.textMain)),
-      subtitle: subtitle != null
-          ? Text(subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: colors.textSubtle))
-          : null,
-      trailing: value != null
-          ? ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 130),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 12, color: colors.textSubtle)),
-                  ),
-                  if (onTap != null)
-                    Icon(Icons.chevron_right,
-                        size: 20, color: colors.textSubtle),
-                ],
-              ),
-            )
-          : (onTap != null
-              ? Icon(Icons.chevron_right, size: 20, color: colors.textSubtle)
-              : null),
-      onTap: onTap,
-    );
-  }
 
   Widget _tile(IconData icon, String title,
       {String? subtitle, String? trailing, VoidCallback? onTap}) {

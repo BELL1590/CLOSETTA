@@ -2,22 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/constants/plan_constants.dart';
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_design_theme.dart';
-import '../../../core/theme/color_tokens.dart';
 import '../../../data/models/purchase_memo.dart';
-import '../../../data/models/usage_limits.dart';
-import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_empty_state.dart';
 import '../../../shared/widgets/app_loading.dart';
 import '../purchase_memo_filter_logic.dart';
 import '../widgets/purchase_memo_card.dart';
 import '../widgets/purchase_memo_filter_bar.dart';
 import '../widgets/purchase_memo_search_bar.dart';
-import '../widgets/rose_purchase_memo_card.dart';
 
 /// PurchaseMemoScreen（Phase 5.21〜5.23）
 /// 検索 + ステータス/カテゴリ/サブカテゴリ/優先度/チェック フィルター + 並び替え +
@@ -135,11 +129,6 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
     final all = async.valueOrNull ?? const <PurchaseMemo>[];
     final visible = _visible(all);
 
-    // CLOSETTA Rose 選択時のみ専用レイアウト（Phase UI-7C）。
-    // 検索・絞り込み・並び替え・選択削除・上限判定は standard と完全共有する。
-    if (ref.watch(designThemeProvider) == AppDesignTheme.closettaRose) {
-      return _buildRose(context, async, all, visible, colors);
-    }
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -407,273 +396,6 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
   }
 
   // ---- CLOSETTA Rose 専用レイアウト（Phase UI-7C）----
-
-  Widget _buildRose(
-    BuildContext context,
-    AsyncValue<List<PurchaseMemo>> async,
-    List<PurchaseMemo> all,
-    List<PurchaseMemo> visible,
-    ColorTokens colors,
-  ) {
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: _selectionMode
-          ? AppBar(
-              leading: IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: _deleting ? null : _exitSelection,
-                tooltip: 'キャンセル',
-              ),
-              title: Text('${_selected.length}件選択中'),
-              actions: [
-                TextButton(
-                  onPressed:
-                      _deleting ? null : () => _selectAllVisible(visible),
-                  child: const Text('全選択'),
-                ),
-              ],
-            )
-          : AppBar(
-              title: const Text('購入メモ'),
-              actions: [
-                if (visible.isNotEmpty)
-                  TextButton(
-                    onPressed: () => _enterSelection(),
-                    child: const Text('選択'),
-                  ),
-              ],
-            ),
-      floatingActionButton: _selectionMode
-          ? null
-          : FloatingActionButton.extended(
-              backgroundColor: colors.primary,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24)),
-              onPressed: () => _onAdd(context, toPaywallOnLimit: true),
-              icon: const Icon(Icons.add, color: Colors.white),
-              label: const Text('購入メモを追加',
-                  style: TextStyle(color: Colors.white)),
-            ),
-      bottomNavigationBar: _selectionMode ? _deleteBar() : null,
-      body: Column(
-        children: [
-          _roseSummary(colors),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: PurchaseMemoSearchBar(
-              controller: _searchController,
-              onChanged: (q) => _onFilterChanged(() => _query = q),
-            ),
-          ),
-          _roseStatusChips(colors),
-          // ステータス以外の既存絞り込み・並び替えを共有（ステータスはチップで代替）
-          PurchaseMemoFilterBar(
-            showStatus: false,
-            status: _statusFilter,
-            category: _category,
-            subcategory: _subcategory,
-            priority: _priority,
-            check: _check,
-            sort: _sort,
-            onStatus: (v) => _onFilterChanged(() => _statusFilter = v),
-            onCategory: (v) => _onFilterChanged(() {
-              _category = v;
-              _subcategory = null; // カテゴリ変更でサブカテゴリをリセット
-            }),
-            onSubcategory: (v) => _onFilterChanged(() => _subcategory = v),
-            onPriority: (v) => _onFilterChanged(() => _priority = v),
-            onCheck: (v) => _onFilterChanged(() => _check = v),
-            onSort: (v) => _onFilterChanged(() => _sort = v),
-          ),
-          _toolbar(all.length, visible.length),
-          const Divider(height: 1),
-          Expanded(child: _roseContent(async, all, visible, colors)),
-        ],
-      ),
-    );
-  }
-
-  /// 件数サマリー（Free 20 / Premium 200・総件数判定を共有・§5）。
-  Widget _roseSummary(ColorTokens colors) {
-    final summary = ref.watch(usageSummaryProvider).valueOrNull;
-    if (summary == null || summary.maxPurchaseMemos <= 0) {
-      return const SizedBox.shrink();
-    }
-    final remaining =
-        summary.maxPurchaseMemos - summary.purchaseMemoCount;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.surfaceSoft,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.sticky_note_2_outlined,
-                  size: 20, color: colors.primaryDark),
-              const SizedBox(width: 8),
-              Text('購入候補',
-                  style: TextStyle(fontSize: 12, color: colors.textSubtle)),
-              const Spacer(),
-              Text(
-                  '${summary.purchaseMemoCount} / ${summary.maxPurchaseMemos} 件',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800, color: colors.textMain)),
-            ],
-          ),
-          if (summary.isMemoLimitReached) ...[
-            const SizedBox(height: 6),
-            Text('登録上限に達しました',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textMain)),
-            if (!summary.isPremium)
-              Text(
-                  'Premiumなら${UsageLimits.premiumMaxPurchaseMemos}件まで保存できます',
-                  style:
-                      TextStyle(fontSize: 12, color: colors.textSubtle)),
-          ] else if (!summary.isPremium && remaining <= 3) ...[
-            const SizedBox(height: 6),
-            Text('あと$remaining件登録できます',
-                style: TextStyle(fontSize: 12, color: colors.textSubtle)),
-          ],
-        ],
-      ),
-    );
-  }
-
-  /// ステータスフィルタ（既存値・横スクロールチップ・§5）。
-  Widget _roseStatusChips(ColorTokens colors) {
-    Widget chip(String label, String? value, {IconData? icon}) {
-      final selected = _statusFilter == value;
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(
-          avatar: icon != null
-              ? Icon(icon,
-                  size: 15,
-                  color: selected ? colors.primaryDark : colors.textSubtle)
-              : null,
-          label: Text(label),
-          selected: selected,
-          onSelected: (_) =>
-              _onFilterChanged(() => _statusFilter = value),
-        ),
-      );
-    }
-
-    return SizedBox(
-      height: 44,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: [
-            chip('すべて', null),
-            for (final e in PurchaseMemoStatus.labels.entries)
-              chip(e.value, e.key,
-                  icon: rosePurchaseMemoStatusIcon(e.key)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _roseContent(
-    AsyncValue<List<PurchaseMemo>> async,
-    List<PurchaseMemo> all,
-    List<PurchaseMemo> visible,
-    ColorTokens colors,
-  ) {
-    return async.when(
-      loading: () => const AppLoading(),
-      error: (e, __) => Center(child: Text('読み込みに失敗しました\n$e')),
-      data: (_) {
-        // 登録0件とフィルタ0件は分けて表示する（§8）
-        if (all.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.sticky_note_2_outlined,
-                      size: 44, color: colors.primaryDark),
-                  const SizedBox(height: 12),
-                  Text('購入メモはまだありません',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: colors.textMain)),
-                  const SizedBox(height: 4),
-                  Text('気になる服をメモして、買い物を整理しましょう',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 13, color: colors.textSubtle)),
-                  const SizedBox(height: 16),
-                  AppButton(
-                    label: '最初の購入メモを追加',
-                    onPressed: () =>
-                        _onAdd(context, toPaywallOnLimit: true),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-        if (visible.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.search_off, size: 40, color: colors.textSubtle),
-                const SizedBox(height: 8),
-                Text('条件に合う購入メモがありません',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: colors.textMain)),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: _clearFilters,
-                  child: const Text('条件をクリア'),
-                ),
-              ],
-            ),
-          );
-        }
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-          itemCount: visible.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (_, i) {
-            final m = visible[i];
-            return RosePurchaseMemoCard(
-              memo: m,
-              selectionMode: _selectionMode,
-              selected: _selected.contains(m.id),
-              onTap: () {
-                if (_selectionMode) {
-                  _toggle(m.id);
-                } else {
-                  _onEdit(context, m);
-                }
-              },
-              onLongPress:
-                  _selectionMode ? null : () => _enterSelection(m.id),
-              onStatusChange: (s) => _changeStatus(m.id, s),
-              onDelete: () => _confirmDeleteOne(m),
-            );
-          },
-        );
-      },
-    );
-  }
 
   Future<void> _confirmDeleteOne(PurchaseMemo memo) async {
     // await 前に依存を退避

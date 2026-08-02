@@ -3,9 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/providers.dart';
 import 'core/router/app_router.dart';
-import 'core/theme/app_design_theme.dart';
 import 'core/theme/app_theme.dart';
-import 'core/theme/app_theme_color.dart';
 import 'data/models/user_profile.dart';
 
 class ClosettaApp extends ConsumerWidget {
@@ -14,18 +12,10 @@ class ClosettaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
-    // プロフィール取得後は users.theme_color を正としてキャッシュへ同期（Phase 5.25.1）。
+    // プロフィール取得後の各種同期（テーマは固定のため同期しない・UI-1）。
     ref.listen<AsyncValue<UserProfile?>>(currentProfileProvider, (_, next) {
       next.whenData((u) {
         if (u == null) return;
-        final c = AppThemeColor.fromValue(u.themeColor);
-        ref.read(cachedThemeColorProvider.notifier).state = c;
-        // 補助キャッシュ保存は fire-and-forget（失敗してもアプリを止めない）。
-        ref.read(themeColorCacheProvider).saveLastThemeColor(c);
-        // デザインスキンも同様に同期（認証前画面の前回スキン表示用・UI-7A）。
-        final skin = AppDesignTheme.fromValue(u.designTheme);
-        ref.read(cachedDesignThemeProvider.notifier).state = skin;
-        ref.read(designThemeCacheProvider).saveLastDesignTheme(skin);
         // RevenueCat を Supabase user.id で関連付け（PROD-2）。
         // isAvailable=false（mock/未対応/キー未設定）なら内部で no-op。
         final rc = ref.read(revenueCatServiceProvider);
@@ -49,13 +39,12 @@ class ClosettaApp extends ConsumerWidget {
       ref.read(pendingPushRouteProvider.notifier).state = null;
       router.go(route);
     });
-    // テーマカラー×デザインスキンを ThemeData 全体へ反映（Phase 5.24.2 / 5.29）。
-    final colors = ref.watch(colorTokensProvider);
-    final skin = ref.watch(designThemeProvider);
+    // CLOSETTA 専用の固定ライトテーマ（1種類のみ・UI-1 §3）。
     return MaterialApp.router(
       title: 'CLOSETTA',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.fromTokens(colors, skin),
+      theme: AppTheme.light,
+      themeMode: ThemeMode.light,
       routerConfig: router,
     );
   }

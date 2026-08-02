@@ -395,7 +395,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
     } on ImageTaggingLimitReachedError catch (e) {
       _showSnack(e.message);
     } catch (e) {
-      debugPrint('[image-tagging-ui] 解析失敗: $e');
+      debugPrint('[image-tagging-ui] 解析失敗 type=${e.runtimeType}');
       _showSnack('画像の解析に失敗しました。手入力で登録できます。');
     } finally {
       if (mounted) setState(() => _tagging = false);

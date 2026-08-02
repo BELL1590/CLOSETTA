@@ -32,12 +32,18 @@ class AppleSignInButton extends StatelessWidget {
               )
             : const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.apple, size: 22, color: Colors.white),
                   SizedBox(width: 10),
-                  Text('Appleで続ける',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  // 大きな文字サイズでも Overflow させない（UI-9 §22）。
+                  Flexible(
+                    child: Text('Appleで続ける',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 15)),
+                  ),
                 ],
               ),
       ),

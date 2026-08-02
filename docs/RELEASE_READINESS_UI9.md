@@ -1,0 +1,203 @@
+# CLOSETTA リリース準備状況（Phase UI-9 時点）
+
+このドキュメントは **コードから確認できる事実** と **外部コンソール・実機でしか
+確認できない事項** を分けて記録するためのものです。
+
+- 秘密情報（APIキー・証明書・keystore・Provisioning Profile・APNs Key・
+  OAuth secret・実ユーザー情報）は**書かないこと**。
+- コード上で確認できない項目を「完了」にしないこと。
+- 実機で確認できたら「未確認」から「実機確認済み」へ移すこと。
+
+最終更新: Phase UI-9
+
+---
+
+## 1. コード完了（リポジトリ内で確認できるもの）
+
+### 共通
+
+- 固定ブランドデザイン（1種類）。テーマ・配色・ライト/ダーク切替のUIなし。
+- 実行時のスキン分岐（`isRose` / `closettaRose` / `colorTokensProvider` /
+  `designTokensProvider` / `ThemeMode.dark|system`）は0件（テストで固定）。
+- `AppColors` は `ClosettaBrand` から導出する互換レイヤーのみ。
+- 画面へ例外全文・stack trace・内部コードを出さない。
+- ログに例外全文・storage path・token・メール・session ID を出さない。
+- 日本語ローカライズ（`flutter_localizations` / ja_JP）。DatePicker・TimePicker も日本語＋固定ブランド。
+- WebView / インタースティシャル広告 / GPS 取得は依存関係にもコードにも存在しない。
+- アプリバージョンは `AppConstants.appVersion` の単一ソース（`pubspec.yaml` と一致をテスト）。
+
+### 画面
+
+- 認証（SNS＋メール6桁OTP）、Splash、オンボーディング4ステップ。
+- ホーム / クローゼット / 提案 / 記録（下部ナビ4項目）。
+- アイテム登録・編集・詳細、AIコーデ、着用記録、購入予定メモ、共有カード。
+- 設定とその子画面（プロフィール / 通知 / AI機能とデータ利用）。
+- 法務（利用規約・プライバシー・特商法）、お問い合わせ、必須同意。
+- Paywall、課金完了画面、リワード広告、ホームのバナー広告枠。
+
+### 安全側の実装
+
+- AI 呼び出しは Supabase Edge Functions 経由。AI の APIキーはアプリに含めない。
+- 画像は再エンコードして保存（EXIF の位置情報は残らない）。
+- リワード報酬はサーバー（SSV）確定＝残高増加を確認してから「追加しました」と表示。
+- 課金は RevenueCat 成功だけで完了とせず、Supabase の `plan` 反映を確認してから完了画面へ。
+- 退会は2段階確認 → Edge Function（クライアントから user ID を渡さない）。
+- Push Deep Link は allowlist（home / wear-log / closet / settings）のみ。
+
+### Android
+
+- `android:label="CLOSETTA"`、ランチャーアイコン（Flutter 既定のプレースホルダー）。
+- 起動背景を固定オフホワイト（`@color/closetta_background` = `#FAF7F5`）に統一。
+  ダークモードでも黒背景にしない（`values-night` の Black テーマを廃止）。
+- 通知 small icon（白一色ベクター `ic_stat_closetta`）を作成し、
+  `default_notification_icon` / `default_notification_color` を設定。
+  `flutter_local_notifications` 側も同じ drawable を使用。
+- `POST_NOTIFICATIONS` 権限、`closetta://auth-callback` の Deep Link。
+- AdMob App ID は gradle の `manifestPlaceholders` から注入。
+
+### iOS
+
+- `LaunchScreen.storyboard` の背景を固定オフホワイトへ変更（白のままにしない）。
+- `Info.plist` にカメラ / 写真 / トラッキングの説明文、URL Schemes、
+  `CFBundleDisplayName` を保持。
+- Apple Sign In / Push capability・`aps-environment` は既存の entitlements 検証テストで担保。
+
+---
+
+## 2. 実機確認済み
+
+（この欄は実機で確認できた項目だけを追記する。現時点では**なし**。）
+
+| 項目 | 端末 / OS | 日付 | 結果 |
+| --- | --- | --- | --- |
+| | | | |
+
+---
+
+## 3. 未確認（実機・実サービスが必要）
+
+### 共通
+
+- Google ログイン / Apple ログイン / メールOTP の実フロー。
+- 初回導線 E2E（Splash → Auth → 同意 → オンボーディング → ホーム）。
+- カメラ撮影・フォトライブラリ選択と画像アップロード。
+- AIコーデ提案・AI入力補助の実応答と所要時間。
+- 天気取得（地域設定後）。
+- アカウント削除（Edge Function `delete-account`）の実環境往復。
+
+### 課金
+
+- App Store / Google Play の実課金（購入・保留・キャンセル・復元）。
+- RevenueCat Offering / Entitlement / Product の実データ表示。
+- 購入後の `sync-revenuecat-subscription` 反映タイミング
+  （現在の実装はリトライ3回・約2秒で確認）。
+
+### 広告
+
+- AdMob 本番ユニットでのバナー表示。
+- リワード広告の表示と SSV callback の到達時間
+  （現在の実装はポーリング4回・約3.6秒で確認）。
+- UMP 同意フロー / iOS ATT の実挙動。
+
+### 通知
+
+- APNs / FCM の実配信、通知タップの Deep Link。
+- Android 13+ の通知権限ダイアログ。
+- 通知 small icon の実表示（白一色で潰れないか）。
+
+---
+
+## 4. 外部コンソール作業（コードでは完了にできない）
+
+### Android
+
+- Google Play Console：アプリ登録、内部テスト、ストア掲載情報。
+- Firebase（Android）：`google-services.json` の本番設定。
+- AdMob：本番 App ID / 広告ユニットID、SSV callback URL の登録。
+- release 署名（keystore）と Codemagic への登録。
+
+### iOS
+
+- App Store Connect：アプリ登録、TestFlight、ストア掲載情報。
+- Firebase（iOS）：`GoogleService-Info.plist`、APNs Key の登録。
+- Google Sign In：iOS Client ID の注入（Codemagic の環境変数）。
+  過去に `IOS_GOOGLE_CLIENT_ID` の形式エラーが発生しているため、
+  ビルド時の検証ログで形式を必ず確認する（値そのものは記録しない）。
+- Apple Sign In：Service ID / Key の設定。
+- AdMob：`GADApplicationIdentifier` の運用方針（Info.plist 直書きか注入か）を確定。
+- SKAdNetwork：**推測で一覧を増やさない**。実際に利用するネットワークのみ登録。
+- iOS 署名（Distribution 証明書 / Provisioning Profile）。
+
+### Supabase
+
+- 本番プロジェクトの Edge Functions デプロイと環境変数。
+- RLS ポリシーの本番反映確認。
+- RevenueCat Webhook の接続。
+
+---
+
+## 5. 法務確認
+
+| 文書 | 状態 | 備考 |
+| --- | --- | --- |
+| 利用規約 | **未確定** | アプリ内は下書き。公開URL（`LEGAL_TERMS_URL`）未設定 |
+| プライバシーポリシー | **未確定** | アプリ内は下書き。公開URL（`LEGAL_PRIVACY_URL`）未設定 |
+| 特定商取引法に基づく表記 | **リリース阻害** | 販売事業者名・運営責任者が未入力。`releaseConfigIssues()` が検知 |
+| お問い合わせ先 | 設定済み | `CONTACT_EMAIL` の既定値は実ドメイン。運用開始前に受信確認が必要 |
+| 同意バージョン | 設定済み | `LEGAL_TERMS_VERSION` / `LEGAL_PRIVACY_VERSION` |
+
+- 法務本文の最終確定は運営者・専門家のレビュー対象であり、実装側では確定しない。
+- 公開URLを設定した場合、アプリ内は要約＋ブラウザ導線のみになる。
+
+---
+
+## 6. ストア素材
+
+| 素材 | 状態 |
+| --- | --- |
+| 正式アプリアイコン | **未作成**（Flutter 既定のプレースホルダー） |
+| Android 通知アイコン | 暫定（白一色ベクターを実装。正式ブランドマークで差し替え推奨） |
+| スクリーンショット | 未作成 |
+| ストア説明文 | 未作成 |
+| プライバシーラベル / データ安全性フォーム | 未作成 |
+
+### スクリーンショット撮影の注意
+
+- 撮影候補：ホーム / クローゼット / アイテム登録 / AIコーデ結果 / 着用記録 /
+  購入予定メモ / Premium。
+- 個人情報・実ユーザー画像を写さない。
+- debug 項目・モックモード表示・広告プレースホルダーを写さない。
+- 未実装機能を写さない。
+- **スクリーンショット用の偽データモードを本番コードへ追加しない**
+  （撮影は手動で用意したデータで行う）。
+
+### 掲載してよい機能
+
+クローゼット管理 / AI画像入力補助 / AIコーデ提案 / 着用記録 / 購入予定メモ /
+天気を参考にした提案 / 共有カード / 通知 / Premium。
+
+### 掲載してはいけない表現
+
+EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 「無制限」 /
+診断 / 金額分析 / 自動購入 / 商品価格取得。
+
+---
+
+## 7. リリース阻害（BLOCKER）
+
+| # | 内容 | 区分 |
+| --- | --- | --- |
+| 1 | 特定商取引法に基づく表記に未入力箇所（販売事業者名・運営責任者）が残る | 法務 |
+| 2 | 利用規約・プライバシーポリシーの正式版が未確定（公開URLも未設定） | 法務 |
+| 3 | 正式アプリアイコンが未作成（Flutter 既定のプレースホルダー） | ストア素材 |
+| 4 | RevenueCat の本番 Offering / Entitlement / Product が未確認 | 外部コンソール |
+| 5 | App Store / Google Play の実課金が未確認 | 実機 |
+| 6 | AdMob 本番設定・UMP / ATT・SSV callback が未確認 | 外部コンソール / 実機 |
+| 7 | Firebase（iOS / Android）・APNs・Push capability が未確認 | 外部コンソール / 実機 |
+| 8 | Google iOS Client ID の注入結果が未確認 | 外部コンソール |
+| 9 | iOS / Android の release 署名が未確認 | 外部コンソール |
+| 10 | Google / Apple / メールOTP の実ログインが未確認 | 実機 |
+| 11 | 実機のカメラ・写真選択が未確認 | 実機 |
+| 12 | アカウント削除の実環境往復が未確認 | 実機 |
+
+**現時点の判定：BLOCKED**（上記が解消されるまでストア提出しない）

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/providers.dart';
+import '../../../core/theme/color_tokens.dart';
 
 /// システムタブの状態表示チップ（Phase 5.29）。「使用中」「未実装」など。
 class AdminStatusChip extends ConsumerWidget {
@@ -16,7 +16,8 @@ class AdminStatusChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = ref.watch(colorTokensProvider);
+    // 配色は固定（実行時のテーマ分岐なし・UI-9 §17）。
+    const colors = ColorTokens.brand;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(

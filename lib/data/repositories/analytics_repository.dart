@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../config/env.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
+import '../../core/constants/app_constants.dart';
 
 /// MVP段階では analytics 用 Edge Function（log-event）は未Deploy のため無効化。
 /// 将来 PostHog / Firebase / Supabase events 等を導入する際に true へ切り替え、
@@ -29,10 +30,10 @@ class AnalyticsRepository {
         'event_name': eventName,
         'properties': properties,
         'platform': defaultTargetPlatform.name,
-        'app_version': '1.0.0',
+        'app_version': AppConstants.appVersion,
       });
     } catch (e) {
-      debugPrint('[analytics] failed: $eventName ($e)');
+      debugPrint('[analytics] failed: $eventName type=${e.runtimeType}');
     }
   }
 
@@ -66,7 +67,7 @@ class AnalyticsRepository {
         'latency_ms': latencyMs,
       });
     } catch (e) {
-      debugPrint('[feature_usage] failed: $e');
+      debugPrint('[feature_usage] failed type=${e.runtimeType}');
     }
   }
 
@@ -89,7 +90,7 @@ class AnalyticsRepository {
         'network': 'admob_mock',
       });
     } catch (e) {
-      debugPrint('[ad_event] failed: $e');
+      debugPrint('[ad_event] failed type=${e.runtimeType}');
     }
   }
 }

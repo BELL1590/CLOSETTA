@@ -36,6 +36,10 @@ class FcmPushService extends PushService {
   static bool _initialized = false;
   static const String _channelId = 'reminders';
 
+  /// 通知バーの small icon（白一色・Phase UI-9 §27）。
+  /// AndroidManifest の default_notification_icon と同じ drawable 名にする。
+  static const String _androidNotificationIcon = 'ic_stat_closetta';
+
   final FlutterLocalNotificationsPlugin _local =
       FlutterLocalNotificationsPlugin();
 
@@ -88,7 +92,9 @@ class FcmPushService extends PushService {
 
       await _local.initialize(
         const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          // 白一色の通知アイコン（AndroidManifest の default_notification_icon
+          // と同じ drawable・UI-9 §27）。
+          android: AndroidInitializationSettings(_androidNotificationIcon),
           iOS: DarwinInitializationSettings(
             // 権限は PushService.requestPermission でのみ要求する（§6）
             requestAlertPermission: false,
@@ -139,6 +145,7 @@ class FcmPushService extends PushService {
           'リマインダー',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
+          icon: _androidNotificationIcon,
         ),
         iOS: DarwinNotificationDetails(),
       ),

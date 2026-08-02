@@ -176,7 +176,8 @@ class PurchaseMemoRepository {
     try {
       return await _imageStorage.createSignedUrl(storagePath);
     } catch (e) {
-      developer.log('メモ画像 signed URL生成に失敗: $storagePath ($e)',
+      // storage path は user_id を含むためログへ出さない（UI-9 §25）。
+      developer.log('メモ画像 signed URL生成に失敗 type=${e.runtimeType}',
           name: 'PurchaseMemoRepository');
       return null;
     }

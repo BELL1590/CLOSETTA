@@ -1,4 +1,4 @@
-import 'package:closetta/core/theme/color_tokens.dart';
+import 'package:closetta/core/theme/closetta_brand.dart';
 import 'package:closetta/features/auth/screens/splash_screen.dart';
 import 'package:closetta/shared/widgets/closetta_loading_screen.dart';
 import 'package:flutter/material.dart';
@@ -14,7 +14,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('CLOSETTA'), findsOneWidget);
-    expect(find.text('クローゼットを読み込み中...'), findsOneWidget);
+    expect(find.text('読み込んでいます…'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
@@ -25,7 +25,7 @@ void main() {
     await tester.pump();
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-    expect(scaffold.backgroundColor, ColorTokens.brand.background);
+    expect(scaffold.backgroundColor, ClosettaBrand.background);
   });
 
   testWidgets('SplashScreen はローディング画面を表示する', (tester) async {

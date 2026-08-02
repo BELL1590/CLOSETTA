@@ -25,8 +25,7 @@ Widget _app(AuthRepository repo) => ProviderScope(
     );
 
 void main() {
-  testWidgets('notConfigured（トークンあり・Supabase未設定）で SnackBar が出る',
-      (tester) async {
+  testWidgets('notConfigured（トークンあり・Supabase未設定）は設定不備を露出しない', (tester) async {
     // mock 環境では isSupabaseConfigured=false → notConfigured を返す。
     final repo = AuthRepository(
         const _FakeSocial(google: GoogleSignInTokens(idToken: 'dummy')));
@@ -35,12 +34,15 @@ void main() {
 
     await tester.tap(find.text('Googleで続ける'));
     await tester.pump(); // signInWithGoogle 完了
-    await tester.pump(); // SnackBar 表示フレーム
+    await tester.pump(); // エラー表示フレーム
 
-    expect(find.text('Googleログインに失敗しました。設定を確認してください。'), findsOneWidget);
+    // UI-9 §3：一般ユーザーへ「設定を確認してください」と出さない。
+    expect(find.textContaining('設定を確認してください'), findsNothing);
+    expect(find.byKey(AuthScreen.errorKey), findsOneWidget);
+    expect(find.textContaining('現在、このログイン方法を利用できません'), findsOneWidget);
   });
 
-  testWidgets('cancelled（null）では SnackBar を出さない', (tester) async {
+  testWidgets('cancelled（null）ではエラーを出さない', (tester) async {
     final repo = AuthRepository(const _FakeSocial(google: null));
     await tester.pumpWidget(_app(repo));
     await tester.pumpAndSettle();
@@ -50,5 +52,9 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('失敗しました'), findsNothing);
+    expect(find.byKey(AuthScreen.errorKey), findsNothing);
+    // キャンセルは控えめな案内として出す
+    expect(find.byKey(AuthScreen.noticeKey), findsOneWidget);
+    expect(find.text('ログインはキャンセルされました'), findsOneWidget);
   });
 }

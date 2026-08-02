@@ -17,14 +17,15 @@ void logAuthError(String prefix, Object error, StackTrace stack) {
     detail = 'AuthException: ${error.message} '
         '(statusCode: ${error.statusCode}, code: ${error.code})';
   } else if (error is PostgrestException) {
-    detail = 'PostgrestException: ${error.message} '
-        '(code: ${error.code}, details: ${error.details}, hint: ${error.hint})';
+    // details / hint は行データを含みうるため出さない（UI-9 §25）。
+    detail = 'PostgrestException: ${error.message} (code: ${error.code})';
   } else if (error is FunctionException) {
-    detail = 'FunctionException: status=${error.status}, '
-        'details=${error.details}';
+    // details は Edge Function の応答本文のため出さない（UI-9 §25）。
+    detail = 'FunctionException: status=${error.status}';
   } else {
-    detail = error.toString();
+    detail = 'type=${error.runtimeType}';
   }
   debugPrint('$prefix $detail');
-  debugPrint('$prefix stackTrace:\n$stack');
+  // stack trace は debug ビルドのみ（リリースのログへ残さない）。
+  if (kDebugMode) debugPrint('$prefix stackTrace:\n$stack');
 }

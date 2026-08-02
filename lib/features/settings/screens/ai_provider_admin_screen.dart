@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/app_error.dart';
-import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../admin/providers/admin_providers.dart';
 import '../models/ai_provider_status.dart';
 import '../widgets/ai_provider_status_card.dart';
+import '../../../core/theme/color_tokens.dart';
 
 /// AIプロバイダー状態画面（Phase 5.31.3・管理者のみ）。
 /// [状態を確認] は Models API チェックのみ。[疎通テストを実行] のときだけ
@@ -48,7 +48,8 @@ class _AiProviderAdminScreenState extends ConsumerState<AiProviderAdminScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ref.watch(colorTokensProvider);
+    // 配色は固定（実行時のテーマ分岐なし・UI-9 §17）。
+    const colors = ColorTokens.brand;
     final isAdmin = ref.watch(adminStatusProvider);
 
     // 一般ユーザーには出さない（本防御は Edge Function の 403）

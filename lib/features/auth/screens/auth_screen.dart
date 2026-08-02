@@ -7,14 +7,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_text_styles.dart';
-import '../../../core/theme/color_tokens.dart';
+import '../../../core/theme/closetta_brand.dart';
+import '../../../core/theme/design_tokens.dart';
 import '../../../core/utils/auth_error_log.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../domain/services/analytics_service.dart';
+import '../../../shared/widgets/closetta_components.dart';
+import '../../item_form/widgets/item_form_parts.dart' show ClosettaDangerButton;
 import '../../legal/legal_content.dart';
-import '../../../shared/widgets/app_button.dart';
 import '../widgets/social_login_buttons.dart';
 
 /// 認証フローの段階（Phase PROD-5）。
@@ -28,6 +28,15 @@ enum _AuthStep { social, emailInput, otpInput }
 /// - パスワード・新規登録タブ・再設定は廃止（マジックリンクも不採用）
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
+
+  static const emailStepButtonKey = Key('authEmailStepButton');
+  static const emailFieldKey = Key('authEmailField');
+  static const sendOtpButtonKey = Key('authSendOtp');
+  static const otpFieldKey = Key('authOtpField');
+  static const verifyOtpButtonKey = Key('authVerifyOtp');
+  static const resendButtonKey = Key('authResendOtp');
+  static const noticeKey = Key('authNotice');
+  static const errorKey = Key('authError');
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -98,7 +107,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
     }
   }
 
-  // ---- ロジック（standard / Rose 共有）----
+  // ---- ロジック（UI-9 でも変更しない）----
 
   bool _isValidEmail(String email) {
     // 厳密すぎない一般的なメール形式（前後空白は呼び出し側で除去）。
@@ -277,7 +286,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
     // await 前に依存を退避（refresh 後は Router 遷移で dispose されうる）。
     final userRepo = ref.read(userRepositoryProvider);
     final authController = ref.read(authControllerProvider.notifier);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final result = await run();
       switch (result) {
@@ -290,45 +298,57 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
             setState(() => _notice = 'ログインはキャンセルされました');
           }
         case SocialSignInResult.notConfigured:
+          // 設定不備を一般ユーザーへ「設定を確認してください」と出さない（§3）。
           if (mounted) {
-            messenger.showSnackBar(
-                SnackBar(content: Text('$providerログインに失敗しました。設定を確認してください。')));
+            setState(() => _error = '現在、このログイン方法を利用できません\n時間をおいて、もう一度お試しください');
           }
       }
     } catch (e, st) {
       logAuthError('[auth] social sign in failed:', e, st);
       if (mounted) {
-        messenger.showSnackBar(
-            SnackBar(content: Text('$providerログインに失敗しました。設定を確認してください。')));
+        setState(() => _error = '$providerでログインできませんでした\n時間をおいて、もう一度お試しください');
       }
     } finally {
       if (mounted) setState(() => _socialLoading = false);
     }
   }
 
-  // ---- 描画 ----
+  // ---- 描画（Phase UI-9 §2：固定ブランド・スキン分岐なし）----
 
   @override
   Widget build(BuildContext context) {
-    const isRose = false; // 固定デザイン（スキン分岐は廃止・UI-1）
-    const colors = ColorTokens.brand;
     return Scaffold(
-      backgroundColor: colors.background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _header(isRose, colors),
-                const SizedBox(height: 28),
-                switch (_step) {
-                  _AuthStep.social => _socialStep(isRose, colors),
-                  _AuthStep.emailInput => _emailStep(isRose, colors),
-                  _AuthStep.otpInput => _otpStep(isRose, colors),
-                },
-              ],
+      backgroundColor: ClosettaBrand.background,
+      // 画面タップでキーボードを閉じられるようにする（§21）。
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                DesignTokens.brand.screenPadding,
+                24,
+                DesignTokens.brand.screenPadding,
+                // キーボード表示時に入力欄・CTA が隠れないようにする。
+                24 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: ConstrainedBox(
+                // 大画面で間延びさせない。
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _header(),
+                    const SizedBox(height: 28),
+                    switch (_step) {
+                      _AuthStep.social => _socialStep(),
+                      _AuthStep.emailInput => _emailStep(),
+                      _AuthStep.otpInput => _otpStep(),
+                    },
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -336,51 +356,38 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
     );
   }
 
-  Widget _header(bool isRose, ColorTokens? colors) {
-    final mainText = colors?.textMain ?? AppColors.textMain;
-    final subText = colors?.textSubtle ?? AppColors.textSub;
-    if (isRose) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 16),
-          Text('CLOSETTA',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 6,
-                  color: mainText)),
-          const SizedBox(height: 12),
-          Text('おかえりなさい',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 20, fontWeight: FontWeight.w800, color: mainText)),
-          const SizedBox(height: 4),
-          Text('CLOSETTAで今日の服を決めましょう',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: subText)),
-        ],
-      );
-    }
+  Widget _header() {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: 24),
-        Text('CLOSETTA',
-            textAlign: TextAlign.center, style: AppTextStyles.logo),
         SizedBox(height: 8),
-        Text('毎朝の「何着よう」を、もっとラクに。',
-            textAlign: TextAlign.center, style: AppTextStyles.sub),
+        Text(
+          'CLOSETTA',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 30,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 2,
+            color: ClosettaBrand.primary,
+          ),
+        ),
+        SizedBox(height: 8),
+        Text(
+          '毎朝の「何着よう」を、もっとラクに。',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.5,
+            color: ClosettaBrand.textSecondary,
+          ),
+        ),
       ],
     );
   }
 
   // --- step: SNS + メールで続ける ---
 
-  Widget _socialStep(bool isRose, ColorTokens? colors) {
-    final subText = colors?.textSubtle ?? AppColors.textSub;
-    final primaryDark = colors?.primaryDark ?? AppColors.primaryDark;
+  Widget _socialStep() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -397,53 +404,51 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
           const SizedBox(height: 12),
           Semantics(
             liveRegion: true,
-            child: Text('ログインしています',
+            child: const Text('ログインしています',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: subText)),
+                style: TextStyle(
+                    fontSize: 12, color: ClosettaBrand.textSecondary)),
           ),
         ],
         const SizedBox(height: 20),
-        _orDivider('または', subText),
+        _orDivider('または'),
         const SizedBox(height: 20),
-        OutlinedButton.icon(
+        ClosettaSecondaryButton(
+          key: AuthScreen.emailStepButtonKey,
+          label: 'メールで続ける',
+          icon: Icons.mail_outline,
           onPressed: _busy ? null : _goToEmailInput,
-          icon: Icon(Icons.mail_outline, color: primaryDark),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: primaryDark,
-            minimumSize: const Size.fromHeight(52),
-          ),
-          label: const Text('メールで続ける'),
         ),
         if (_notice != null) ...[
           const SizedBox(height: 12),
-          _noticeBox(_notice!, colors),
+          _noticeBox(_notice!),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          _errorBox(_error!),
         ],
         const SizedBox(height: 16),
-        _legalRow(subText),
+        _legalRow(),
       ],
     );
   }
 
   // --- step: メールアドレス入力 ---
 
-  Widget _emailStep(bool isRose, ColorTokens? colors) {
-    final mainText = colors?.textMain ?? AppColors.textMain;
-    final subText = colors?.textSubtle ?? AppColors.textSub;
+  Widget _emailStep() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('メールで続ける',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 18, fontWeight: FontWeight.w800, color: mainText)),
+        _stepTitle('メールで続ける'),
         const SizedBox(height: 8),
-        Text('入力したメールアドレスに6桁の認証コードを送ります',
+        const Text('入力したメールアドレスに6桁の認証コードを送ります',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: subText)),
+            style: TextStyle(fontSize: 13, color: ClosettaBrand.textSecondary)),
         const SizedBox(height: 20),
-        _fieldLabel('メールアドレス', mainText),
+        _fieldLabel('メールアドレス'),
         const SizedBox(height: 6),
         TextField(
+          key: AuthScreen.emailFieldKey,
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
@@ -451,6 +456,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
           enableSuggestions: false,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _sendOtp(),
+          style: const TextStyle(color: ClosettaBrand.textPrimary),
           decoration: const InputDecoration(
             hintText: 'you@example.com',
             prefixIcon: Icon(Icons.mail_outline),
@@ -458,29 +464,28 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          _errorBox(_error!, colors),
+          _errorBox(_error!),
         ],
         const SizedBox(height: 20),
-        AppButton(
+        ClosettaPrimaryButton(
+          key: AuthScreen.sendOtpButtonKey,
           label: '認証コードを送る',
           loading: _loading,
           onPressed: _busy ? null : _sendOtp,
         ),
         TextButton(
           onPressed: _busy ? null : _backToSocial,
-          child: Text('戻る',
-              style: TextStyle(
-                  color: colors?.primaryDark ?? AppColors.primaryDark)),
+          child: const Text('戻る'),
         ),
         const SizedBox(height: 4),
-        Text('初めての方はアカウントが作成されます',
+        const Text('初めての方はアカウントが作成されます',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: subText)),
+            style: TextStyle(fontSize: 11, color: ClosettaBrand.textSecondary)),
         const SizedBox(height: 8),
         // 同意の取得は認証後の必須同意画面で行う（みなし同意にしない・PROD-5.1）。
-        Text('利用規約とプライバシーポリシーは登録時にご確認いただきます',
+        const Text('利用規約とプライバシーポリシーは登録時にご確認いただきます',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: subText)),
+            style: TextStyle(fontSize: 11, color: ClosettaBrand.textSecondary)),
       ],
     );
   }
@@ -491,25 +496,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
 
   // --- step: OTP 入力 ---
 
-  Widget _otpStep(bool isRose, ColorTokens? colors) {
-    final mainText = colors?.textMain ?? AppColors.textMain;
-    final subText = colors?.textSubtle ?? AppColors.textSub;
-    final primaryDark = colors?.primaryDark ?? AppColors.primaryDark;
+  Widget _otpStep() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('認証コードを入力',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 18, fontWeight: FontWeight.w800, color: mainText)),
+        _stepTitle('認証コードを入力'),
         const SizedBox(height: 8),
+        // メール全文は出さずマスクして表示する（§4）。
         Text('${_maskEmail(_sentEmail)} に送信しました',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: subText)),
+            style: const TextStyle(
+                fontSize: 13, color: ClosettaBrand.textSecondary)),
         const SizedBox(height: 20),
-        _fieldLabel('6桁の認証コード', mainText),
+        _fieldLabel('6桁の認証コード'),
         const SizedBox(height: 6),
         TextField(
+          key: AuthScreen.otpFieldKey,
           controller: _otp,
           keyboardType: TextInputType.number,
           autofillHints: const [AutofillHints.oneTimeCode],
@@ -519,35 +521,37 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(6),
           ],
-          style: const TextStyle(fontSize: 22, letterSpacing: 8),
+          style: const TextStyle(
+              fontSize: 22, letterSpacing: 8, color: ClosettaBrand.textPrimary),
           textAlign: TextAlign.center,
           onSubmitted: (_) => _verifyOtp(),
           decoration: const InputDecoration(
-            hintText: '______',
+            hintText: '------',
             counterText: '',
           ),
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          _errorBox(_error!, colors),
+          _errorBox(_error!),
         ],
         const SizedBox(height: 20),
-        AppButton(
+        ClosettaPrimaryButton(
+          key: AuthScreen.verifyOtpButtonKey,
           label: '認証する',
           loading: _loading,
           onPressed: _busy ? null : _verifyOtp,
         ),
         const SizedBox(height: 4),
         TextButton(
+          key: AuthScreen.resendButtonKey,
           onPressed: (_busy || _resendRemaining > 0) ? null : _resendOtp,
           child: Text(
             _resendRemaining > 0 ? 'コードを再送（$_resendRemaining秒）' : 'コードを再送',
-            style: TextStyle(color: primaryDark),
           ),
         ),
         TextButton(
           onPressed: _busy ? null : _changeEmail,
-          child: Text('メールアドレスを変更', style: TextStyle(color: primaryDark)),
+          child: const Text('メールアドレスを変更'),
         ),
       ],
     );
@@ -555,70 +559,66 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
 
   // ---- 共通パーツ ----
 
-  Widget _orDivider(String label, Color color) {
+  Widget _stepTitle(String title) {
+    return Semantics(
+      header: true,
+      child: Text(title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: ClosettaBrand.textPrimary)),
+    );
+  }
+
+  Widget _orDivider(String label) {
     return Row(
       children: [
-        const Expanded(child: Divider()),
+        const Expanded(child: Divider(color: ClosettaBrand.border)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(label, style: TextStyle(color: color, fontSize: 12)),
+          child: Text(label,
+              style: const TextStyle(
+                  color: ClosettaBrand.textSecondary, fontSize: 12)),
         ),
-        const Expanded(child: Divider()),
+        const Expanded(child: Divider(color: ClosettaBrand.border)),
       ],
     );
   }
 
-  Widget _fieldLabel(String label, Color color) {
+  Widget _fieldLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(left: 4),
       child: Text(label,
-          style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+          style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: ClosettaBrand.textPrimary)),
     );
   }
 
-  Widget _noticeBox(String text, ColorTokens? colors) {
-    final surface = colors?.surfaceSoft ?? AppColors.surface;
-    final border = colors?.border ?? AppColors.border;
-    final subText = colors?.textSubtle ?? AppColors.textSub;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: border),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.info_outline, size: 18, color: subText),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text, style: TextStyle(fontSize: 12, color: subText)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _errorBox(String text, ColorTokens? colors) {
-    final surface = colors?.surfaceSoft ?? AppColors.surface;
+  /// 案内（エラーではない）。OAuth キャンセルなどに使う。
+  Widget _noticeBox(String text) {
     return Semantics(
       liveRegion: true,
       child: Container(
+        key: AuthScreen.noticeKey,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.warning),
+          color: ClosettaBrand.secondarySurface,
+          borderRadius: BorderRadius.circular(DesignTokens.smallRadius),
         ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.error_outline, size: 18, color: AppColors.warning),
+            const Icon(Icons.info_outline,
+                size: 18, color: ClosettaBrand.textSecondary),
             const SizedBox(width: 8),
             Expanded(
               child: Text(text,
-                  style:
-                      const TextStyle(fontSize: 12, color: AppColors.warning)),
+                  style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      color: ClosettaBrand.textSecondary)),
             ),
           ],
         ),
@@ -626,7 +626,39 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
     );
   }
 
-  Widget _legalRow(Color color) {
+  /// エラー（入力欄の近くに出す）。例外全文・内部コードは含めない。
+  Widget _errorBox(String text) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: AuthScreen.errorKey,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: ClosettaBrand.surface,
+          borderRadius: BorderRadius.circular(DesignTokens.smallRadius),
+          border: Border.all(color: ClosettaDangerButton.danger),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.error_outline,
+                size: 18, color: ClosettaDangerButton.danger),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(text,
+                  style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      color: ClosettaDangerButton.danger)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 法務リンク（この画面では同意の保存を行わない・§6）。
+  Widget _legalRow() {
     return Wrap(
       alignment: WrapAlignment.center,
       children: [
@@ -637,6 +669,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
         TextButton(
           onPressed: () => _openLegal(LegalDoc.privacy),
           child: const Text('プライバシーポリシー', style: TextStyle(fontSize: 12)),
+        ),
+        TextButton(
+          onPressed: () => context.push(RouteNames.contact),
+          child: const Text('お問い合わせ', style: TextStyle(fontSize: 12)),
         ),
       ],
     );

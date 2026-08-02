@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/providers.dart';
+import '../../../core/theme/color_tokens.dart';
 
 /// 管理ダッシュボードの数値タイル（Phase 5.29）。ラベル＋大きめの数字。
 class AdminMetricTile extends ConsumerWidget {
@@ -18,7 +18,8 @@ class AdminMetricTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = ref.watch(colorTokensProvider);
+    // 配色は固定（実行時のテーマ分岐なし・UI-9 §17）。
+    const colors = ColorTokens.brand;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(

@@ -59,7 +59,7 @@ class WeatherRepository {
       if (decoded is! Map) return null;
       return WeatherContext.fromJson(Map<String, dynamic>.from(decoded));
     } catch (e) {
-      debugPrint('[weather] get-weather error: $e');
+      debugPrint('[weather] get-weather error type=${e.runtimeType}');
       return null;
     }
   }

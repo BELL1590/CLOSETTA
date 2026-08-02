@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../widgets/diagnosis_menu_card.dart';
+import '../../../core/theme/color_tokens.dart';
 
 /// DiagnosisScreen：診断メニュー（結果は DiagnosisResultScreen）
 class DiagnosisScreen extends ConsumerWidget {
@@ -21,7 +22,8 @@ class DiagnosisScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = ref.watch(colorTokensProvider);
+    // 配色は固定（実行時のテーマ分岐なし・UI-9 §17）。
+    const colors = ColorTokens.brand;
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(title: const Text('診断')),

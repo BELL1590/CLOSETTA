@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/providers.dart';
 import '../../../core/router/route_names.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../models/admin_dashboard_summary.dart';
 import '../providers/admin_providers.dart';
 import '../widgets/admin_metric_tile.dart';
 import '../widgets/admin_status_chip.dart';
+import '../../../core/theme/color_tokens.dart';
 
 /// 管理ダッシュボード（Phase 5.29）。閲覧のみ・管理操作は置かない。
 /// 表示は管理者のみ（非管理者が直接遷移しても集計は出さず設定へ戻す）。
@@ -19,7 +19,8 @@ class AdminDashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = ref.watch(colorTokensProvider);
+    // 配色は固定（実行時のテーマ分岐なし・UI-9 §17）。
+    const colors = ColorTokens.brand;
     final isAdmin = ref.watch(adminStatusProvider);
 
     // 非管理者（判定中含む）には集計を一切出さない。

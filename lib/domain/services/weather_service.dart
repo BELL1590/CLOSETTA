@@ -43,7 +43,7 @@ class WeatherService {
     try {
       return await _repo.fetchWeatherContext(user!);
     } catch (e) {
-      debugPrint('[weather] todayWeather error: $e');
+      debugPrint('[weather] todayWeather error type=${e.runtimeType}');
       return null;
     }
   }

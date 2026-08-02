@@ -6,12 +6,12 @@ import '../../../shared/widgets/closetta_loading_screen.dart';
 ///
 /// 遷移は Router の redirect（authControllerProvider）が担うため、
 /// この画面自体は判定を待つだけ（Home を一瞬も表示しない）。
-/// 見た目はテーマカラー連動（Phase 5.25.1）。
+/// 見た目は固定ブランド（Phase UI-9 §8）。
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const ClosettaLoadingScreen(message: 'クローゼットを読み込み中...');
+    return const ClosettaLoadingScreen(message: '読み込んでいます…');
   }
 }

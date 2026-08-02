@@ -111,7 +111,8 @@ class WardrobeRepository {
     try {
       return await _imageStorage.createSignedUrl(storagePath);
     } catch (e) {
-      developer.log('signed URL生成に失敗: $storagePath ($e)',
+      // storage path は user_id を含むためログへ出さない（UI-9 §25）。
+      developer.log('signed URL生成に失敗 type=${e.runtimeType}',
           name: 'WardrobeRepository');
       return null;
     }

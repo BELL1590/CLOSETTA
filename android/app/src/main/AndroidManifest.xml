@@ -46,12 +46,19 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${admobAppId}" />
         <!-- Push通知（PROD-4）。background 受信時に FCM が使う既定チャンネル。
-             アプリ側でも同IDのチャンネル「リマインダー」を作成する。
-             small icon は既定（ランチャー）のため、リリース前に白一色の
-             通知アイコンへ差し替えること（チェックリスト参照）。 -->
+             アプリ側でも同IDのチャンネル「リマインダー」を作成する。 -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="reminders" />
+        <!-- 通知の small icon（Phase UI-9 §27）。白一色のシルエットを指定する
+             （ランチャーアイコンは色付きのため白い四角に潰れる）。
+             flutter_local_notifications 側も同じ drawable 名を使う。 -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_closetta" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/closetta_primary" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

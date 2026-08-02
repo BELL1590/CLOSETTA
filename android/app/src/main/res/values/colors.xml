@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ネイティブ側の固定ブランドカラー（Phase UI-9 §9 / §27）。
+  Flutter 側の ClosettaBrand と同じ値にすること。
+-->
+<resources>
+    <!-- ClosettaBrand.background（温かみのあるオフホワイト） -->
+    <color name="closetta_background">#FAF7F5</color>
+    <!-- ClosettaBrand.primary（くすみローズ）。通知のアクセント色に使う。 -->
+    <color name="closetta_primary">#BD6D7D</color>
+</resources>

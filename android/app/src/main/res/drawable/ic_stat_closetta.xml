@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  通知バー用の small icon（Phase UI-9 §27）。
+
+  Android の通知 small icon は「白一色のシルエット（アルファのみ）」でなければ
+  白い四角に潰れる。ランチャーアイコン（@mipmap/ic_launcher）は色付きのため
+  使わない。ここではブランドを表すハンガーのシルエットを白一色で定義する。
+
+  正式なブランドマークが用意できたら、同じ名前・同じ規約
+  （24dp / 白一色 / 余白込み）で差し替えること。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFFFF">
+    <!-- ハンガーのフック部分 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,3.2c-1.66,0 -3,1.34 -3,3h1.8c0,-0.66 0.54,-1.2 1.2,-1.2s1.2,0.54 1.2,1.2c0,0.45 -0.24,0.83 -0.63,1.05l-1.47,0.85v1.35h1.8v-0.31l0.57,-0.33c0.94,-0.54 1.53,-1.54 1.53,-2.61C15,4.54 13.66,3.2 12,3.2z" />
+    <!-- ハンガーの本体（左右に広がる三角形） -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M21.1,17.05l-8.2,-5.02c-0.55,-0.34 -1.25,-0.34 -1.8,0l-8.2,5.02c-0.62,0.38 -0.99,1.04 -0.99,1.76c0,1.14 0.92,2.06 2.06,2.06h16.06c1.14,0 2.06,-0.92 2.06,-2.06C22.09,18.09 21.72,17.43 21.1,17.05zM3.94,19.07l8.06,-4.93l8.06,4.93H3.94z" />
+</vector>

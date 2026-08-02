@@ -53,8 +53,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../domain/services/share_card_render_service.dart';
 import '../domain/services/usage_limit_service.dart';
 import '../domain/services/weather_service.dart';
-import 'theme/color_tokens.dart';
-import 'theme/design_tokens.dart';
 import '../shared/services/image_pick_service.dart';
 import '../shared/services/recent_image_preview_cache.dart';
 import '../shared/services/signed_url_cache_service.dart';
@@ -264,10 +262,9 @@ final todayWeatherProvider = FutureProvider<WeatherContext?>((ref) async {
 
 /// 配色トークン（Phase UI-1：CLOSETTA 固定ブランド配色の1種類のみ）。
 /// ユーザーによる変更・端末保存は行わない。
-final colorTokensProvider = Provider<ColorTokens>((_) => ColorTokens.brand);
-
-/// 寸法トークン（Phase UI-1：固定）。
-final designTokensProvider = Provider<DesignTokens>((_) => DesignTokens.brand);
+// 配色・寸法トークンは固定（Phase UI-9 §17）。
+// 実行時に切り替わらないため Provider を経由せず、
+// `ColorTokens.brand` / `DesignTokens.brand` を直接参照する。
 
 /// クローゼットのカテゴリフィルタ
 final selectedCategoryProvider = StateProvider<String?>((_) => null);

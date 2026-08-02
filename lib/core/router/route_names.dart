@@ -31,6 +31,9 @@ class RouteNames {
   static const String purchaseMemoForm = '/purchase-memo-form';
   static const String paywall = '/paywall';
 
+  /// 課金完了画面（Phase UI-8 §13）。extra: PremiumSuccessSource
+  static const String premiumSuccess = '/premium-success';
+
   // 法務・問い合わせ（Phase PROD-5）
   static const String legal = '/legal'; // extra: LegalDoc
   static const String contact = '/contact';

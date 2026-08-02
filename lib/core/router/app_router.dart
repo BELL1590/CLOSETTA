@@ -26,6 +26,7 @@ import '../../features/purchase_memo/screens/purchase_memo_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
 import '../../features/admin/screens/admin_dashboard_screen.dart';
 import '../../features/billing/screens/paywall_screen.dart';
+import '../../features/billing/screens/premium_success_screen.dart';
 import '../../features/legal/legal_content.dart';
 import '../../features/legal/screens/ai_data_usage_screen.dart';
 import '../../features/legal/screens/legal_consent_screen.dart';
@@ -258,6 +259,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteNames.paywall,
         parentNavigatorKey: _rootKey,
         builder: (_, state) => PaywallScreen(reason: state.extra as String?),
+      ),
+      // 課金完了（Phase UI-8 §13）。extra は enum で受け取る。
+      GoRoute(
+        path: RouteNames.premiumSuccess,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => PremiumSuccessScreen(
+          source: (state.extra as PremiumSuccessSource?) ??
+              PremiumSuccessSource.purchase,
+        ),
       ),
       // 管理者専用（Phase 5.29）。画面側で adminStatusProvider を確認し、
       // 非管理者には集計を出さず設定へ戻す（本防御は Edge Function の 403）。

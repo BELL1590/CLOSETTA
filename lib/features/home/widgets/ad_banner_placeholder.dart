@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/closetta_brand.dart';
+import '../../../core/theme/design_tokens.dart';
 
-/// バナー広告枠のプレースホルダ（Phase 5.18）。
-/// 将来 AdMob 等のバナーへ差し替えやすいよう Widget として分離する。
-/// このフェーズでは広告SDKは載せず、控えめな枠のみ表示する。
+/// バナー広告枠のプレースホルダ（mock / 開発確認用・固定ブランド化は UI-8 §21）。
+///
+/// 本番の実広告にはこのラベルを重ねない（AdBannerSlot が mock のときだけ使う）。
+/// 強い枠線は付けず、高さは56前後に収める。
 class AdBannerPlaceholder extends StatelessWidget {
   final double height;
   const AdBannerPlaceholder({super.key, this.height = 56});
@@ -16,13 +18,12 @@ class AdBannerPlaceholder extends StatelessWidget {
       width: double.infinity,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        color: ClosettaBrand.secondarySurface,
+        borderRadius: BorderRadius.circular(DesignTokens.smallRadius),
       ),
       child: const Text(
         '広告スペース',
-        style: TextStyle(color: AppColors.textSub, fontSize: 12),
+        style: TextStyle(color: ClosettaBrand.textSecondary, fontSize: 12),
       ),
     );
   }

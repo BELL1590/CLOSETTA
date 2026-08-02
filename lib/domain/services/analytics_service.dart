@@ -61,6 +61,10 @@ class AppEvents {
   static const String restoreFailed = 'restore_failed';
   static const String subscriptionManagementOpened =
       'subscription_management_opened';
+  // Paywall・Premium 反映確認（Phase UI-8）。価格文字列・レシート・注文IDは載せない。
+  static const String paywallPlanSelected = 'paywall_plan_selected';
+  static const String premiumSyncRetry = 'premium_sync_retry';
+  static const String premiumSyncConfirmed = 'premium_sync_confirmed';
   // 広告（AdMob・Phase PROD-3）。IDFA/AAID・Ad Unit ID 全文は載せない。
   static const String adConsentCompleted = 'ad_consent_completed';
   static const String attStatusUpdated = 'att_status_updated';
@@ -69,6 +73,10 @@ class AppEvents {
   static const String rewardedEarnedClient = 'rewarded_earned_client';
   static const String rewardedSsvConfirmed = 'rewarded_ssv_confirmed';
   static const String rewardedSsvFailed = 'rewarded_ssv_failed';
+  // SSV 反映確認（Phase UI-8）。session ID・custom_data は載せない。
+  static const String rewardConfirmationConfirmed =
+      'reward_confirmation_confirmed';
+  static const String rewardConfirmationPending = 'reward_confirmation_pending';
   static const String privacyOptionsOpened = 'privacy_options_opened';
   // Push通知（Phase PROD-4）。Token・user_id・payload 全文は載せない。
   static const String notificationPermissionGranted =

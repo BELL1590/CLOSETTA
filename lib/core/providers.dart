@@ -411,6 +411,15 @@ void invalidateWardrobe(ProviderContainer container) {
   container.invalidate(usageSummaryProvider);
 }
 
+/// 着用記録の保存後に更新する範囲（Phase UI-5 §20.1）。
+///
+/// クローゼット（着用回数・最終着用日）に加えて、記録一覧も更新する。
+/// invalidateWardrobe の意味は広げず、ここで明示的に足す。
+void invalidateWearData(ProviderContainer container) {
+  invalidateWardrobe(container);
+  container.invalidate(wearLogsProvider);
+}
+
 /// 画像のキャッシュ（signed URL / 画像バイト / 一時プレビュー）を破棄する。
 /// アイテム削除・画像削除・画像変更/再upload 後に呼ぶ（dispose 安全・container 経由）。
 void evictWardrobeImageCache(

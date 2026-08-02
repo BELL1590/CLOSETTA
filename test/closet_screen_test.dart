@@ -4,8 +4,8 @@ import 'package:closetta/core/providers.dart';
 import 'package:closetta/data/models/usage_summary.dart';
 import 'package:closetta/data/models/wardrobe_item.dart';
 import 'package:closetta/features/closet/screens/closet_screen.dart';
-import 'package:closetta/features/closet/widgets/closet_category_chips.dart';
-import 'package:closetta/features/closet/widgets/closet_search_bar.dart';
+import 'package:closetta/shared/widgets/closetta_category_chips.dart';
+import 'package:closetta/shared/widgets/closetta_search_bar.dart';
 import 'package:closetta/features/closet/widgets/wardrobe_item_card.dart';
 import 'package:closetta/shared/widgets/closetta_components.dart';
 import 'package:closetta/core/router/route_names.dart';
@@ -56,8 +56,8 @@ void main() {
 
       expect(find.text('クローゼット'), findsOneWidget);
       expect(find.text('10件のアイテム'), findsOneWidget);
-      expect(find.byType(ClosetSearchBar), findsOneWidget);
-      expect(find.byType(ClosetCategoryChips), findsOneWidget);
+      expect(find.byType(ClosettaSearchBar), findsOneWidget);
+      expect(find.byType(ClosettaCategoryChips), findsOneWidget);
       expect(find.byKey(const Key('closetFilterButton')), findsOneWidget);
       expect(find.byKey(const Key('closetSortButton')), findsOneWidget);
       // 並び替えの初期値
@@ -187,7 +187,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_card('白ブラウス'), findsNothing);
 
-      await tester.tap(find.byKey(ClosetSearchBar.clearKey));
+      await tester.tap(find.byKey(ClosettaSearchBar.clearKey));
       await tester.pumpAndSettle();
 
       expect(_card('白ブラウス'), findsOneWidget);
@@ -199,7 +199,7 @@ void main() {
     testWidgets('チップで絞り込まれる', (tester) async {
       await _pump(tester);
 
-      await tester.tap(find.byKey(ClosetCategoryChips.chipKey('トップス')));
+      await tester.tap(find.byKey(ClosettaCategoryChips.chipKey('トップス')));
       await tester.pumpAndSettle();
 
       expect(_card('白ブラウス'), findsOneWidget);
@@ -211,7 +211,7 @@ void main() {
       await _pump(tester);
 
       // トップス → サブカテゴリ「シャツ」を適用
-      await tester.tap(find.byKey(ClosetCategoryChips.chipKey('トップス')));
+      await tester.tap(find.byKey(ClosettaCategoryChips.chipKey('トップス')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('closetFilterButton')));
       await tester.pumpAndSettle();
@@ -222,7 +222,7 @@ void main() {
       expect(_card('白ブラウス'), findsOneWidget);
 
       // カテゴリをボトムスへ変更 → サブカテゴリが解除され、ボトムスが出る
-      await tester.tap(find.byKey(ClosetCategoryChips.chipKey('ボトムス')));
+      await tester.tap(find.byKey(ClosettaCategoryChips.chipKey('ボトムス')));
       await tester.pumpAndSettle();
       expect(_card('黒パンツ'), findsOneWidget);
     });
@@ -230,11 +230,11 @@ void main() {
     testWidgets('「すべて」で解除できる', (tester) async {
       await _pump(tester);
 
-      await tester.tap(find.byKey(ClosetCategoryChips.chipKey('トップス')));
+      await tester.tap(find.byKey(ClosettaCategoryChips.chipKey('トップス')));
       await tester.pumpAndSettle();
       expect(_card('黒パンツ'), findsNothing);
 
-      await tester.tap(find.byKey(ClosetCategoryChips.chipKey(null)));
+      await tester.tap(find.byKey(ClosettaCategoryChips.chipKey(null)));
       await tester.pumpAndSettle();
       expect(_card('黒パンツ'), findsOneWidget);
     });
@@ -361,8 +361,8 @@ void main() {
       expect(find.text('まずは、よく着るアイテムを登録してみませんか？'), findsOneWidget);
       expect(find.byType(ClosettaEmptyState), findsOneWidget);
       // 検索・カテゴリUIは出さない
-      expect(find.byType(ClosetSearchBar), findsNothing);
-      expect(find.byType(ClosetCategoryChips), findsNothing);
+      expect(find.byType(ClosettaSearchBar), findsNothing);
+      expect(find.byType(ClosettaCategoryChips), findsNothing);
     });
 
     testWidgets('検索結果0件の空状態と条件クリア', (tester) async {

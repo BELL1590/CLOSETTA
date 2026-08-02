@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/closetta_brand.dart';
-import '../../../shared/data/wardrobe_taxonomy.dart';
+import '../../core/theme/closetta_brand.dart';
+import '../data/wardrobe_taxonomy.dart';
 
-/// カテゴリの横スクロールチップ（Phase UI-2 §6）。
+/// カテゴリの横スクロールチップ（Phase UI-2 §6 / UI-5 §14）。
 ///
 /// カテゴリ定義は [WardrobeTaxonomy] を単一の出典とし、名称の新設・改名はしない。
 /// 選択中は primary（文字は白）、未選択は primarySoft。
-class ClosetCategoryChips extends StatelessWidget {
-  const ClosetCategoryChips({
+class ClosettaCategoryChips extends StatelessWidget {
+  const ClosettaCategoryChips({
     super.key,
     required this.selected,
     required this.onSelect,
@@ -18,9 +18,9 @@ class ClosetCategoryChips extends StatelessWidget {
   final String? selected;
   final ValueChanged<String?> onSelect;
 
-  static const listKey = Key('closetCategoryChips');
+  static const listKey = Key('closettaCategoryChips');
   static Key chipKey(String? category) =>
-      Key('closetCategoryChip:${category ?? 'all'}');
+      Key('closettaCategoryChip:${category ?? 'all'}');
 
   @override
   Widget build(BuildContext context) {

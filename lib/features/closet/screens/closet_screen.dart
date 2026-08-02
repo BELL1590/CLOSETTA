@@ -11,9 +11,9 @@ import '../../../shared/data/wardrobe_taxonomy.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/closetta_components.dart';
 import '../closet_filter_logic.dart';
-import '../widgets/closet_category_chips.dart';
+import '../../../shared/widgets/closetta_category_chips.dart';
+import '../../../shared/widgets/closetta_search_bar.dart';
 import '../widgets/closet_filter_sheet.dart';
-import '../widgets/closet_search_bar.dart';
 import '../widgets/wardrobe_item_card.dart';
 
 /// ClosetScreen（Phase UI-2）。
@@ -174,13 +174,13 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen> {
               Padding(
                 padding: EdgeInsets.fromLTRB(
                     tokens.screenPadding, 12, tokens.screenPadding, 0),
-                child: ClosetSearchBar(
+                child: ClosettaSearchBar(
                   controller: _searchController,
                   onChanged: (q) => setState(() => _searchQuery = q),
                 ),
               ),
               const SizedBox(height: 12),
-              ClosetCategoryChips(
+              ClosettaCategoryChips(
                 selected: _selectedCategory,
                 onSelect: (c) => setState(() {
                   _selectedCategory = c;

@@ -1,23 +1,24 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/closetta_brand.dart';
-import '../../../core/theme/design_tokens.dart';
+import '../../core/theme/closetta_brand.dart';
+import '../../core/theme/design_tokens.dart';
 
-/// クローゼットの検索バー（Phase UI-2 §5）。
+/// 共通の検索バー（Phase UI-2 §5 / UI-5 §14）。
 ///
-/// 検索ロジックは変更せず、見た目だけ固定ブランドへ合わせる。
+/// クローゼット一覧と着用記録の両方で使う。検索ロジックは持たず、
+/// 見た目と入力の受け渡しだけを担当する。
 /// コントローラは呼び出し側が保持し、条件クリアで clear する。
-class ClosetSearchBar extends StatelessWidget {
+class ClosettaSearchBar extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
 
-  const ClosetSearchBar({
+  const ClosettaSearchBar({
     super.key,
     required this.controller,
     required this.onChanged,
   });
 
-  static const clearKey = Key('closetSearchClear');
+  static const clearKey = Key('closettaSearchClear');
 
   @override
   Widget build(BuildContext context) {

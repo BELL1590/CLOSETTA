@@ -107,9 +107,7 @@ class _PickerField extends StatelessWidget {
         child: Text(
           value ?? placeholder,
           style: TextStyle(
-            color: value != null
-                ? AppColors.textMain
-                : AppColors.textSub,
+            color: value != null ? AppColors.textMain : AppColors.textSub,
           ),
         ),
       ),
@@ -157,8 +155,8 @@ class _SearchablePickerState extends State<_SearchablePicker> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(widget.title,
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w700)),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

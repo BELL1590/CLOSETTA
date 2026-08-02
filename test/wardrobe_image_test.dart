@@ -9,12 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// null を返すため、storage path のみのアイテムでも placeholder にフォールバックし
 /// クラッシュしないことを確認する。
 Widget _wrap(Widget child) => ProviderScope(
-      child: MaterialApp(home: Scaffold(body: SizedBox(width: 120, height: 120, child: child))),
+      child: MaterialApp(
+          home:
+              Scaffold(body: SizedBox(width: 120, height: 120, child: child))),
     );
 
 void main() {
-  testWidgets('画像なしアイテムは placeholder（CachedNetworkImageを使わない）',
-      (tester) async {
+  testWidgets('画像なしアイテムは placeholder（CachedNetworkImageを使わない）', (tester) async {
     const item = WardrobeItem(id: 'a', userId: 'u', mainCategory: 'バッグ');
     await tester.pumpWidget(_wrap(const WardrobeImage(item: item)));
     await tester.pump();

@@ -9,6 +9,7 @@ import '../../shared/services/wardrobe_image_storage_service.dart';
 import '../datasources/mock/mock_data.dart';
 import '../datasources/supabase/supabase_client_provider.dart';
 import '../models/wardrobe_item.dart';
+import '../models/wear_log.dart';
 
 /// 一括削除の結果（UI表示・ログ用）。
 class BulkDeleteResult {
@@ -154,7 +155,8 @@ class WardrobeRepository {
     await _db.from('wardrobe_items').delete().eq('id', id);
     try {
       await _imageStorage.deleteWardrobeImages(
-        imageStoragePath: item?.imageStoragePath ?? _imageStorage.originalPath(_uid, id),
+        imageStoragePath:
+            item?.imageStoragePath ?? _imageStorage.originalPath(_uid, id),
         thumbnailStoragePath:
             item?.thumbnailStoragePath ?? _imageStorage.thumbnailPath(_uid, id),
       );
@@ -232,7 +234,8 @@ class WardrobeRepository {
         .eq('id', id);
     try {
       await _imageStorage.deleteWardrobeImages(
-        imageStoragePath: item?.imageStoragePath ?? _imageStorage.originalPath(_uid, id),
+        imageStoragePath:
+            item?.imageStoragePath ?? _imageStorage.originalPath(_uid, id),
         thumbnailStoragePath:
             item?.thumbnailStoragePath ?? _imageStorage.thumbnailPath(_uid, id),
       );
@@ -246,7 +249,8 @@ class WardrobeRepository {
   Future<int> countAccessories() async {
     final items = await fetchItems();
     return items
-        .where((i) => CategoryConstants.accessoryCategories.contains(i.mainCategory))
+        .where((i) =>
+            CategoryConstants.accessoryCategories.contains(i.mainCategory))
         .length;
   }
 
@@ -271,7 +275,18 @@ class WardrobeRepository {
     Map<String, dynamic>? weatherJson,
     String? memo,
   }) async {
-    if (Env.useMock) return; // モックでは記録のみ（集計は固定値）
+    if (Env.useMock) {
+      // モックでは記録タブに反映するのみ（着用回数の集計は固定値）
+      MockData.instance.addWearLog(WearLog(
+        id: '',
+        userId: '',
+        outfitId: outfitId,
+        wornDate: wornDate,
+        memo: memo,
+        itemIds: itemIds,
+      ));
+      return;
+    }
     final log = await _db
         .from('wear_logs')
         .insert({
@@ -298,6 +313,22 @@ class WardrobeRepository {
         for (final id in ids) {'wear_log_id': logId, 'wardrobe_item_id': id},
       ]);
     }
+  }
+
+  /// 着用記録の一覧（新しい順・記録タブ用・UI-1 §6）。
+  /// 着用アイテムの id も併せて取得し、サムネイル表示に使う。
+  Future<List<WearLog>> fetchWearLogs({int limit = 30}) async {
+    if (Env.useMock) return MockData.instance.wearLogs;
+    final rows = await _db
+        .from('wear_logs')
+        .select('id, user_id, worn_date, memo, outfit_id, '
+            'wear_log_items(wardrobe_item_id)')
+        .eq('user_id', _uid)
+        .order('worn_date', ascending: false)
+        .limit(limit);
+    return (rows as List)
+        .map((e) => WearLog.fromMap(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   Future<List<Map<String, dynamic>>> recentWearLogs({int limit = 5}) async {

@@ -87,8 +87,8 @@ class OutfitDetailScreen extends ConsumerWidget {
           if (outfit.aiComment != null && outfit.aiComment!.isNotEmpty) ...[
             const SizedBox(height: 12),
             AppCard(
-              child: Text(outfit.aiComment!,
-                  style: const TextStyle(height: 1.5)),
+              child:
+                  Text(outfit.aiComment!, style: const TextStyle(height: 1.5)),
             ),
           ],
           const SizedBox(height: 12),

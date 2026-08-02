@@ -24,7 +24,8 @@ void main() {
   testWidgets('Home が表示される', (tester) async {
     await _pump(tester, const HomeScreen());
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.text('CLOSETTA'), findsOneWidget);
+    // UI-1：AppBar を廃止し、ヘッダーは日付＋あいさつになった
+    expect(find.text('今日のコーデ'), findsOneWidget);
   });
 
   testWidgets('Closet が表示される', (tester) async {

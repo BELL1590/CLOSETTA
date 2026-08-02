@@ -96,8 +96,8 @@ void main() {
       final before = await repo.countMemos();
       expect(before, MockData.instance.memos.length);
 
-      await repo.createMemo(const PurchaseMemo(
-          id: '', userId: '', itemName: '追加テスト'));
+      await repo.createMemo(
+          const PurchaseMemo(id: '', userId: '', itemName: '追加テスト'));
       final after = await repo.countMemos();
       expect(after, before + 1);
     });

@@ -41,8 +41,7 @@ void main() {
     expect((state as Authenticated).onboardingCompleted, isTrue);
   });
 
-  test('createUserProfileIfNeeded は ensureCurrentUserProfile へ委譲する',
-      () async {
+  test('createUserProfileIfNeeded は ensureCurrentUserProfile へ委譲する', () async {
     final userRepo = _RecordingUserRepository();
     // ignore: deprecated_member_use_from_same_package
     await userRepo.createUserProfileIfNeeded();

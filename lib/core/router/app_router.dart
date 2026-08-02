@@ -18,6 +18,7 @@ import '../../features/item_form/screens/item_form_screen.dart';
 import '../../features/outfits/screens/outfits_screen.dart';
 import '../../features/outfits/screens/outfit_detail_screen.dart';
 import '../../features/ai_outfit/screens/ai_outfit_screen.dart';
+import '../../features/wear_log/screens/wear_log_history_screen.dart';
 import '../../features/wear_log/screens/wear_log_screen.dart';
 import '../../features/diagnosis/screens/diagnosis_screen.dart';
 import '../../features/diagnosis/screens/diagnosis_result_screen.dart';
@@ -39,7 +40,11 @@ final GlobalKey<NavigatorState> _rootKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _shellKey = GlobalKey<NavigatorState>();
 
 /// 認証必須の保護ルート判定で「公開」とみなすパス
-const _publicPaths = {RouteNames.splash, RouteNames.auth, RouteNames.onboarding};
+const _publicPaths = {
+  RouteNames.splash,
+  RouteNames.auth,
+  RouteNames.onboarding
+};
 
 /// 認証状態に関わらず常に開けるパス（法務・問い合わせ・Phase PROD-5）。
 /// 認証前（同意リンク）からも、認証後（設定）からも到達できるようにする。
@@ -94,146 +99,152 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-    GoRoute(
-      path: RouteNames.splash,
-      builder: (_, __) => const SplashScreen(),
-    ),
-    GoRoute(
-      path: RouteNames.auth,
-      builder: (_, __) => const AuthScreen(),
-    ),
-    GoRoute(
-      path: RouteNames.onboarding,
-      builder: (_, __) => const OnboardingScreen(),
-    ),
+      GoRoute(
+        path: RouteNames.splash,
+        builder: (_, __) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.auth,
+        builder: (_, __) => const AuthScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.onboarding,
+        builder: (_, __) => const OnboardingScreen(),
+      ),
 
-    // ボトムナビ付きシェル
-    ShellRoute(
-      navigatorKey: _shellKey,
-      builder: (_, __, child) => AppBottomNavigation(child: child),
-      routes: [
-        GoRoute(
-          path: RouteNames.home,
-          builder: (_, __) => const HomeScreen(),
-        ),
-        GoRoute(
-          path: RouteNames.closet,
-          builder: (_, __) => const ClosetScreen(),
-        ),
-        GoRoute(
-          path: RouteNames.outfits,
-          builder: (_, __) => const OutfitScreen(),
-        ),
-        GoRoute(
-          path: RouteNames.diagnosis,
-          builder: (_, __) => const DiagnosisScreen(),
-        ),
-        GoRoute(
-          path: RouteNames.settings,
-          builder: (_, __) => const SettingsScreen(),
-        ),
-      ],
-    ),
+      // ボトムナビ付きシェル
+      ShellRoute(
+        navigatorKey: _shellKey,
+        builder: (_, __, child) => AppBottomNavigation(child: child),
+        routes: [
+          GoRoute(
+            path: RouteNames.home,
+            builder: (_, __) => const HomeScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.closet,
+            builder: (_, __) => const ClosetScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.outfits,
+            builder: (_, __) => const OutfitScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.records,
+            builder: (_, __) => const WearLogHistoryScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.diagnosis,
+            builder: (_, __) => const DiagnosisScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.settings,
+            builder: (_, __) => const SettingsScreen(),
+          ),
+        ],
+      ),
 
-    // 法務・問い合わせ（Phase PROD-5・認証前後どちらからも開ける）
-    GoRoute(
-      path: RouteNames.legal,
-      parentNavigatorKey: _rootKey,
-      builder: (_, state) =>
-          LegalDocumentScreen(doc: (state.extra as LegalDoc?) ?? LegalDoc.terms),
-    ),
-    GoRoute(
-      path: RouteNames.contact,
-      parentNavigatorKey: _rootKey,
-      builder: (_, __) => const ContactScreen(),
-    ),
-    GoRoute(
-      path: RouteNames.consent,
-      parentNavigatorKey: _rootKey,
-      builder: (_, __) => const LegalConsentScreen(),
-    ),
+      // 法務・問い合わせ（Phase PROD-5・認証前後どちらからも開ける）
+      GoRoute(
+        path: RouteNames.legal,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => LegalDocumentScreen(
+            doc: (state.extra as LegalDoc?) ?? LegalDoc.terms),
+      ),
+      GoRoute(
+        path: RouteNames.contact,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const ContactScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.consent,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const LegalConsentScreen(),
+      ),
 
-    // フルスクリーン系（ルートナビゲータ）
-    GoRoute(
-      path: RouteNames.itemForm,
-      parentNavigatorKey: _rootKey,
-      builder: (_, state) {
-        final extra = state.extra;
-        if (extra is WardrobeItem) return ItemFormScreen(item: extra);
-        if (extra is Map && extra['prefill'] is WardrobeItem) {
-          return ItemFormScreen(prefill: extra['prefill'] as WardrobeItem);
-        }
-        return const ItemFormScreen();
-      },
-    ),
-    GoRoute(
-      path: RouteNames.itemDetail,
-      parentNavigatorKey: _rootKey,
-      builder: (_, state) => ItemDetailScreen(itemId: state.extra as String),
-    ),
-    GoRoute(
-      path: RouteNames.outfitDetail,
-      parentNavigatorKey: _rootKey,
-      builder: (_, state) => OutfitDetailScreen(outfit: state.extra as Outfit),
-    ),
-    GoRoute(
-      path: RouteNames.aiOutfit,
-      parentNavigatorKey: _rootKey,
-      builder: (_, __) => const AiOutfitScreen(),
-    ),
-    GoRoute(
-      path: RouteNames.diagnosisResult,
-      parentNavigatorKey: _rootKey,
-      builder: (_, state) =>
-          DiagnosisResultScreen(initialTab: (state.extra as int?) ?? 0),
-    ),
-    GoRoute(
-      path: RouteNames.wearLog,
-      parentNavigatorKey: _rootKey,
-      builder: (_, state) {
-        final extra = (state.extra as Map?) ?? const {};
-        return WearLogScreen(
-          outfitId: extra['outfit_id'] as String?,
-          initialItemIds: (extra['item_ids'] as List?)?.cast<String>() ?? const [],
-        );
-      },
-    ),
-    GoRoute(
-      path: RouteNames.purchaseMemo,
-      parentNavigatorKey: _rootKey,
-      builder: (_, __) => const PurchaseMemoScreen(),
-    ),
-    GoRoute(
-      path: RouteNames.purchaseMemoForm,
-      parentNavigatorKey: _rootKey,
-      builder: (_, state) {
-        final extra = state.extra;
-        final memo = (extra is Map) ? extra['memo'] as PurchaseMemo? : null;
-        return PurchaseMemoFormScreen(memo: memo);
-      },
-    ),
-    GoRoute(
-      path: RouteNames.paywall,
-      parentNavigatorKey: _rootKey,
-      builder: (_, state) => PaywallScreen(reason: state.extra as String?),
-    ),
-    // 管理者専用（Phase 5.29）。画面側で adminStatusProvider を確認し、
-    // 非管理者には集計を出さず設定へ戻す（本防御は Edge Function の 403）。
-    GoRoute(
-      path: RouteNames.adminDashboard,
-      parentNavigatorKey: _rootKey,
-      builder: (_, __) => const AdminDashboardScreen(),
-    ),
-    GoRoute(
-      path: RouteNames.aiProviderAdmin,
-      parentNavigatorKey: _rootKey,
-      builder: (_, __) => const AiProviderAdminScreen(),
-    ),
-    GoRoute(
-      path: RouteNames.adminTestPush,
-      parentNavigatorKey: _rootKey,
-      builder: (_, __) => const AdminTestNotificationScreen(),
-    ),
+      // フルスクリーン系（ルートナビゲータ）
+      GoRoute(
+        path: RouteNames.itemForm,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) {
+          final extra = state.extra;
+          if (extra is WardrobeItem) return ItemFormScreen(item: extra);
+          if (extra is Map && extra['prefill'] is WardrobeItem) {
+            return ItemFormScreen(prefill: extra['prefill'] as WardrobeItem);
+          }
+          return const ItemFormScreen();
+        },
+      ),
+      GoRoute(
+        path: RouteNames.itemDetail,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => ItemDetailScreen(itemId: state.extra as String),
+      ),
+      GoRoute(
+        path: RouteNames.outfitDetail,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) =>
+            OutfitDetailScreen(outfit: state.extra as Outfit),
+      ),
+      GoRoute(
+        path: RouteNames.aiOutfit,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const AiOutfitScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.diagnosisResult,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) =>
+            DiagnosisResultScreen(initialTab: (state.extra as int?) ?? 0),
+      ),
+      GoRoute(
+        path: RouteNames.wearLog,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) {
+          final extra = (state.extra as Map?) ?? const {};
+          return WearLogScreen(
+            outfitId: extra['outfit_id'] as String?,
+            initialItemIds:
+                (extra['item_ids'] as List?)?.cast<String>() ?? const [],
+          );
+        },
+      ),
+      GoRoute(
+        path: RouteNames.purchaseMemo,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const PurchaseMemoScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.purchaseMemoForm,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) {
+          final extra = state.extra;
+          final memo = (extra is Map) ? extra['memo'] as PurchaseMemo? : null;
+          return PurchaseMemoFormScreen(memo: memo);
+        },
+      ),
+      GoRoute(
+        path: RouteNames.paywall,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => PaywallScreen(reason: state.extra as String?),
+      ),
+      // 管理者専用（Phase 5.29）。画面側で adminStatusProvider を確認し、
+      // 非管理者には集計を出さず設定へ戻す（本防御は Edge Function の 403）。
+      GoRoute(
+        path: RouteNames.adminDashboard,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const AdminDashboardScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.aiProviderAdmin,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const AiProviderAdminScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.adminTestPush,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const AdminTestNotificationScreen(),
+      ),
     ],
   );
 });

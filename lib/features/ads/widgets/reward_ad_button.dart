@@ -92,16 +92,16 @@ class _RewardAdButtonState extends ConsumerState<RewardAdButton> {
       final sessionId = await sessions.createRewardSession();
       if (sessionId == null || !ads.isAvailable) {
         reward.onAdFailed(widget.placement);
-        messenger.showSnackBar(const SnackBar(
-            content: Text('広告を読み込めませんでした。時間をおいてもう一度お試しください')));
+        messenger.showSnackBar(
+            const SnackBar(content: Text('広告を読み込めませんでした。時間をおいてもう一度お試しください')));
         return;
       }
       final outcome = await ads.showRewarded(sessionId: sessionId);
       switch (outcome) {
         case RewardedAdOutcome.earned:
           // DB 付与はサーバー（SSV 署名検証後）。ここでは確認中の案内のみ。
-          messenger.showSnackBar(
-              const SnackBar(content: Text('広告の視聴を確認しています')));
+          messenger
+              .showSnackBar(const SnackBar(content: Text('広告の視聴を確認しています')));
           // SSV callback の到達を待って残高を再取得（ベストエフォート）
           await Future.delayed(const Duration(seconds: 3));
           container.invalidate(creditBalanceProvider);
@@ -112,9 +112,8 @@ class _RewardAdButtonState extends ConsumerState<RewardAdButton> {
         case RewardedAdOutcome.failed:
         case RewardedAdOutcome.unavailable:
           reward.onAdFailed(widget.placement);
-          messenger.showSnackBar(const SnackBar(
-              content:
-                  Text('広告を読み込めませんでした。時間をおいてもう一度お試しください')));
+          messenger.showSnackBar(
+              const SnackBar(content: Text('広告を読み込めませんでした。時間をおいてもう一度お試しください')));
       }
     } finally {
       if (mounted) setState(() => _loading = false);

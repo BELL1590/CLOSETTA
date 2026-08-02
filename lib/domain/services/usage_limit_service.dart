@@ -12,8 +12,7 @@ class UsageLimitService {
 
   /// 新規アイテムを追加できるか（item count 上限）。
   /// Premium は maxItems が大きいだけで判定式は共通。
-  bool canAddItem(UsageSummary summary) =>
-      summary.itemCount < summary.maxItems;
+  bool canAddItem(UsageSummary summary) => summary.itemCount < summary.maxItems;
 
   /// 新規登録をブロックする理由（無ければ null）。
   String? blockedReasonForNewItem(UsageSummary summary) {
@@ -35,9 +34,7 @@ class UsageLimitService {
       return 'まもなく登録上限に達します。不要なアイテムを削除してください';
     }
     if (rate >= 0.8) {
-      return summary.isPremium
-          ? '登録上限に近づいています'
-          : '無料プランの登録上限に近づいています';
+      return summary.isPremium ? '登録上限に近づいています' : '無料プランの登録上限に近づいています';
     }
     return 'まだ登録できます';
   }

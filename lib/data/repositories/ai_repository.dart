@@ -98,7 +98,8 @@ class AiRepository {
     final message = (map['message'] ?? map['error'])?.toString();
     if (code == 'ITEM_NOT_ENOUGH' ||
         (status == 400 && code != 'VALIDATION_ERROR')) {
-      final req = (map['required'] is num) ? (map['required'] as num).toInt() : 3;
+      final req =
+          (map['required'] is num) ? (map['required'] as num).toInt() : 3;
       return NotEnoughItemsError(
         message ?? 'AIコーデを作るには、もう少しアイテム登録が必要です',
         req,
@@ -127,7 +128,8 @@ class AiRepository {
       await _fakeDelay();
       return MockData.instance.diagnosis;
     }
-    final map = await _invoke('ai-diagnosis', {'diagnosis_type': diagnosisType});
+    final map =
+        await _invoke('ai-diagnosis', {'diagnosis_type': diagnosisType});
     return DiagnosisResult.fromMap(map);
   }
 
@@ -141,13 +143,14 @@ class AiRepository {
         aiComment: '似た白スニーカーをお持ちです。一度履き比べてから検討すると安心です。',
       );
     }
-    final map =
-        await _invoke('ai-shopping-check', {'purchase_memo_id': purchaseMemoId});
+    final map = await _invoke(
+        'ai-shopping-check', {'purchase_memo_id': purchaseMemoId});
     return ShoppingCheckResult.fromMap(map);
   }
 
   // Phase3 命名のエイリアス
-  Future<DiagnosisResult> generateDiagnosis({String diagnosisType = 'simple_closet'}) =>
+  Future<DiagnosisResult> generateDiagnosis(
+          {String diagnosisType = 'simple_closet'}) =>
       runDiagnosis(diagnosisType: diagnosisType);
   Future<ShoppingCheckResult> runShoppingCheck(String purchaseMemoId) =>
       shoppingCheck(purchaseMemoId);

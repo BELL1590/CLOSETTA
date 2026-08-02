@@ -16,8 +16,9 @@ void main() {
       expect(webhook.contains('REVENUECAT_WEBHOOK_AUTHORIZATION'), isTrue);
       expect(webhook.contains('X-RevenueCat-Webhook-Signature'), isTrue);
       // raw body で検証（JSON parse 前）
-      expect(webhook.indexOf('req.text()') <
-          webhook.indexOf('JSON.parse(rawBody)'),
+      expect(
+          webhook.indexOf('req.text()') <
+              webhook.indexOf('JSON.parse(rawBody)'),
           isTrue);
       // 署名不一致は 401
       expect(webhook.contains('401'), isTrue);

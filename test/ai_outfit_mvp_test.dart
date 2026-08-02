@@ -101,14 +101,15 @@ void main() {
       expect(find.text('メモ（任意）'), findsOneWidget);
     });
 
-    testWidgets('アイテム3件未満なら消費せず不足メッセージ（生成しない）',
-        (tester) async {
+    testWidgets('アイテム3件未満なら消費せず不足メッセージ（生成しない）', (tester) async {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           // 手持ち2件に上書き（allItemsProvider）
           allItemsProvider.overrideWith((ref) async => [
-                const WardrobeItem(id: 'a', userId: 'u', itemName: 'A', mainCategory: 'トップス'),
-                const WardrobeItem(id: 'b', userId: 'u', itemName: 'B', mainCategory: 'ボトムス'),
+                const WardrobeItem(
+                    id: 'a', userId: 'u', itemName: 'A', mainCategory: 'トップス'),
+                const WardrobeItem(
+                    id: 'b', userId: 'u', itemName: 'B', mainCategory: 'ボトムス'),
               ]),
         ],
         child: const MaterialApp(home: AiOutfitScreen()),
@@ -140,8 +141,7 @@ void main() {
       expect(find.text('共有'), findsOneWidget);
     });
 
-    testWidgets('生成成功で成功SnackBarが出て、数秒後に自動で消える（Hotfix）',
-        (tester) async {
+    testWidgets('生成成功で成功SnackBarが出て、数秒後に自動で消える（Hotfix）', (tester) async {
       await tester.pumpWidget(const ProviderScope(
         child: MaterialApp(home: AiOutfitScreen()),
       ));

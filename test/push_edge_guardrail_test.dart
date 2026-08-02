@@ -9,9 +9,8 @@ void main() {
       .readAsStringSync();
   final unregister = File('supabase/functions/unregister-push-token/index.ts')
       .readAsStringSync();
-  final enqueue =
-      File('supabase/functions/enqueue-notification-jobs/index.ts')
-          .readAsStringSync();
+  final enqueue = File('supabase/functions/enqueue-notification-jobs/index.ts')
+      .readAsStringSync();
   final send = File('supabase/functions/send-notification-jobs/index.ts')
       .readAsStringSync();
   final sql = File('supabase/migrations/0024_push_notifications.sql')
@@ -31,8 +30,8 @@ void main() {
     });
 
     test('installation 単位 upsert・rate limit・account switch 対応', () {
-      expect(register.contains('onConflict: "user_id,installation_id"'),
-          isTrue);
+      expect(
+          register.contains('onConflict: "user_id,installation_id"'), isTrue);
       expect(register.contains('MAX_INSTALLATIONS_PER_USER'), isTrue);
       // 同一 token が他ユーザーに残っていれば付け替え（旧関連付け無効化）
       expect(register.contains('.neq("user_id", user.id)'), isTrue);
@@ -44,7 +43,9 @@ void main() {
       expect(register.contains('console.info(token'), isFalse);
       // 成功レスポンスは ok のみ（token / token_hash を echo しない）
       expect(register.contains('return json({ ok: true });'), isTrue);
-      expect(register.contains('token: token') && register.contains('json({ token'),
+      expect(
+          register.contains('token: token') &&
+              register.contains('json({ token'),
           isFalse);
     });
   });
@@ -76,11 +77,9 @@ void main() {
     });
 
     test('dedupe_key = type:user:localDate で同一日重複なし', () {
-      expect(enqueue.contains(r'`${type}:${s.user_id}:${local.date}`'),
-          isTrue);
+      expect(enqueue.contains(r'`${type}:${s.user_id}:${local.date}`'), isTrue);
       expect(
-          enqueue.contains(
-              'onConflict: "dedupe_key", ignoreDuplicates: true'),
+          enqueue.contains('onConflict: "dedupe_key", ignoreDuplicates: true'),
           isTrue);
     });
 
@@ -90,9 +89,10 @@ void main() {
       expect(enqueue.contains('route: "/home"'), isTrue);
       expect(enqueue.contains('route: "/wear-log"'), isTrue);
       // 通知テンプレートに任意URL・Storage URL を載せない
-      final templates = RegExp(r'NOTIFICATION_TEMPLATES = \{[\s\S]*?\} as const')
-              .firstMatch(enqueue)?[0] ??
-          '';
+      final templates =
+          RegExp(r'NOTIFICATION_TEMPLATES = \{[\s\S]*?\} as const')
+                  .firstMatch(enqueue)?[0] ??
+              '';
       expect(templates, isNotEmpty);
       expect(templates.contains('http'), isFalse);
       expect(templates.contains('storage'), isFalse);
@@ -100,8 +100,7 @@ void main() {
   });
 
   group('send-notification-jobs（§16/§22）', () {
-    test('FCM HTTP v1 のみ（Legacy API 不使用）・OAuth は Service Account',
-        () {
+    test('FCM HTTP v1 のみ（Legacy API 不使用）・OAuth は Service Account', () {
       expect(
           send.contains(
               'https://fcm.googleapis.com/v1/projects/\${projectId}/messages:send'),
@@ -119,8 +118,7 @@ void main() {
       expect(send.contains('master_enabled'), isTrue);
     });
 
-    test('UNREGISTERED / INVALID_ARGUMENT は Token 無効化・一時エラーは backoff',
-        () {
+    test('UNREGISTERED / INVALID_ARGUMENT は Token 無効化・一時エラーは backoff', () {
       expect(send.contains('UNREGISTERED'), isTrue);
       expect(send.contains('INVALID_ARGUMENT'), isTrue);
       expect(send.contains('invalidated_at'), isTrue);
@@ -132,11 +130,11 @@ void main() {
 
     test('payload は最小限（user_id・メール・任意URLを載せない）', () {
       expect(send.contains('notificationId: job.id'), isTrue);
-      expect(send.contains('user_id: job.user_id') &&
-              send.contains('data: {'),
+      expect(send.contains('user_id: job.user_id') && send.contains('data: {'),
           isFalse);
       // data 部に user_id を入れていない
-      final dataBlock = RegExp(r'data: \{[\s\S]*?\}').firstMatch(send)?[0] ?? '';
+      final dataBlock =
+          RegExp(r'data: \{[\s\S]*?\}').firstMatch(send)?[0] ?? '';
       expect(dataBlock.contains('user_id'), isFalse);
       expect(dataBlock.contains('email'), isFalse);
     });
@@ -153,8 +151,7 @@ void main() {
     test('device_push_tokens：unique 制約・cascade・RLSで一般アクセス不可', () {
       expect(sql.contains('device_push_tokens'), isTrue);
       expect(sql.contains('device_push_tokens_token_hash_key'), isTrue);
-      expect(sql.contains('device_push_tokens_user_installation_key'),
-          isTrue);
+      expect(sql.contains('device_push_tokens_user_installation_key'), isTrue);
       expect(sql.contains('on delete cascade'), isTrue);
       expect(sql.contains('enable row level security'), isTrue);
     });
@@ -167,21 +164,19 @@ void main() {
           isTrue);
       expect(sql.contains('wear_log_enabled boolean not null default false'),
           isTrue);
-      expect(sql.contains("timezone text not null default 'Asia/Tokyo'"),
-          isTrue);
+      expect(
+          sql.contains("timezone text not null default 'Asia/Tokyo'"), isTrue);
       expect(sql.contains('auth.uid() = user_id'), isTrue);
     });
 
     test('tokens / jobs には authenticated 向けポリシーを作らない', () {
       // ポリシーがあるのは notification_settings の3つのみ
-      final policies =
-          RegExp('create policy').allMatches(sql).length;
+      final policies = RegExp('create policy').allMatches(sql).length;
       expect(policies, 3);
       expect(sql.contains('to authenticated'), isFalse);
     });
 
-    test('jobs：dedupe_key unique・claim は FOR UPDATE SKIP LOCKED・権限剥奪',
-        () {
+    test('jobs：dedupe_key unique・claim は FOR UPDATE SKIP LOCKED・権限剥奪', () {
       expect(sql.contains('notification_jobs_dedupe_key'), isTrue);
       expect(sql.contains('for update skip locked'), isTrue);
       expect(sql.contains('claim_notification_jobs'), isTrue);

@@ -16,8 +16,7 @@ class SignedUrlCacheService {
   final Map<String, CachedSignedUrl> _cache = {};
   final Map<String, Future<String?>> _inflight = {};
 
-  SignedUrlCacheService(this._generate,
-      {this.ttl = const Duration(hours: 23)});
+  SignedUrlCacheService(this._generate, {this.ttl = const Duration(hours: 23)});
 
   Future<String?> getUrl(String storagePath, {DateTime? now}) {
     final at = now ?? DateTime.now();

@@ -16,7 +16,8 @@ class ColorBalanceCard extends StatelessWidget {
         children: [
           const SectionTitle('色バランス分析'),
           if (balance.manyColors.isNotEmpty)
-            _row('多い色', balance.manyColors.take(3).map((c) => c.color).join('、')),
+            _row('多い色',
+                balance.manyColors.take(3).map((c) => c.color).join('、')),
           if (balance.recentlyWorn.isNotEmpty)
             _row('最近着ている色',
                 balance.recentlyWorn.take(3).map((c) => c.color).join('、')),

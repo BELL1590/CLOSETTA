@@ -6,8 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Phase 5.17：UsageRepository（mockモード）。
 void main() {
   tearDown(() {
-    MockData.instance.user =
-        MockData.instance.user.copyWith(plan: 'free');
+    MockData.instance.user = MockData.instance.user.copyWith(plan: 'free');
   });
 
   test('itemCount は mock のアイテム数と一致し、thumbnail null でも落ちない', () async {
@@ -18,8 +17,7 @@ void main() {
   });
 
   test('Free は 50件 / 300MB の上限', () async {
-    MockData.instance.user =
-        MockData.instance.user.copyWith(plan: 'free');
+    MockData.instance.user = MockData.instance.user.copyWith(plan: 'free');
     final s = await UsageRepository().fetchUsageSummary();
     expect(s.maxItems, UsageLimits.freeMaxItems);
     expect(s.maxStorageBytes, UsageLimits.freeMaxStorageBytes);
@@ -27,8 +25,7 @@ void main() {
   });
 
   test('Premium は 1000件 / 5GB の上限', () async {
-    MockData.instance.user =
-        MockData.instance.user.copyWith(plan: 'premium');
+    MockData.instance.user = MockData.instance.user.copyWith(plan: 'premium');
     final s = await UsageRepository().fetchUsageSummary();
     expect(s.maxItems, UsageLimits.premiumMaxItems);
     expect(s.maxStorageBytes, UsageLimits.premiumMaxStorageBytes);

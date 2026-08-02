@@ -63,9 +63,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content:
-                Text('地域の更新に失敗しました。通信状態を確認してもう一度お試しください。')),
+        const SnackBar(content: Text('地域の更新に失敗しました。通信状態を確認してもう一度お試しください。')),
       );
     }
   }
@@ -84,8 +82,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('アカウントを削除しますか？'),
-        content: const Text(
-            'これはログアウトではなく「退会」です。\n'
+        content: const Text('これはログアウトではなく「退会」です。\n'
             'アカウント（メール認証情報）・プロフィール・登録した服・画像・'
             '購入予定メモ・利用履歴・通知トークンはすべて削除されます。\n'
             'この操作は取り消せません。'),
@@ -125,8 +122,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       // 失敗しても安全に元の状態へ戻し、再試行できるようにする（§11）。
       if (!mounted) return;
       messenger.showSnackBar(const SnackBar(
-          content: Text(
-              'アカウント削除に失敗しました。通信状態を確認して、もう一度お試しください。')));
+          content: Text('アカウント削除に失敗しました。通信状態を確認して、もう一度お試しください。')));
     } finally {
       if (mounted) setState(() => _deletingAccount = false);
     }
@@ -147,16 +143,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       container.invalidate(creditBalanceProvider);
       container.invalidate(usageSummaryProvider);
       if (!mounted) return;
-      messenger.showSnackBar(
-          const SnackBar(content: Text('AIクレジットを1回分付与しました')));
+      messenger
+          .showSnackBar(const SnackBar(content: Text('AIクレジットを1回分付与しました')));
     } on LimitReachedError {
       if (!mounted) return;
-      messenger
-          .showSnackBar(const SnackBar(content: Text('本日の上限に達しました')));
+      messenger.showSnackBar(const SnackBar(content: Text('本日の上限に達しました')));
     } catch (_) {
       if (!mounted) return;
-      messenger
-          .showSnackBar(const SnackBar(content: Text('リワード付与に失敗しました')));
+      messenger.showSnackBar(const SnackBar(content: Text('リワード付与に失敗しました')));
     } finally {
       if (mounted) setState(() => _grantingReward = false);
     }
@@ -193,8 +187,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
     if (!svc.isAvailable) {
-      messenger.showSnackBar(
-          const SnackBar(content: Text('現在、購入手続きを開始できません')));
+      messenger.showSnackBar(const SnackBar(content: Text('現在、購入手続きを開始できません')));
       return;
     }
     analytics.log(AppEvents.restoreStarted);
@@ -210,20 +203,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           container.invalidate(currentProfileProvider);
           container.invalidate(usageSummaryProvider);
           if (!mounted) return;
-          messenger.showSnackBar(
-              const SnackBar(content: Text('購入を復元しました')));
+          messenger.showSnackBar(const SnackBar(content: Text('購入を復元しました')));
           break;
         case PurchaseOutcome.noEntitlement:
           analytics.log(AppEvents.restoreNoPurchase);
           if (!mounted) return;
-          messenger.showSnackBar(const SnackBar(
-              content: Text('復元できる購入が見つかりませんでした')));
+          messenger.showSnackBar(
+              const SnackBar(content: Text('復元できる購入が見つかりませんでした')));
           break;
         default:
           analytics.log(AppEvents.restoreFailed);
           if (!mounted) return;
-          messenger.showSnackBar(const SnackBar(
-              content: Text('復元できませんでした。もう一度お試しください')));
+          messenger.showSnackBar(
+              const SnackBar(content: Text('復元できませんでした。もう一度お試しください')));
       }
     } finally {
       if (mounted) setState(() => _restoring = false);
@@ -238,8 +230,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final state = await svc.currentState();
     if (!state.hasManagementUrl) {
       if (mounted) {
-        messenger.showSnackBar(const SnackBar(
-            content: Text('サブスクリプション管理はストアの設定から行えます')));
+        messenger.showSnackBar(
+            const SnackBar(content: Text('サブスクリプション管理はストアの設定から行えます')));
       }
       return;
     }
@@ -314,8 +306,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   data: (u) => u?.isPremium == true
                       ? [
                           const Divider(height: 1),
-                          _tile(Icons.manage_accounts_outlined,
-                              'サブスクリプションを管理',
+                          _tile(Icons.manage_accounts_outlined, 'サブスクリプションを管理',
                               onTap: _openManagementUrl),
                         ]
                       : const <Widget>[],
@@ -446,8 +437,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       data: (required) => required
                           ? [
                               const Divider(height: 1),
-                              _tile(Icons.ads_click_outlined,
-                                  '広告プライバシー設定',
+                              _tile(Icons.ads_click_outlined, '広告プライバシー設定',
                                   onTap: () => ref
                                       .read(adsServiceProvider)
                                       .showPrivacyOptionsForm()),
@@ -476,8 +466,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     Icons.admin_panel_settings_outlined,
                                     color: AppColors.primaryDark),
                                 title: const Text('管理者メニュー'),
-                                subtitle:
-                                    const Text('管理ダッシュボード（閲覧のみ）'),
+                                subtitle: const Text('管理ダッシュボード（閲覧のみ）'),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () =>
                                     context.push(RouteNames.adminDashboard),
@@ -489,8 +478,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 leading: const Icon(Icons.smart_toy_outlined,
                                     color: AppColors.primaryDark),
                                 title: const Text('AIプロバイダー状態'),
-                                subtitle: const Text(
-                                    'Gemini設定・モデル対応・疎通テスト'),
+                                subtitle: const Text('Gemini設定・モデル対応・疎通テスト'),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () =>
                                     context.push(RouteNames.aiProviderAdmin),
@@ -503,8 +491,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     Icons.notifications_active_outlined,
                                     color: AppColors.primaryDark),
                                 title: const Text('通知配信'),
-                                subtitle: const Text(
-                                    '本人テスト / 全ユーザー一斉配信'),
+                                subtitle: const Text('本人テスト / 全ユーザー一斉配信'),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: () =>
                                     context.push(RouteNames.adminTestPush),
@@ -621,8 +608,7 @@ class _DeleteConfirmDialogState extends State<_DeleteConfirmDialog> {
             child: const Text('キャンセル')),
         TextButton(
             // 入力が完全に「削除」と一致するまで押せない。
-            onPressed:
-                _matched ? () => Navigator.of(context).pop(true) : null,
+            onPressed: _matched ? () => Navigator.of(context).pop(true) : null,
             child: const Text('アカウントを削除',
                 style: TextStyle(color: AppColors.warning))),
       ],

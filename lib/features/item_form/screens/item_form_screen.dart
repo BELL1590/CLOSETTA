@@ -117,8 +117,14 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
   @override
   void dispose() {
     for (final c in [
-      _name, _color, _pattern, _material,
-      _brand, _price, _store, _memo,
+      _name,
+      _color,
+      _pattern,
+      _material,
+      _brand,
+      _price,
+      _store,
+      _memo,
     ]) {
       c.dispose();
     }
@@ -127,8 +133,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 
   /// 画像追加/変更：取得元（写真/カメラ）と削除を選ぶシートを出す。
   Future<void> _showImageSourceSheet() async {
-    final canDelete =
-        _isEdit && _hasExistingImage && !_imageCleared;
+    final canDelete = _isEdit && _hasExistingImage && !_imageCleared;
     await showModalBottomSheet<void>(
       context: context,
       builder: (sheetCtx) => SafeArea(
@@ -197,15 +202,14 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       }
     } on PlatformException catch (e) {
       if (!mounted) return;
-      final denied = e.code.contains('access_denied') ||
-          e.code.contains('permission');
+      final denied =
+          e.code.contains('access_denied') || e.code.contains('permission');
       final msg = denied
           ? 'カメラの使用が許可されていません。端末の設定からカメラ権限を許可してください。'
           : (source == ImagePickSource.camera
               ? 'カメラを起動できませんでした。端末の設定を確認してください。'
               : '画像を選択できませんでした。');
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(msg)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -226,7 +230,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
               child: const Text('キャンセル')),
           TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('削除', style: TextStyle(color: AppColors.warning))),
+              child:
+                  const Text('削除', style: TextStyle(color: AppColors.warning))),
         ],
       ),
     );
@@ -307,9 +312,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
         imageBytes: compressed.bytes,
         mimeType: compressed.mimeType,
         // 編集（既存アイテム）は本人所有の再解析として上限をスキップさせる。
-        mode: _isEdit
-            ? AiImageTaggingMode.edit
-            : AiImageTaggingMode.create,
+        mode: _isEdit ? AiImageTaggingMode.edit : AiImageTaggingMode.create,
         itemId: _isEdit ? widget.item!.id : null,
       );
       totalSw.stop();
@@ -507,8 +510,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       if (mounted) context.pop();
     } catch (e) {
       if (mounted) {
-        final isImageError = e is ImageCompressionException ||
-            e is WardrobeImageUploadException;
+        final isImageError =
+            e is ImageCompressionException || e is WardrobeImageUploadException;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(isImageError
@@ -542,9 +545,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
               ),
             AppButton(
               // 保存中はボタンに段階表示。loading:_saving で disabled（二重送信防止）
-              label: _saving
-                  ? _saveStage
-                  : (_isEdit ? '更新する' : '登録する'),
+              label: _saving ? _saveStage : (_isEdit ? '更新する' : '登録する'),
               loading: _saving,
               onPressed: _save,
             ),
@@ -570,7 +571,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
                     : (_isEdit && _hasExistingImage && !_imageCleared)
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: WardrobeImage(item: widget.item!, radius: 12),
+                            child:
+                                WardrobeImage(item: widget.item!, radius: 12),
                           )
                         // 3) それ以外：写真追加/変更のプレースホルダー
                         : Column(
@@ -583,8 +585,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
                                   (_hasExistingImage && !_imageCleared)
                                       ? '写真を変更'
                                       : '写真を追加',
-                                  style:
-                                      const TextStyle(color: AppColors.textSub)),
+                                  style: const TextStyle(
+                                      color: AppColors.textSub)),
                             ],
                           ),
               ),
@@ -644,8 +646,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
           MultiSelectChips(
             options: AppConstants.scenes,
             selected: _scenes,
-            onToggle: (o) => setState(() =>
-                _scenes.contains(o) ? _scenes.remove(o) : _scenes.add(o)),
+            onToggle: (o) => setState(
+                () => _scenes.contains(o) ? _scenes.remove(o) : _scenes.add(o)),
           ),
           const SizedBox(height: 16),
 
@@ -679,5 +681,4 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
 
   // ---- CLOSETTA Rose 専用レイアウト（Phase UI-4）----
   // 画像を主役に、入力をセクションカードで整理する。ロジックは共通。
-
 }

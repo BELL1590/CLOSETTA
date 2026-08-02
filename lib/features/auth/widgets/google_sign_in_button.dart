@@ -35,8 +35,8 @@ class GoogleSignInButton extends StatelessWidget {
                   _GoogleGlyph(),
                   SizedBox(width: 10),
                   Text('Googleで続ける',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 15)),
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 ],
               ),
       ),

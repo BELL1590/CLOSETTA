@@ -60,21 +60,18 @@ class DefaultSocialSignInService implements SocialSignInService {
         clientId: (_isIOS && Env.iosGoogleClientId.isNotEmpty)
             ? Env.iosGoogleClientId
             : null,
-        serverClientId: Env.googleServerClientId.isEmpty
-            ? null
-            : Env.googleServerClientId,
+        serverClientId:
+            Env.googleServerClientId.isEmpty ? null : Env.googleServerClientId,
       );
 
   /// ネイティブ SDK を呼ぶ前に設定不足を検出する（クラッシュ回避）。
   void _validateGoogleConfiguration() {
     if (Env.googleServerClientId.trim().isEmpty) {
-      throw const SocialSignInException(
-          'google', 'Googleログインの設定が不足しています。');
+      throw const SocialSignInException('google', 'Googleログインの設定が不足しています。');
     }
     // iOS は clientId 未設定だとネイティブ GIDSignIn がクラッシュする。
     if (_isIOS && Env.iosGoogleClientId.trim().isEmpty) {
-      throw const SocialSignInException(
-          'google', 'Googleログインの設定が不足しています。');
+      throw const SocialSignInException('google', 'Googleログインの設定が不足しています。');
     }
   }
 
@@ -87,7 +84,8 @@ class DefaultSocialSignInService implements SocialSignInService {
         'iosClientId=${_isIOS ? (Env.iosGoogleClientId.isEmpty ? '未設定' : '設定済み') : 'N/A'} '
         'serverClientId=${Env.googleServerClientId.isEmpty ? '未設定' : '設定済み'}');
     try {
-      debugPrint('[auth][google] stage=authenticate GoogleSignIn.signIn() 呼び出し');
+      debugPrint(
+          '[auth][google] stage=authenticate GoogleSignIn.signIn() 呼び出し');
       final account = await _google().signIn();
       if (account == null) {
         debugPrint('[auth][google] stage=authenticate cancelled（signIn=null）');
@@ -115,8 +113,7 @@ class DefaultSocialSignInService implements SocialSignInService {
       debugPrint('[auth][google] stage=authenticate '
           'PlatformException code=${e.code}');
       if (e.code == 'sign_in_canceled') return null; // キャンセル扱い
-      throw SocialSignInException(
-          'google', 'Googleログインを開始できませんでした（${e.code}）');
+      throw SocialSignInException('google', 'Googleログインを開始できませんでした（${e.code}）');
     }
   }
 
@@ -139,14 +136,12 @@ class DefaultSocialSignInService implements SocialSignInService {
       debugPrint('[auth][apple] stage=apple-token '
           'identityToken=${idToken != null ? 'あり' : 'なし'}');
       if (idToken == null || idToken.isEmpty) {
-        throw const SocialSignInException(
-            'apple', 'Apple認証情報を取得できませんでした。');
+        throw const SocialSignInException('apple', 'Apple認証情報を取得できませんでした。');
       }
       final given = credential.givenName?.trim();
       final family = credential.familyName?.trim();
-      final name = [given, family]
-          .where((e) => e != null && e.isNotEmpty)
-          .join(' ');
+      final name =
+          [given, family].where((e) => e != null && e.isNotEmpty).join(' ');
       return AppleSignInTokens(
         idToken: idToken,
         rawNonce: rawNonce,
@@ -165,8 +160,7 @@ class DefaultSocialSignInService implements SocialSignInService {
     } on PlatformException catch (e) {
       // entitlement / capability 不備等。クラッシュではなく UI エラーへ。
       debugPrint('[auth][apple] failed type=PlatformException code=${e.code}');
-      throw SocialSignInException(
-          'apple', 'Appleログインを開始できませんでした（${e.code}）');
+      throw SocialSignInException('apple', 'Appleログインを開始できませんでした（${e.code}）');
     }
   }
 

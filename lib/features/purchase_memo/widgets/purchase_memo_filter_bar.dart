@@ -131,8 +131,7 @@ class PurchaseMemoFilterBar extends StatelessWidget {
 
   Widget _subcategoryDropdown(List<WardrobeSubcategoryOption> subs) {
     final values = subs.map((s) => s.value).toList();
-    final hasUnknown =
-        subcategory != null && !values.contains(subcategory);
+    final hasUnknown = subcategory != null && !values.contains(subcategory);
     return DropdownButtonFormField<String?>(
       key: subcategoryKey,
       initialValue: subcategory,

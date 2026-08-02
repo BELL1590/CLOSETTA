@@ -8,8 +8,7 @@ import '../../data/models/user_profile.dart';
 /// 一本化済み（Phase 5.28）。ここに件数判定を追加しないこと。**
 class BillingLimitService {
   /// AIコーデの1日の上限（表示用）。Premium 判定は plan を正とする。
-  int aiOutfitDailyLimit(UserProfile? user) =>
-      (user?.isPremium ?? false)
-          ? PlanLimits.premiumAiOutfitPerDay
-          : PlanLimits.freeAiOutfitPerDay;
+  int aiOutfitDailyLimit(UserProfile? user) => (user?.isPremium ?? false)
+      ? PlanLimits.premiumAiOutfitPerDay
+      : PlanLimits.freeAiOutfitPerDay;
 }

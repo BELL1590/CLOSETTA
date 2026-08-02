@@ -56,8 +56,7 @@ class SingleSelectChips extends StatelessWidget {
         return ChoiceChip(
           label: Text(o),
           selected: isSel,
-          onSelected: (sel) =>
-              onSelect(allowDeselect && isSel ? null : o),
+          onSelected: (sel) => onSelect(allowDeselect && isSel ? null : o),
         );
       }).toList(),
     );

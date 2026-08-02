@@ -19,32 +19,26 @@ class AiCreditChip extends ConsumerWidget {
       data: (c) => 'AI ${c.total}回',
       orElse: () => 'AI --回',
     );
-    return Padding(
-      padding: const EdgeInsets.only(right: 12),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: colors.selectedBackground,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: colors.border),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: colors.selectedBackground,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.auto_awesome, size: 14, color: colors.primary),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+              color: colors.primary,
+            ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.auto_awesome, size: 14, color: colors.primaryDark),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                  color: colors.primaryDark,
-                ),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }

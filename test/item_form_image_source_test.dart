@@ -11,8 +11,7 @@ Widget _app(Widget home) => ProviderScope(
     );
 
 void main() {
-  testWidgets('新規登録：画像追加で「写真から選ぶ」「カメラで撮る」が出る（削除なし）',
-      (tester) async {
+  testWidgets('新規登録：画像追加で「写真から選ぶ」「カメラで撮る」が出る（削除なし）', (tester) async {
     await tester.pumpWidget(_app(const ItemFormScreen()));
     await tester.pumpAndSettle();
 

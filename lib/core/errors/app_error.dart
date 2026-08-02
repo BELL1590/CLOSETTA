@@ -21,8 +21,7 @@ class LimitReachedError extends AppError {
 /// 既存の「上限到達 → Paywall 誘導」ハンドリングにそのまま乗る。
 /// code は 'INSUFFICIENT_CREDIT' で区別する。
 class InsufficientCreditError extends LimitReachedError {
-  const InsufficientCreditError(
-      [super.message = 'AIクレジットが不足しています'])
+  const InsufficientCreditError([super.message = 'AIクレジットが不足しています'])
       : super(code: 'INSUFFICIENT_CREDIT');
 }
 
@@ -37,8 +36,7 @@ class AuthRequiredError extends AppError {
 class NotEnoughItemsError extends AppError {
   final int required;
   const NotEnoughItemsError(
-      [super.message = 'AIコーデを作るには、もう少しアイテム登録が必要です',
-      this.required = 3])
+      [super.message = 'AIコーデを作るには、もう少しアイテム登録が必要です', this.required = 3])
       : super(code: 'ITEM_NOT_ENOUGH');
 }
 
@@ -67,8 +65,7 @@ class ImageTaggingItemNotOwnedError extends AppError {
 
 /// 画像が大きすぎる（Phase 5.32・decode後1MB超）。
 class ImageTooLargeError extends AppError {
-  const ImageTooLargeError(
-      [super.message = '画像が大きすぎます（1MB以下にしてください）'])
+  const ImageTooLargeError([super.message = '画像が大きすぎます（1MB以下にしてください）'])
       : super(code: 'IMAGE_TOO_LARGE');
 }
 
@@ -84,8 +81,7 @@ class UnsupportedImageTypeError extends AppError {
 class AiProviderError extends AppError {
   /// 例: gemini_404_model_not_found / gemini_rate_limited
   final String? reason;
-  const AiProviderError(
-      [super.message = 'AIプロバイダーに接続できませんでした', this.reason])
+  const AiProviderError([super.message = 'AIプロバイダーに接続できませんでした', this.reason])
       : super(code: 'AI_PROVIDER_ERROR');
 }
 

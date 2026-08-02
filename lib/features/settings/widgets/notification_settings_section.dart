@@ -56,8 +56,8 @@ class _NotificationSettingsSectionState
         final status = await controller.enableNotifications();
         await _save(current.copyWith(masterEnabled: true));
         if (status == PushPermissionStatus.denied) {
-          messenger.showSnackBar(const SnackBar(
-              content: Text('端末設定で通知が許可されていません')));
+          messenger
+              .showSnackBar(const SnackBar(content: Text('端末設定で通知が許可されていません')));
         }
       } else {
         await _save(current.copyWith(masterEnabled: false));
@@ -145,9 +145,8 @@ class _NotificationSettingsSectionState
           subtitle: const Text('今日のコーデを考えるきっかけに',
               maxLines: 2, overflow: TextOverflow.ellipsis),
           value: s.dailyOutfitEnabled,
-          onChanged: enabled
-              ? (v) => _save(s.copyWith(dailyOutfitEnabled: v))
-              : null,
+          onChanged:
+              enabled ? (v) => _save(s.copyWith(dailyOutfitEnabled: v)) : null,
         ),
         if (s.dailyOutfitEnabled)
           _timeTile(
@@ -187,15 +186,13 @@ class _NotificationSettingsSectionState
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           activeThumbColor: widget.activeColor,
-          secondary:
-              Icon(Icons.campaign_outlined, color: widget.iconColor),
+          secondary: Icon(Icons.campaign_outlined, color: widget.iconColor),
           title: const Text('運営からのお知らせ'),
           subtitle: const Text('新機能・重要なお知らせを受け取ります',
               maxLines: 2, overflow: TextOverflow.ellipsis),
           value: s.announcementEnabled,
-          onChanged: enabled
-              ? (v) => _save(s.copyWith(announcementEnabled: v))
-              : null,
+          onChanged:
+              enabled ? (v) => _save(s.copyWith(announcementEnabled: v)) : null,
         ),
         const Divider(height: 1),
         SwitchListTile(
@@ -237,8 +234,8 @@ class _NotificationSettingsSectionState
           const Divider(height: 1),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.phonelink_ring_outlined,
-                color: widget.iconColor),
+            leading:
+                Icon(Icons.phonelink_ring_outlined, color: widget.iconColor),
             title: const Text('端末の通知状態'),
             subtitle: Text(_permissionLabel(permission),
                 maxLines: 2,

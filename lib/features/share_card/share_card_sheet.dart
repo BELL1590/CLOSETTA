@@ -88,8 +88,9 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
   List<ImageProvider?> _resolveImages() {
     return widget.payload.gridItems.map((it) {
       final path = _storagePathOf(it);
-      final url =
-          path == null ? null : ref.watch(wardrobeSignedUrlProvider(path)).valueOrNull;
+      final url = path == null
+          ? null
+          : ref.watch(wardrobeSignedUrlProvider(path)).valueOrNull;
       return _resolveFor(it, url);
     }).toList();
   }
@@ -225,8 +226,7 @@ class _ShareCardSheetState extends ConsumerState<_ShareCardSheet> {
             ),
             TextButton(
               onPressed: _busy ? null : () => Navigator.of(context).pop(),
-              child: Text('キャンセル',
-                  style: TextStyle(color: colors.textSubtle)),
+              child: Text('キャンセル', style: TextStyle(color: colors.textSubtle)),
             ),
           ],
         ),

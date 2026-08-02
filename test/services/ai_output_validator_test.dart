@@ -15,8 +15,7 @@ AiOutfitResult _result({
   return AiOutfitResult(
     outfitTitle: title,
     weatherSummary: '今日は雨予報です。',
-    items: items ??
-        [AiOutfitItem(itemId: 'a', role: 'トップス', reason: reason)],
+    items: items ?? [AiOutfitItem(itemId: 'a', role: 'トップス', reason: reason)],
     weatherPoint: '濡れにくい靴を優先しました。',
     styleComment: '落ち着いた配色です。',
     caution: '',
@@ -35,7 +34,9 @@ void main() {
 
   test('登録外 item_id はエラー', () {
     final r = AiOutputValidator.validateOutfit(
-      _result(items: [const AiOutfitItem(itemId: 'zzz', role: 'トップス', reason: 'x')]),
+      _result(items: [
+        const AiOutfitItem(itemId: 'zzz', role: 'トップス', reason: 'x')
+      ]),
       owned,
     );
     expect(r.isValid, isFalse);

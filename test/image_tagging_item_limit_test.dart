@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// Hotfix: AI画像入力補助の上限を「現在の登録アイテム数」連動にした退行防止。
 /// Edge Function のソース検査で仕様を固定する。
 void main() {
-  final fn = File('supabase/functions/ai-image-tagging/index.ts')
-      .readAsStringSync();
+  final fn =
+      File('supabase/functions/ai-image-tagging/index.ts').readAsStringSync();
 
   group('ai-image-tagging: アイテム数連動の上限判定', () {
     test('上限判定は wardrobe_items の現在件数（is_archived=false）で行う', () {
@@ -67,8 +67,8 @@ void main() {
       // JWT / service_role / base64 はログに出さない
       final logLines = fn
           .split('\n')
-          .where((l) =>
-              l.contains('console.log') || l.contains('console.error'))
+          .where(
+              (l) => l.contains('console.log') || l.contains('console.error'))
           .join('\n');
       for (final secret in ['jwt', 'serviceKey', 'imageBase64', 'apiKey']) {
         expect(logLines.contains(secret), false, reason: secret);

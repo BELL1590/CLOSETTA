@@ -36,8 +36,8 @@ class AppleSignInButton extends StatelessWidget {
                   Icon(Icons.apple, size: 22, color: Colors.white),
                   SizedBox(width: 10),
                   Text('Appleで続ける',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 15)),
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 ],
               ),
       ),

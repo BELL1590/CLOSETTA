@@ -30,7 +30,8 @@ void main() {
       }
       // メモリキャッシュも clear
       expect(body.contains('signedUrlCacheServiceProvider).clear()'), isTrue);
-      expect(body.contains('memoSignedUrlCacheServiceProvider).clear()'), isTrue);
+      expect(
+          body.contains('memoSignedUrlCacheServiceProvider).clear()'), isTrue);
       expect(body.contains('recentImagePreviewCacheProvider).clear()'), isTrue);
     });
   });
@@ -60,7 +61,8 @@ void main() {
     });
 
     test('currentUserIdProvider が単一の取得元として存在する', () {
-      expect(providers.contains('final currentUserIdProvider = Provider<String?>'),
+      expect(
+          providers.contains('final currentUserIdProvider = Provider<String?>'),
           isTrue);
     });
   });

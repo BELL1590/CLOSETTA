@@ -5,10 +5,11 @@ class RouteNames {
   static const String auth = '/auth';
   static const String onboarding = '/onboarding';
 
-  // ボトムナビ5タブ
+  // ボトムナビ4タブ（ホーム / クローゼット / 提案 / 記録・UI-1 §6）
   static const String home = '/home';
   static const String closet = '/closet';
-  static const String outfits = '/outfits';
+  static const String outfits = '/outfits'; // 提案タブ
+  static const String records = '/records'; // 記録タブ（着用記録の一覧）
   static const String diagnosis = '/diagnosis';
   static const String diagnosisResult = '/diagnosis-result';
   static const String settings = '/settings';

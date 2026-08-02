@@ -17,7 +17,8 @@ class PurchaseMemoCategorySelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final values = WardrobeTaxonomy.categoryValues;
-    final hasUnknown = value != null && value!.isNotEmpty && !values.contains(value);
+    final hasUnknown =
+        value != null && value!.isNotEmpty && !values.contains(value);
     return DropdownButtonFormField<String?>(
       key: ValueKey('memo-cat-$value'),
       initialValue: value,

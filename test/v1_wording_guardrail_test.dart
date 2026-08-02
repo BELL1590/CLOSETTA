@@ -7,8 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// 文字列リテラルに再導入しないための回帰防止。
 void main() {
   // 文字列リテラル内（'...'）に現れた場合のみ違反とする（コメントは許容）。
-  final banned = RegExp(
-      r"'[^'\n]*(無制限|使い放題|¥480|¥3,800|診断が利用できます|金額分析が利用できます)[^'\n]*'");
+  final banned =
+      RegExp(r"'[^'\n]*(無制限|使い放題|¥480|¥3,800|診断が利用できます|金額分析が利用できます)[^'\n]*'");
 
   test('lib 配下の文字列リテラルに v1 禁止文言がない', () {
     final violations = <String>[];

@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('CostPerWearUtils.calculate', () {
     test('price が null なら null', () {
-      expect(CostPerWearUtils.calculate(purchasePrice: null, wearCount: 5), isNull);
+      expect(CostPerWearUtils.calculate(purchasePrice: null, wearCount: 5),
+          isNull);
     });
     test('wearCount が 0 なら null', () {
-      expect(CostPerWearUtils.calculate(purchasePrice: 8900, wearCount: 0), isNull);
+      expect(CostPerWearUtils.calculate(purchasePrice: 8900, wearCount: 0),
+          isNull);
     });
     test('price あり・wearCount あり', () {
       expect(

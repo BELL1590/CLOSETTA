@@ -5,16 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 /// Phase 5.35：Trend Auto Update MVP の guardrail。
 /// migration / Edge Function のソース検査で仕様退行を防ぐ。
 void main() {
-  final sql = File('supabase/migrations/0019_trend_auto_update.sql')
-      .readAsStringSync();
+  final sql =
+      File('supabase/migrations/0019_trend_auto_update.sql').readAsStringSync();
   final fn = File('supabase/functions/update-trend-dictionary/index.ts')
       .readAsStringSync();
 
   group('migration 0019 の guardrail', () {
     test('trend_update_runs テーブルと制約がある', () {
       expect(
-          sql.contains(
-              'create table if not exists public.trend_update_runs'),
+          sql.contains('create table if not exists public.trend_update_runs'),
           true);
       expect(sql.contains('trend_update_runs_status_check'), true);
       expect(sql.contains('trend_update_runs_mode_check'), true);
@@ -60,7 +59,8 @@ void main() {
       // 不一致・未設定は 401（fail-closed）
       expect(fn.contains('UNAUTHORIZED'), true);
       expect(
-          fn.contains('!adminToken || !givenToken || givenToken !== adminToken'),
+          fn.contains(
+              '!adminToken || !givenToken || givenToken !== adminToken'),
           true);
     });
 
@@ -127,10 +127,16 @@ void main() {
       // console 出力行に token / key 変数を埋め込んでいない
       final logLines = fn
           .split('\n')
-          .where((l) => l.contains('console.log') || l.contains('console.error'))
+          .where(
+              (l) => l.contains('console.log') || l.contains('console.error'))
           .join('\n');
-      for (final secret in ['adminToken', 'givenToken', 'geminiKey',
-          'serviceKey', 'researchText']) {
+      for (final secret in [
+        'adminToken',
+        'givenToken',
+        'geminiKey',
+        'serviceKey',
+        'researchText'
+      ]) {
         expect(logLines.contains(secret), false, reason: secret);
       }
       // preview は候補キーワードの短い一覧のみ

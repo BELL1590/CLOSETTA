@@ -9,8 +9,7 @@ Widget _app() => const ProviderScope(
     );
 
 void main() {
-  testWidgets('購入予定メモが残り、独立した買い物前チェックは表示されない',
-      (tester) async {
+  testWidgets('購入予定メモが残り、独立した買い物前チェックは表示されない', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 

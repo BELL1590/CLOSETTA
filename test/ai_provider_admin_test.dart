@@ -85,8 +85,10 @@ void main() {
     test('Gemini 404 は AI_INVALID_RESPONSE ではなく AiProviderError', () {
       final e = AiRepository.mapOutfitError(
         'AI_PROVIDER_ERROR',
-        {'message': 'AIプロバイダーに接続できませんでした',
-          'reason': 'gemini_404_model_not_found'},
+        {
+          'message': 'AIプロバイダーに接続できませんでした',
+          'reason': 'gemini_404_model_not_found'
+        },
         502,
       );
       expect(e, isA<AiProviderError>());

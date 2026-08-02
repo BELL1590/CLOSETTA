@@ -8,8 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 Widget _buttons(TargetPlatform platform) => MaterialApp(
       theme: ThemeData(platform: platform),
       home: Scaffold(
-        body: SocialLoginButtons(
-            loading: false, onGoogle: () {}, onApple: () {}),
+        body:
+            SocialLoginButtons(loading: false, onGoogle: () {}, onApple: () {}),
       ),
     );
 
@@ -41,7 +41,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(platform: TargetPlatform.iOS),
       home: Scaffold(
-        body: SocialLoginButtons(loading: true, onGoogle: () {}, onApple: () {}),
+        body:
+            SocialLoginButtons(loading: true, onGoogle: () {}, onApple: () {}),
       ),
     ));
     await tester.pump();
@@ -54,8 +55,7 @@ void main() {
     expect(google.onPressed, isNull);
   });
 
-  testWidgets('AuthScreen：SNSボタンと「メールで続ける」が共存する（Android）',
-      (tester) async {
+  testWidgets('AuthScreen：SNSボタンと「メールで続ける」が共存する（Android）', (tester) async {
     await tester.pumpWidget(_screen(TargetPlatform.android));
     await tester.pumpAndSettle();
 
@@ -70,8 +70,7 @@ void main() {
     expect(find.text('新規登録'), findsNothing);
   });
 
-  testWidgets('AuthScreen：iOS では Apple + Google + メールで続ける',
-      (tester) async {
+  testWidgets('AuthScreen：iOS では Apple + Google + メールで続ける', (tester) async {
     await tester.pumpWidget(_screen(TargetPlatform.iOS));
     await tester.pumpAndSettle();
 
@@ -80,8 +79,7 @@ void main() {
     expect(find.text('メールで続ける'), findsOneWidget);
   });
 
-  testWidgets('「メールで続ける」→ メール入力 → 6桁OTP入力へ遷移する',
-      (tester) async {
+  testWidgets('「メールで続ける」→ メール入力 → 6桁OTP入力へ遷移する', (tester) async {
     await tester.pumpWidget(_screen(TargetPlatform.android));
     await tester.pumpAndSettle();
 

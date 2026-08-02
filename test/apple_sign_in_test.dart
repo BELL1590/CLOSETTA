@@ -20,8 +20,7 @@ void main() {
       expect(entitlements.contains('<string>Default</string>'), true);
     });
 
-    test('RunnerDebug.entitlements にも Sign in with Apple を保持（Debug で壊さない）',
-        () {
+    test('RunnerDebug.entitlements にも Sign in with Apple を保持（Debug で壊さない）', () {
       final debug =
           File('ios/Runner/RunnerDebug.entitlements').readAsStringSync();
       expect(debug.contains('com.apple.developer.applesignin'), true);
@@ -132,9 +131,11 @@ void main() {
 
     test('Google ログイン実装は変更していない（回帰なし）', () {
       expect(repo.contains('OAuthProvider.google'), true);
-      expect(File('pubspec.yaml')
-          .readAsStringSync()
-          .contains('google_sign_in: ^6.'), true);
+      expect(
+          File('pubspec.yaml')
+              .readAsStringSync()
+              .contains('google_sign_in: ^6.'),
+          true);
     });
   });
 

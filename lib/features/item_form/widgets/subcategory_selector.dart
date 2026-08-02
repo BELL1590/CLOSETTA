@@ -35,8 +35,7 @@ class SubcategorySelector extends StatelessWidget {
         for (final o in options)
           DropdownMenuItem<String?>(value: o.value, child: Text(o.label)),
         if (hasUnknown)
-          DropdownMenuItem<String?>(
-              value: value, child: Text('$value（その他）')),
+          DropdownMenuItem<String?>(value: value, child: Text('$value（その他）')),
       ],
       onChanged: onChanged,
     );

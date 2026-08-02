@@ -47,7 +47,8 @@ void main() {
 
     test('route は allowlist（/home /closet /settings / 空）', () {
       expect(enqueue.contains('ROUTE_ALLOWLIST'), isTrue);
-      expect(enqueue.contains('data.type=admin_broadcast') ||
+      expect(
+          enqueue.contains('data.type=admin_broadcast') ||
               enqueue.contains('admin_broadcast'),
           isTrue);
     });
@@ -70,9 +71,7 @@ void main() {
     test('notification_broadcasts（冪等・件数・状態）と announcement_enabled', () {
       expect(sql.contains('notification_broadcasts'), isTrue);
       expect(sql.contains('idempotency_key text not null unique'), isTrue);
-      expect(
-          sql.contains(
-              'announcement_enabled boolean not null default true'),
+      expect(sql.contains('announcement_enabled boolean not null default true'),
           isTrue);
       expect(sql.contains('admin_broadcast'), isTrue);
     });

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/datasources/supabase/supabase_client_provider.dart';
+import '../data/models/ai_suggestion.dart';
 import '../data/models/credit_balance.dart';
 import '../data/models/outfit.dart';
 import '../data/models/purchase_memo.dart';
@@ -8,6 +9,7 @@ import '../data/models/usage_summary.dart';
 import '../data/models/user_profile.dart';
 import '../data/models/wardrobe_item.dart';
 import '../data/models/weather_context.dart';
+import '../data/models/wear_log.dart';
 import '../data/repositories/ai_credit_repository.dart';
 import '../data/repositories/ai_image_tagging_repository.dart';
 import '../data/repositories/ai_repository.dart';
@@ -65,7 +67,8 @@ final wardrobeRepositoryProvider = Provider((_) => WardrobeRepository());
 final outfitRepositoryProvider = Provider((_) => OutfitRepository());
 final weatherRepositoryProvider = Provider((_) => WeatherRepository());
 final aiRepositoryProvider = Provider((_) => AiRepository());
-final purchaseMemoRepositoryProvider = Provider((_) => PurchaseMemoRepository());
+final purchaseMemoRepositoryProvider =
+    Provider((_) => PurchaseMemoRepository());
 final shareCardRepositoryProvider = Provider((_) => ShareCardRepository());
 final billingRepositoryProvider = Provider((_) => BillingRepository());
 final analyticsRepositoryProvider = Provider((_) => AnalyticsRepository());
@@ -100,8 +103,10 @@ final recentImagePreviewCacheProvider =
 final authControllerProvider =
     NotifierProvider<AuthController, AppAuthState>(AuthController.new);
 final costAnalysisServiceProvider = Provider((_) => CostAnalysisService());
-final closetDiagnosisServiceProvider = Provider((_) => ClosetDiagnosisService());
-final shareCardRenderServiceProvider = Provider((_) => ShareCardRenderService());
+final closetDiagnosisServiceProvider =
+    Provider((_) => ClosetDiagnosisService());
+final shareCardRenderServiceProvider =
+    Provider((_) => ShareCardRenderService());
 final rewardUnlockServiceProvider = Provider((ref) => RewardUnlockService(
       ref.read(analyticsServiceProvider),
       ref.read(analyticsRepositoryProvider),
@@ -215,7 +220,8 @@ final pushServiceProvider = Provider<PushService>((ref) {
 final pushTokenRepositoryProvider = Provider((_) => PushTokenRepository());
 final notificationSettingsRepositoryProvider =
     Provider((_) => NotificationSettingsRepository());
-final installationIdStoreProvider = Provider((_) => const InstallationIdStore());
+final installationIdStoreProvider =
+    Provider((_) => const InstallationIdStore());
 
 /// 通知タップで開くべき route（allowlist 検証済み・認証後に app.dart が消費）。
 final pendingPushRouteProvider = StateProvider<String?>((_) => null);
@@ -270,8 +276,9 @@ final selectedCategoryProvider = StateProvider<String?>((_) => null);
 final closetItemsProvider = FutureProvider<List<WardrobeItem>>((ref) async {
   final category = ref.watch(selectedCategoryProvider);
   final startedUserId = SupabaseClientProvider.currentUserId;
-  final items =
-      await ref.read(wardrobeRepositoryProvider).fetchItems(mainCategory: category);
+  final items = await ref
+      .read(wardrobeRepositoryProvider)
+      .fetchItems(mainCategory: category);
   return _guardUserScopedRows(ref, items, startedUserId, (i) => i.userId);
 });
 
@@ -280,6 +287,16 @@ final allItemsProvider = FutureProvider<List<WardrobeItem>>((ref) async {
   final startedUserId = SupabaseClientProvider.currentUserId;
   final items = await ref.read(wardrobeRepositoryProvider).fetchItems();
   return _guardUserScopedRows(ref, items, startedUserId, (i) => i.userId);
+});
+
+/// ホームに表示中のAIコーデ提案（タブ移動でも保持する・UI-1 §5）
+final homeSuggestionProvider = StateProvider<AiOutfitResult?>((_) => null);
+
+/// 着用記録の一覧（記録タブ・新しい順・UI-1 §6）
+final wearLogsProvider = FutureProvider<List<WearLog>>((ref) async {
+  final startedUserId = SupabaseClientProvider.currentUserId;
+  final logs = await ref.read(wardrobeRepositoryProvider).fetchWearLogs();
+  return _guardUserScopedRows(ref, logs, startedUserId, (l) => l.userId);
 });
 
 /// コーデ一覧（aiGenerated で絞り込み）
@@ -307,7 +324,8 @@ final wardrobeSignedUrlProvider =
 });
 
 /// 購入予定メモ画像の signed URL（private bucket・storagePath単位でキャッシュ）。
-final memoSignedUrlCacheServiceProvider = Provider<SignedUrlCacheService>((ref) {
+final memoSignedUrlCacheServiceProvider =
+    Provider<SignedUrlCacheService>((ref) {
   return SignedUrlCacheService(
     (path) => ref.read(purchaseMemoRepositoryProvider).signedImageUrl(path),
   );
@@ -333,6 +351,8 @@ void resetUserScopedState(Ref ref) {
   ref.invalidate(allItemsProvider);
   ref.invalidate(purchaseMemosProvider);
   ref.invalidate(outfitsProvider);
+  ref.invalidate(wearLogsProvider);
+  ref.invalidate(homeSuggestionProvider);
   ref.invalidate(todayWeatherProvider);
   ref.invalidate(notificationSettingsProvider);
   ref.invalidate(pushPermissionStatusProvider);

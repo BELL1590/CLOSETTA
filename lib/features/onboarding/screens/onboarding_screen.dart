@@ -81,9 +81,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       );
       // 天気取得用に user_locations（緯度経度）も保存
       await userRepo.saveLocation(prefecture: _prefecture!, city: city);
-      analytics.log(AppEvents.locationSet, properties: {'prefecture': _prefecture});
+      analytics
+          .log(AppEvents.locationSet, properties: {'prefecture': _prefecture});
       // public.users に地域を保存し onboarding_completed=true
-      await userRepo.saveRegionAndComplete(prefecture: _prefecture!, city: city);
+      await userRepo.saveRegionAndComplete(
+          prefecture: _prefecture!, city: city);
       analytics.log(AppEvents.onboardingCompleted);
       container.invalidate(currentProfileProvider);
       // 認証状態を再判定 → redirect が Home へ遷移させる（この後 ref は触らない）
@@ -123,7 +125,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               physics: const NeverScrollableScrollPhysics(),
               onPageChanged: (i) => setState(() => _page = i),
               children: [
-                _chipPage('CLOSETTAで叶えたいことは？', AppConstants.usagePurposes, _purposes),
+                _chipPage(
+                    'CLOSETTAで叶えたいことは？', AppConstants.usagePurposes, _purposes),
                 _chipPage('好きなスタイルは？', AppConstants.stylePreferences, _styles),
                 _chipPage('よく使うシーンは？', AppConstants.scenes, _scenes),
                 _locationPage(),
@@ -153,7 +156,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+              style:
+                  const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           const Text('複数選べます', style: TextStyle(color: AppColors.textSub)),
           const SizedBox(height: 24),

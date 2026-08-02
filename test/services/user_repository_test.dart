@@ -14,7 +14,8 @@ void main() {
         MockData.instance.user.copyWith(onboardingCompleted: true);
   });
 
-  test('saveRegionAndComplete で onboarding_completed が true になる（mock）', () async {
+  test('saveRegionAndComplete で onboarding_completed が true になる（mock）',
+      () async {
     final repo = UserRepository();
     expect(MockData.instance.user.onboardingCompleted, isFalse);
 

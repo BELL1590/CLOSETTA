@@ -45,8 +45,7 @@ void main() {
 
   group('Premium（200件）', () {
     test('199件なら追加可能', () {
-      expect(
-          svc.canAddPurchaseMemo(_summary(memoCount: 199, premium: true)),
+      expect(svc.canAddPurchaseMemo(_summary(memoCount: 199, premium: true)),
           isTrue);
     });
     test('200件なら追加不可（メッセージに200）', () {

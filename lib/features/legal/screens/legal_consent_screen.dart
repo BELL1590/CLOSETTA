@@ -45,13 +45,11 @@ class _LegalConsentScreenState extends ConsumerState<LegalConsentScreen> {
       // 保存成功を待ってから通常画面へ進む（fire-and-forget にしない）。
       final ok = await controller.submitConsent();
       if (!ok && mounted) {
-        setState(() => _error =
-            '同意の保存に失敗しました。通信状態を確認して、もう一度お試しください。');
+        setState(() => _error = '同意の保存に失敗しました。通信状態を確認して、もう一度お試しください。');
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error =
-            '同意の保存に失敗しました。通信状態を確認して、もう一度お試しください。');
+        setState(() => _error = '同意の保存に失敗しました。通信状態を確認して、もう一度お試しください。');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -65,8 +63,7 @@ class _LegalConsentScreenState extends ConsumerState<LegalConsentScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('同意せずに終了しますか？'),
-        content: const Text(
-            '同意いただけない場合、CLOSETTA をご利用いただけません。\n'
+        content: const Text('同意いただけない場合、CLOSETTA をご利用いただけません。\n'
             'ログアウトして認証画面に戻ります。'),
         actions: [
           TextButton(
@@ -164,10 +161,8 @@ class _LegalConsentScreenState extends ConsumerState<LegalConsentScreen> {
                     controlAffinity: ListTileControlAffinity.leading,
                     activeColor: colors.primary,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(
-                        '利用規約およびプライバシーポリシーを確認し、内容に同意します',
-                        style:
-                            TextStyle(fontSize: 13, color: colors.textMain)),
+                    title: Text('利用規約およびプライバシーポリシーを確認し、内容に同意します',
+                        style: TextStyle(fontSize: 13, color: colors.textMain)),
                   ),
                 ),
                 if (_error != null) ...[

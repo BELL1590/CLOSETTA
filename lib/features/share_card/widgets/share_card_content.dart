@@ -209,12 +209,11 @@ class ShareCardContent extends StatelessWidget {
                 image: image,
                 fit: fit,
                 errorBuilder: (_, __, ___) => Center(
-                    child: Icon(Icons.checkroom,
-                        size: iconSize, color: _accent)),
+                    child:
+                        Icon(Icons.checkroom, size: iconSize, color: _accent)),
               )
             : Center(
-                child:
-                    Icon(Icons.checkroom, size: iconSize, color: _accent)),
+                child: Icon(Icons.checkroom, size: iconSize, color: _accent)),
       ),
     );
   }

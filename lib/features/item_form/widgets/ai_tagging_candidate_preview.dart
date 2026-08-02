@@ -64,14 +64,12 @@ class AiTaggingCandidatePreview extends StatelessWidget {
           const SizedBox(height: 8),
           for (final w in c.warnings)
             Text('・$w',
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.warning)),
+                style: const TextStyle(fontSize: 12, color: AppColors.warning)),
         ],
         if (c.limit > 0) ...[
           const SizedBox(height: 8),
           Text('アイテム登録枠 ${c.used} / ${c.limit}点',
-              style:
-                  const TextStyle(fontSize: 11, color: AppColors.textSub)),
+              style: const TextStyle(fontSize: 11, color: AppColors.textSub)),
         ],
         const SizedBox(height: 20),
         Row(
@@ -104,13 +102,12 @@ class AiTaggingCandidatePreview extends StatelessWidget {
           SizedBox(
             width: 92,
             child: Text(label,
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.textSub)),
+                style: const TextStyle(fontSize: 12, color: AppColors.textSub)),
           ),
           Expanded(
             child: Text(value,
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w600)),
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
           ),
         ],
       ),

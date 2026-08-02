@@ -43,9 +43,8 @@ class PurchaseMemoCard extends ConsumerWidget {
     final catLine = [m.category, m.subCategory]
         .where((e) => e != null && e.isNotEmpty)
         .join(' / ');
-    final fallback = [m.brand, m.color]
-        .where((e) => e != null && e.isNotEmpty)
-        .join(' / ');
+    final fallback =
+        [m.brand, m.color].where((e) => e != null && e.isNotEmpty).join(' / ');
     final sub = catLine.isNotEmpty ? catLine : fallback;
 
     return GestureDetector(

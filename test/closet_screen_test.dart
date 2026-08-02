@@ -15,8 +15,7 @@ Widget _app() => const ProviderScope(
     );
 
 void main() {
-  testWidgets('検索バーとフィルター（カテゴリ/シーズン/並び替え）がプルダウンで表示される',
-      (tester) async {
+  testWidgets('検索バーとフィルター（カテゴリ/シーズン/並び替え）がプルダウンで表示される', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 

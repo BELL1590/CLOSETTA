@@ -16,8 +16,7 @@ class AdminRepository {
     if (Env.useMock) return MockData.instance.isAdmin;
     if (SupabaseClientProvider.currentUserId == null) return false;
     try {
-      final result =
-          await SupabaseClientProvider.client.rpc('is_admin');
+      final result = await SupabaseClientProvider.client.rpc('is_admin');
       return result == true;
     } catch (e, st) {
       // 判定失敗は「管理者ではない」に倒す（画面は出さない）。
@@ -49,7 +48,8 @@ class AdminRepository {
   Future<AdminTestPushResult> sendTestNotification({
     required String title,
     required String body,
-    required String deepLinkPreset, // home / closet / notification_settings / none
+    required String
+        deepLinkPreset, // home / closet / notification_settings / none
   }) async {
     if (Env.useMock) {
       // mock では実送信しない（UI 動作確認用のダミー結果）。

@@ -15,7 +15,8 @@ class RewardUnlockService {
 
   /// 広告視聴開始を記録
   void onAdStarted(String placement) {
-    _analytics.log(AppEvents.rewardAdStarted, properties: {'placement': placement});
+    _analytics
+        .log(AppEvents.rewardAdStarted, properties: {'placement': placement});
     _analyticsRepo.logAdEvent(placement: placement, eventType: 'started');
   }
 
@@ -23,7 +24,8 @@ class RewardUnlockService {
   /// feature_usage_logs はサーバー側（RPC）が記録する（クライアントは書けない）。
   Future<void> onAdCompleted(String placement) async {
     _analyticsRepo.logAdEvent(placement: placement, eventType: 'completed');
-    _analytics.log(AppEvents.rewardAdCompleted, properties: {'placement': placement});
+    _analytics
+        .log(AppEvents.rewardAdCompleted, properties: {'placement': placement});
     await _credit.grantReward();
   }
 

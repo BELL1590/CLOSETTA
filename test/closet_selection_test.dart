@@ -12,8 +12,7 @@ Widget _app() => const ProviderScope(
     );
 
 void main() {
-  testWidgets('通常時は「選択」ボタンが表示され、タップで選択モードに入る',
-      (tester) async {
+  testWidgets('通常時は「選択」ボタンが表示され、タップで選択モードに入る', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
@@ -86,13 +85,12 @@ void main() {
     await tester.tap(find.text('選択'));
     await tester.pumpAndSettle();
 
-    final button =
-        tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, '削除（0）'));
+    final button = tester
+        .widget<ElevatedButton>(find.widgetWithText(ElevatedButton, '削除（0）'));
     expect(button.onPressed, isNull);
   });
 
-  testWidgets('複数選択後の削除で確認ダイアログが出る／キャンセルで削除されない',
-      (tester) async {
+  testWidgets('複数選択後の削除で確認ダイアログが出る／キャンセルで削除されない', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 

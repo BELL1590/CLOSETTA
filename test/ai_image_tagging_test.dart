@@ -14,8 +14,7 @@ void main() {
   tearDown(() {
     MockData.instance.imageTaggingUsed = 0;
     MockData.instance.taggingItemCountOverride = null;
-    MockData.instance.user =
-        MockData.instance.user.copyWith(plan: 'free');
+    MockData.instance.user = MockData.instance.user.copyWith(plan: 'free');
   });
 
   group('AiImageTaggingCandidate.fromMap', () {
@@ -167,8 +166,7 @@ void main() {
     });
 
     test('Premium 999点は使える / 1000点は使えない', () async {
-      MockData.instance.user =
-          MockData.instance.user.copyWith(plan: 'premium');
+      MockData.instance.user = MockData.instance.user.copyWith(plan: 'premium');
       MockData.instance.taggingItemCountOverride = 999;
       final c = await repo.analyzeImage(
           requestId: 'r5', imageBytes: bytes, mimeType: 'image/jpeg');
@@ -203,8 +201,7 @@ void main() {
       ));
       expect(find.text('画像から候補を入力'), findsOneWidget);
       expect(find.text('画像を選ぶと候補入力を使えます'), findsOneWidget);
-      final btn =
-          tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+      final btn = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
       expect(btn.onPressed, isNull);
     });
 
@@ -226,8 +223,7 @@ void main() {
         ),
       ));
       expect(find.text('画像から候補を作成しています...'), findsOneWidget);
-      final btn =
-          tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+      final btn = tester.widget<OutlinedButton>(find.byType(OutlinedButton));
       expect(btn.onPressed, isNull); // 連打防止
     });
   });

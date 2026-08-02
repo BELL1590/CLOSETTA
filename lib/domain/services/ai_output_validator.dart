@@ -12,15 +12,34 @@ class AiValidationResult {
 class AiOutputValidator {
   /// 禁止ワード（体型・容姿否定 / 購入煽り / 販売・買取系）
   static const List<String> bannedWords = [
-    'amazon', '楽天', 'yahoo', 'zozo', 'メルカリ', 'ラクマ',
-    '購入はこちら', '買いましょう', '絶対買うべき', '買うべき',
-    '似合いません', '似合わない', '太って見える', '老けて見える', '顔色が悪い',
-    '出品', '販売', '査定', '買取',
+    'amazon',
+    '楽天',
+    'yahoo',
+    'zozo',
+    'メルカリ',
+    'ラクマ',
+    '購入はこちら',
+    '買いましょう',
+    '絶対買うべき',
+    '買うべき',
+    '似合いません',
+    '似合わない',
+    '太って見える',
+    '老けて見える',
+    '顔色が悪い',
+    '出品',
+    '販売',
+    '査定',
+    '買取',
   ];
 
   /// URL / 外部リンクらしき断片
   static const List<String> urlFragments = [
-    'http://', 'https://', 'www.', '.com', '.jp',
+    'http://',
+    'https://',
+    'www.',
+    '.com',
+    '.jp',
   ];
 
   /// 文字列に禁止表現・URL・ECワードが含まれるか
@@ -40,7 +59,9 @@ class AiOutputValidator {
     final ownedIds = ownedItems.map((e) => e.id).toSet();
 
     if (result.outfitTitle.trim().isEmpty) errors.add('outfit_title がありません');
-    if (result.weatherSummary.trim().isEmpty) errors.add('weather_summary がありません');
+    if (result.weatherSummary.trim().isEmpty) {
+      errors.add('weather_summary がありません');
+    }
     if (result.weatherPoint.trim().isEmpty) errors.add('weather_point がありません');
     if (result.styleComment.trim().isEmpty) errors.add('style_comment がありません');
     // caution は空でも許容（注意点が無いケース）

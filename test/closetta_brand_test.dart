@@ -28,11 +28,10 @@ void main() {
     }
 
     // 主要テキスト：WCAG AA（通常テキスト 4.5:1）を満たす
-    expect(
-        luminanceRatio(ClosettaBrand.textPrimary, ClosettaBrand.background),
+    expect(luminanceRatio(ClosettaBrand.textPrimary, ClosettaBrand.background),
         greaterThan(4.5));
     // CTA 上の白文字が読める
-    expect(luminanceRatio(Colors.white, ClosettaBrand.primary),
-        greaterThan(3.0));
+    expect(
+        luminanceRatio(Colors.white, ClosettaBrand.primary), greaterThan(3.0));
   });
 }

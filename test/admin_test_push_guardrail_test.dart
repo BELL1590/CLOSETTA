@@ -7,9 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final fn = File('supabase/functions/send-admin-test-notification/index.ts')
       .readAsStringSync();
-  final sql =
-      File('supabase/migrations/0025_admin_test_notification_logs.sql')
-          .readAsStringSync();
+  final sql = File('supabase/migrations/0025_admin_test_notification_logs.sql')
+      .readAsStringSync();
 
   group('Edge Function', () {
     test('JWT 本人特定 + サーバー側 admin 再確認 / 非adminは403', () {

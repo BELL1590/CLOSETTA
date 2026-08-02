@@ -202,8 +202,7 @@ mixin _ClosetViewLogic<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     } catch (_) {
       if (!mounted) return;
       messenger.showSnackBar(
-        const SnackBar(
-            content: Text('削除できませんでした。通信状態を確認してもう一度お試しください。')),
+        const SnackBar(content: Text('削除できませんでした。通信状態を確認してもう一度お試しください。')),
       );
     } finally {
       if (mounted) setState(() => _deleting = false);
@@ -278,8 +277,8 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
         children: [
           // 検索バー
           Padding(
-            padding: EdgeInsets.fromLTRB(tokens.screenPadding, 8,
-                tokens.screenPadding, 4),
+            padding: EdgeInsets.fromLTRB(
+                tokens.screenPadding, 8, tokens.screenPadding, 4),
             child: ClosetSearchBar(
               controller: _searchController,
               onChanged: (q) => _onFilterChanged(() => _searchQuery = q),
@@ -316,12 +315,10 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
         children: [
           if (_hasActiveFilters)
             Text('$total件中 $shown件を表示',
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.textSub))
+                style: const TextStyle(fontSize: 12, color: AppColors.textSub))
           else
             Text('$total件',
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.textSub)),
+                style: const TextStyle(fontSize: 12, color: AppColors.textSub)),
           const Spacer(),
           if (_hasActiveFilters)
             TextButton(
@@ -398,4 +395,3 @@ class _ClosetScreenState extends ConsumerState<ClosetScreen>
     );
   }
 }
-

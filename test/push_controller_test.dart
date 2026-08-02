@@ -116,8 +116,7 @@ class FakeSettingsRepository extends NotificationSettingsRepository {
 class FixedInstallationIdStore extends InstallationIdStore {
   const FixedInstallationIdStore();
   @override
-  Future<String> getOrCreate() async =>
-      '00000000-0000-4000-8000-000000000001';
+  Future<String> getOrCreate() async => '00000000-0000-4000-8000-000000000001';
 }
 
 void main() {
@@ -157,18 +156,15 @@ void main() {
       expect(tokens.registers, isEmpty);
     });
 
-    test('通知ON・権限許可済みなら Token 登録（installation・timezone付き）',
-        () async {
-      settings.value =
-          const NotificationSettings(masterEnabled: true);
+    test('通知ON・権限許可済みなら Token 登録（installation・timezone付き）', () async {
+      settings.value = const NotificationSettings(masterEnabled: true);
       push.permission = PushPermissionStatus.granted;
       final c = build();
       await c.syncOnLogin(user);
       expect(tokens.registers, hasLength(1));
       final reg = tokens.registers.single;
       expect(reg['token'], push.token);
-      expect(reg['installation_id'],
-          '00000000-0000-4000-8000-000000000001');
+      expect(reg['installation_id'], '00000000-0000-4000-8000-000000000001');
       // テスト環境では端末TZ取得不可 → 既定 Asia/Tokyo（IANA名・§14）
       expect(reg['timezone'], 'Asia/Tokyo');
       expect(reg['permission_status'], 'granted');
@@ -250,8 +246,8 @@ void main() {
       push.refreshController.add(push.token!);
       await pumpEventQueue();
       expect(tokens.registers, hasLength(2));
-      expect(tokens.registers.last['token'],
-          'refreshed-token-1234567890abcdef');
+      expect(
+          tokens.registers.last['token'], 'refreshed-token-1234567890abcdef');
     });
 
     test('通知OFFなら refresh でも登録しない', () async {
@@ -270,16 +266,14 @@ void main() {
       final c = build();
       await c.syncOnLogin(user);
       await c.onLogout();
-      expect(tokens.unregisters,
-          ['00000000-0000-4000-8000-000000000001']);
+      expect(tokens.unregisters, ['00000000-0000-4000-8000-000000000001']);
       expect(push.clearLocalStateCalls, 1);
       // logout 後に届いたタップは処理しない（新設定読込まで停止）
       push.openRoute?.call('/home');
       expect(deepLinks, isEmpty);
     });
 
-    test('account switch：再ログインでリスナー再登録・新userで再登録できる',
-        () async {
+    test('account switch：再ログインでリスナー再登録・新userで再登録できる', () async {
       settings.value = const NotificationSettings(masterEnabled: true);
       push.permission = PushPermissionStatus.granted;
       final c = build();

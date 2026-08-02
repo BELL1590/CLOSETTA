@@ -34,8 +34,7 @@ Widget _app(List<Override> overrides) => ProviderScope(
     );
 
 void main() {
-  testWidgets('Free の使用状況（件数・容量・無料プラン・準備中）が表示される',
-      (tester) async {
+  testWidgets('Free の使用状況（件数・容量・無料プラン・準備中）が表示される', (tester) async {
     await tester.pumpWidget(_app([
       usageSummaryProvider.overrideWith((ref) async => _summary()),
     ]));
@@ -85,8 +84,7 @@ void main() {
       usageSummaryProvider.overrideWith((ref) async => _summary(itemCount: 30)),
     ]));
     await tester.pumpAndSettle();
-    expect(find.text('無料プランの登録上限に達しています。新しい登録はできません'),
-        findsOneWidget);
+    expect(find.text('無料プランの登録上限に達しています。新しい登録はできません'), findsOneWidget);
   });
 
   testWidgets('取得失敗時の文言が出る', (tester) async {

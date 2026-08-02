@@ -98,9 +98,7 @@ class PushController with WidgetsBindingObserver {
   /// アプリ復帰時に Token 未登録なら再試行する（§4）。
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        _loggedIn &&
-        !_tokenRegistered) {
+    if (state == AppLifecycleState.resumed && _loggedIn && !_tokenRegistered) {
       unawaited(_registerIfEnabled());
     }
   }

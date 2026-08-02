@@ -5,8 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Phase 5.28：リワード付与の Edge 化と plan スタブの隔離。
 void main() {
-  test('mock: grantRewardCredit は mock 残高を +1 する（DB直書きしない経路）',
-      () async {
+  test('mock: grantRewardCredit は mock 残高を +1 する（DB直書きしない経路）', () async {
     final before = MockData.instance.credit.rewardCredits;
     await BillingRepository().grantRewardCredit();
     expect(MockData.instance.credit.rewardCredits, before + 1);

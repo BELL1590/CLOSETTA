@@ -91,8 +91,14 @@ class _PurchaseMemoFormScreenState
   void dispose() {
     _name.removeListener(_onNameChanged);
     for (final c in [
-      _name, _color, _brand, _price,
-      _place, _want, _productUrl, _memo,
+      _name,
+      _color,
+      _brand,
+      _price,
+      _place,
+      _want,
+      _productUrl,
+      _memo,
     ]) {
       c.dispose();
     }
@@ -103,8 +109,8 @@ class _PurchaseMemoFormScreenState
       c.text.trim().isEmpty ? null : c.text.trim();
 
   Future<void> _showImageSourceSheet() async {
-    final canDelete = ((_hasExistingImage && !_imageCleared) ||
-        _pickedImage != null);
+    final canDelete =
+        ((_hasExistingImage && !_imageCleared) || _pickedImage != null);
     await showModalBottomSheet<void>(
       context: context,
       builder: (sheetCtx) => SafeArea(
@@ -168,13 +174,11 @@ class _PurchaseMemoFormScreenState
       }
     } on PlatformException catch (e) {
       if (!mounted) return;
-      final denied = e.code.contains('access_denied') ||
-          e.code.contains('permission');
-      final msg = denied
-          ? 'カメラの使用が許可されていません。端末の設定からカメラ権限を許可してください。'
-          : '画像を取得できませんでした。';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(msg)));
+      final denied =
+          e.code.contains('access_denied') || e.code.contains('permission');
+      final msg =
+          denied ? 'カメラの使用が許可されていません。端末の設定からカメラ権限を許可してください。' : '画像を取得できませんでした。';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -290,8 +294,8 @@ class _PurchaseMemoFormScreenState
 
       if (!mounted) return;
       if (imageFailed) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('メモは保存しましたが、画像の保存に失敗しました。')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('メモは保存しましたが、画像の保存に失敗しました。')));
       }
       context.pop();
     } catch (e) {
@@ -394,8 +398,7 @@ class _PurchaseMemoFormScreenState
               keyboardType: TextInputType.number),
           const SizedBox(height: 16),
 
-          const Text('優先度',
-              style: TextStyle(fontWeight: FontWeight.w700)),
+          const Text('優先度', style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -416,9 +419,7 @@ class _PurchaseMemoFormScreenState
               label: '購入予定先メモ', controller: _place, hint: '自由記述（例: 近所のお店）'),
           const SizedBox(height: 12),
           AppTextField(
-              label: '商品URL（任意）',
-              controller: _productUrl,
-              hint: 'メモとして保存します'),
+              label: '商品URL（任意）', controller: _productUrl, hint: 'メモとして保存します'),
           const SizedBox(height: 12),
           AppTextField(label: '欲しい理由', controller: _want, maxLines: 2),
           const SizedBox(height: 12),
@@ -439,5 +440,4 @@ class _PurchaseMemoFormScreenState
   }
 
   // ---- CLOSETTA Rose 専用レイアウト（Phase UI-7C）----
-
 }

@@ -13,8 +13,7 @@ Widget _wrap(Widget child, {List<Override> overrides = const []}) {
   return ProviderScope(
     overrides: overrides,
     child: MaterialApp(
-      home: Scaffold(
-          body: SizedBox(width: 120, height: 120, child: child)),
+      home: Scaffold(body: SizedBox(width: 120, height: 120, child: child)),
     ),
   );
 }
@@ -64,8 +63,7 @@ void main() {
     expect(cnms.any((c) => c.cacheKey == 'u/i1/original.jpg'), isTrue);
   });
 
-  testWidgets('signed URL 生成失敗時は placeholder（クラッシュしない）',
-      (tester) async {
+  testWidgets('signed URL 生成失敗時は placeholder（クラッシュしない）', (tester) async {
     await tester.pumpWidget(_wrap(
       const WardrobeImage(item: _item, preferThumbnail: true),
       overrides: [

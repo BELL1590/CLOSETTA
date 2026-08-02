@@ -33,8 +33,7 @@ void main() {
 
   group('taxonomy 検証（subCategoryFor）', () {
     test('category 配下の有効値は保持する', () {
-      const c = AiImageTaggingCandidate(
-          category: 'トップス', subCategory: 'Tシャツ');
+      const c = AiImageTaggingCandidate(category: 'トップス', subCategory: 'Tシャツ');
       expect(c.subCategoryFor('トップス'), 'Tシャツ');
     });
 
@@ -89,8 +88,8 @@ void main() {
         subCategory: 'Tシャツ',
       );
       await repo.createItem(item);
-      final saved = MockData.instance.items
-          .firstWhere((i) => i.itemName == 'テストT');
+      final saved =
+          MockData.instance.items.firstWhere((i) => i.itemName == 'テストT');
       expect(saved.subCategory, 'Tシャツ');
       MockData.instance.removeItem(saved.id);
     });
@@ -135,7 +134,8 @@ void main() {
       final fn = read('supabase/functions/ai-image-tagging/index.ts');
       expect(fn.contains('const SUB_CATEGORIES'), true);
       expect(fn.contains('function normalizeSubCategory'), true);
-      expect(fn.contains('normalizeSubCategory(category, ai.subCategory)'), true);
+      expect(
+          fn.contains('normalizeSubCategory(category, ai.subCategory)'), true);
       expect(fn.contains('subCategory rejected'), true);
       // プロンプトで一覧から選ばせる
       expect(fn.contains('categoryに対応する次の一覧から必ず選ぶ'), true);

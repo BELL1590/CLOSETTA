@@ -49,8 +49,7 @@ void main() {
     expect(find.text('都道府県を選択してください'), findsOneWidget);
   });
 
-  testWidgets('都道府県→市区町村の選択ができ、変更で市区町村がリセットされる',
-      (tester) async {
+  testWidgets('都道府県→市区町村の選択ができ、変更で市区町村がリセットされる', (tester) async {
     await tester.pumpWidget(const _Host());
 
     await _pick(tester, const Key('prefecture_field'), '埼玉', '埼玉県');

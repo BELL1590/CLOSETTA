@@ -22,7 +22,8 @@ void main() {
     for (final entry in kMunicipalityLocations.entries) {
       for (final m in entry.value) {
         count++;
-        expect(m.lat, inInclusiveRange(-90, 90), reason: '${m.prefecture}${m.city}');
+        expect(m.lat, inInclusiveRange(-90, 90),
+            reason: '${m.prefecture}${m.city}');
         expect(m.lon, inInclusiveRange(-180, 180),
             reason: '${m.prefecture}${m.city}');
         expect(m.code, isNotNull, reason: '${m.prefecture}${m.city}');
@@ -34,7 +35,8 @@ void main() {
   test('日本国内の概ねの座標範囲に収まる（24〜46N, 122〜146E）', () {
     for (final entry in kMunicipalityLocations.entries) {
       for (final m in entry.value) {
-        expect(m.lat, inInclusiveRange(20, 46), reason: '${m.prefecture}${m.city}');
+        expect(m.lat, inInclusiveRange(20, 46),
+            reason: '${m.prefecture}${m.city}');
         expect(m.lon, inInclusiveRange(122, 154),
             reason: '${m.prefecture}${m.city}');
       }

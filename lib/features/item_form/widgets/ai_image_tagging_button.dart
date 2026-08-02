@@ -35,9 +35,7 @@ class AiImageTaggingButton extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          hasImage
-              ? 'カテゴリや色などを自動で入力します（確認してから保存できます）'
-              : '画像を選ぶと候補入力を使えます',
+          hasImage ? 'カテゴリや色などを自動で入力します（確認してから保存できます）' : '画像を選ぶと候補入力を使えます',
           style: const TextStyle(fontSize: 11, color: AppColors.textSub),
         ),
       ],

@@ -56,8 +56,9 @@ class AiOutfitResult {
       caution: (map['caution'] ?? '').toString(),
       score: (map['score'] is num) ? (map['score'] as num).toInt() : 0,
       requestId: (map['request_id'] as String?),
-      balanceAfter:
-          (map['balance_after'] is num) ? (map['balance_after'] as num).toInt() : null,
+      balanceAfter: (map['balance_after'] is num)
+          ? (map['balance_after'] as num).toInt()
+          : null,
     );
   }
 
@@ -93,16 +94,22 @@ class DiagnosisResult {
 
   factory DiagnosisResult.fromMap(Map<String, dynamic> map) {
     List<({String color, int count})> colors(dynamic v) => (v is List)
-        ? v.whereType<Map>().map((e) => (
-              color: (e['color'] ?? '').toString(),
-              count: (e['count'] as num?)?.toInt() ?? 0,
-            )).toList()
+        ? v
+            .whereType<Map>()
+            .map((e) => (
+                  color: (e['color'] ?? '').toString(),
+                  count: (e['count'] as num?)?.toInt() ?? 0,
+                ))
+            .toList()
         : const [];
     List<({String category, int count})> cats(dynamic v) => (v is List)
-        ? v.whereType<Map>().map((e) => (
-              category: (e['category'] ?? '').toString(),
-              count: (e['count'] as num?)?.toInt() ?? 0,
-            )).toList()
+        ? v
+            .whereType<Map>()
+            .map((e) => (
+                  category: (e['category'] ?? '').toString(),
+                  count: (e['count'] as num?)?.toInt() ?? 0,
+                ))
+            .toList()
         : const [];
     return DiagnosisResult(
       totalItems: (map['total_items'] as num?)?.toInt() ?? 0,

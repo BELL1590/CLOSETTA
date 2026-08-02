@@ -12,15 +12,16 @@ import 'support/fake_auth_repository.dart';
 
 /// 未ログインで保護ルートへ入ろうとすると Auth へ redirect される。
 void main() {
-  testWidgets('未ログインで /home /closet へ行っても Auth に戻される',
-      (tester) async {
+  testWidgets('未ログインで /home /closet へ行っても Auth に戻される', (tester) async {
     final container = ProviderContainer(overrides: [
-      authRepositoryProvider.overrideWithValue(FakeAuthRepository(loggedIn: false)),
+      authRepositoryProvider
+          .overrideWithValue(FakeAuthRepository(loggedIn: false)),
     ]);
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const ClosettaApp()),
+      UncontrolledProviderScope(
+          container: container, child: const ClosettaApp()),
     );
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));

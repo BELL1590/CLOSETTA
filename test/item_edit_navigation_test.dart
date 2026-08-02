@@ -21,14 +21,14 @@ void main() {
     ]);
     addTearDown(container.dispose);
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const ClosettaApp()),
+      UncontrolledProviderScope(
+          container: container, child: const ClosettaApp()),
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
     return container;
   }
 
-  testWidgets('itemForm へ extra:item を渡すと編集モードになる（新規登録にならない）',
-      (tester) async {
+  testWidgets('itemForm へ extra:item を渡すと編集モードになる（新規登録にならない）', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -55,8 +55,7 @@ void main() {
     expect(find.text('アイテムを編集'), findsOneWidget);
     expect(find.text('アイテムを追加'), findsNothing);
     // ItemFormScreen に既存 item が渡っている。
-    final screen =
-        tester.widget<ItemFormScreen>(find.byType(ItemFormScreen));
+    final screen = tester.widget<ItemFormScreen>(find.byType(ItemFormScreen));
     expect(screen.item, isNotNull);
     expect(screen.item!.id, 'edit-1');
     // 既存の名前が初期表示される。
@@ -70,8 +69,7 @@ void main() {
 
     expect(find.text('アイテムを追加'), findsOneWidget);
     expect(find.text('アイテムを編集'), findsNothing);
-    final screen =
-        tester.widget<ItemFormScreen>(find.byType(ItemFormScreen));
+    final screen = tester.widget<ItemFormScreen>(find.byType(ItemFormScreen));
     expect(screen.item, isNull);
   });
 

@@ -14,8 +14,8 @@ void main() {
 
   group('admob-reward-ssv（署名検証）', () {
     test('Google 公開鍵 endpoint から取得・キャッシュする', () {
-      expect(ssv.contains('gstatic.com/admob/reward/verifier-keys.json'),
-          isTrue);
+      expect(
+          ssv.contains('gstatic.com/admob/reward/verifier-keys.json'), isTrue);
       expect(ssv.contains('KEYS_TTL_MS'), isTrue);
     });
 
@@ -59,8 +59,7 @@ void main() {
       expect(session.contains('body.user_id'), isFalse);
     });
 
-    test('reward type は allowlist・量はサーバー決定・短時間有効・rate limit',
-        () {
+    test('reward type は allowlist・量はサーバー決定・短時間有効・rate limit', () {
       expect(session.contains('REWARD_TYPE_ALLOWLIST'), isTrue);
       expect(session.contains('reward_amount: 1'), isTrue);
       expect(session.contains('SESSION_TTL_MS'), isTrue);
@@ -80,8 +79,7 @@ void main() {
       expect(sql.contains('to authenticated'), isFalse);
     });
 
-    test('原子的付与：session消費と既存 grant_reward_credit を同一トランザクションで',
-        () {
+    test('原子的付与：session消費と既存 grant_reward_credit を同一トランザクションで', () {
       expect(sql.contains('for update'), isTrue);
       expect(sql.contains('grant_reward_credit'), isTrue);
       expect(sql.contains('REWARD_DAILY_LIMIT'), isTrue);

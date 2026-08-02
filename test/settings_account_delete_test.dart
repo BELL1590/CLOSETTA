@@ -42,8 +42,7 @@ void main() {
     expect(find.text('アカウントを削除しますか？'), findsNothing);
   });
 
-  testWidgets('2段階目は「削除」の入力が必要（不一致では削除ボタンが無効）',
-      (tester) async {
+  testWidgets('2段階目は「削除」の入力が必要（不一致では削除ボタンが無効）', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
@@ -56,8 +55,7 @@ void main() {
     expect(find.text('本当に削除しますか？'), findsOneWidget);
     // 説明文が表示され、入力欄は空で始まる
     expect(find.text('確認のため、下の入力欄に「削除」と入力してください'), findsOneWidget);
-    final field =
-        tester.widget<TextField>(find.byType(TextField).last);
+    final field = tester.widget<TextField>(find.byType(TextField).last);
     expect(field.controller?.text ?? '', '');
 
     // 未入力の削除ボタンは無効（onPressed == null）
@@ -83,8 +81,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('「削除」と入力して確定するとフローが完了する（mock・例外なし）',
-      (tester) async {
+  testWidgets('「削除」と入力して確定するとフローが完了する（mock・例外なし）', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 

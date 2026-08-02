@@ -18,5 +18,4 @@ class CategoryConstants {
     '雨具',
     '防寒具',
   ];
-
 }

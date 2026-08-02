@@ -42,9 +42,9 @@ class UserRepository {
 
     try {
       final meta = user.userMetadata ?? const <String, dynamic>{};
-      final metaName =
-          (meta['full_name'] ?? meta['name'] ?? meta['display_name'])
-              as String?;
+      final metaName = (meta['full_name'] ??
+          meta['name'] ??
+          meta['display_name']) as String?;
       final metaAvatar = (meta['avatar_url'] ?? meta['picture']) as String?;
 
       final existing =
@@ -55,12 +55,10 @@ class UserRepository {
         await _db.from('users').insert({
           'id': user.id,
           'email': user.email,
-          'display_name': (metaName != null && metaName.isNotEmpty)
-              ? metaName
-              : null,
-          'avatar_url': (metaAvatar != null && metaAvatar.isNotEmpty)
-              ? metaAvatar
-              : null,
+          'display_name':
+              (metaName != null && metaName.isNotEmpty) ? metaName : null,
+          'avatar_url':
+              (metaAvatar != null && metaAvatar.isNotEmpty) ? metaAvatar : null,
           'plan': 'free',
           'onboarding_completed': false,
           'theme_color': 'closetta_pink',
@@ -108,7 +106,6 @@ class UserRepository {
     await _db.from('users').update(patch).eq('id', _uid);
   }
 
-
   /// プラン切替スタブ（mock モード専用・Phase 5.28 で本番経路から排除）。
   /// 本番 plan 更新はストア課金 Webhook（service_role）のみ。
   /// クライアント JWT からの plan 変更は DB トリガでも拒否される（0014）。
@@ -117,8 +114,7 @@ class UserRepository {
       MockData.instance.user = MockData.instance.user.copyWith(plan: plan);
       return;
     }
-    throw UnsupportedError(
-        'plan はクライアントから変更できません（課金Webhook側で更新）');
+    throw UnsupportedError('plan はクライアントから変更できません（課金Webhook側で更新）');
   }
 
   /// 退会・アカウント削除（Phase 5.28）。
@@ -152,7 +148,9 @@ class UserRepository {
 
   Future<void> completeOnboarding() async {
     if (Env.useMock) return;
-    await _db.from('users').update({'onboarding_completed': true}).eq('id', _uid);
+    await _db
+        .from('users')
+        .update({'onboarding_completed': true}).eq('id', _uid);
   }
 
   /// 地域を public.users に保存し、オンボーディング完了にする（§8）。

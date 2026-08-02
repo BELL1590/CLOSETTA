@@ -45,7 +45,8 @@ class CostAnalysisService {
       if (price != null) {
         pricedCount++;
         totalSpent += price;
-        byCategory[it.mainCategory] = (byCategory[it.mainCategory] ?? 0) + price;
+        byCategory[it.mainCategory] =
+            (byCategory[it.mainCategory] ?? 0) + price;
         if (it.brand != null && it.brand!.isNotEmpty) {
           byBrand[it.brand!] = (byBrand[it.brand!] ?? 0) + price;
         }
@@ -71,7 +72,8 @@ class CostAnalysisService {
       bestValue: best.take(5).toList(),
       worstValue: worst.take(5).toList(),
       expensiveUnworn: expensiveUnworn
-        ..sort((a, b) => (b.purchasePrice ?? 0).compareTo(a.purchasePrice ?? 0)),
+        ..sort(
+            (a, b) => (b.purchasePrice ?? 0).compareTo(a.purchasePrice ?? 0)),
     );
   }
 }

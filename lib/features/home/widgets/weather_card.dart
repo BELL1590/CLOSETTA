@@ -80,7 +80,9 @@ class WeatherCard extends StatelessWidget {
                 Expanded(
                   child: Text(weather.outfitHint,
                       style: const TextStyle(
-                          fontSize: 13, height: 1.5, color: AppColors.textMain)),
+                          fontSize: 13,
+                          height: 1.5,
+                          color: AppColors.textMain)),
                 ),
               ],
             ),
@@ -112,8 +114,7 @@ class WeatherCard extends StatelessWidget {
         Text('$label ',
             style: const TextStyle(color: AppColors.textSub, fontSize: 13)),
         Text(value,
-            style:
-                const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
       ],
     );
   }

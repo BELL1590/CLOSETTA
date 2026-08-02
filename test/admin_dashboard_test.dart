@@ -163,8 +163,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('現在の環境'), findsOneWidget);
       expect(find.textContaining('30日削除猶予は未実装'), findsWidgets);
-      expect(
-          find.text('admin-dashboard-summary 使用中'), findsOneWidget);
+      expect(find.text('admin-dashboard-summary 使用中'), findsOneWidget);
     });
   });
 }

@@ -26,8 +26,7 @@ void _add(String name, {String? category, String status = 'considering'}) {
 }
 
 void main() {
-  testWidgets('検索バーとフィルター（ステータス/カテゴリ/優先度/チェック/並び替え）が表示される',
-      (tester) async {
+  testWidgets('検索バーとフィルター（ステータス/カテゴリ/優先度/チェック/並び替え）が表示される', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
@@ -55,8 +54,7 @@ void main() {
     expect(find.text('条件をクリア'), findsOneWidget);
   });
 
-  testWidgets('カテゴリDropdownで絞り込むとサブカテゴリDropdownが現れる',
-      (tester) async {
+  testWidgets('カテゴリDropdownで絞り込むとサブカテゴリDropdownが現れる', (tester) async {
     _add('カテゴリ用トップスC1', category: 'トップス');
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
@@ -67,8 +65,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('サブカテゴリ'), findsOneWidget);
-    expect(find.widgetWithText(PurchaseMemoCard, 'カテゴリ用トップスC1'),
-        findsOneWidget);
+    expect(
+        find.widgetWithText(PurchaseMemoCard, 'カテゴリ用トップスC1'), findsOneWidget);
     // 靴カテゴリの mock メモ（白スニーカー）は除外される
     expect(find.textContaining('白スニーカー'), findsNothing);
   });

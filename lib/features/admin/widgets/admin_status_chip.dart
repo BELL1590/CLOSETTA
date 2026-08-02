@@ -22,8 +22,8 @@ class AdminStatusChip extends ConsumerWidget {
       decoration: BoxDecoration(
         color: active ? colors.selectedBackground : colors.surfaceSoft,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-            color: active ? colors.selectedBorder : colors.border),
+        border:
+            Border.all(color: active ? colors.selectedBorder : colors.border),
       ),
       child: Text(
         label,

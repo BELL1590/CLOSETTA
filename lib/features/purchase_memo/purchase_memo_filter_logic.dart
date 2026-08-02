@@ -126,8 +126,7 @@ List<PurchaseMemo> _sortMemos(List<PurchaseMemo> items, PurchaseMemoSort sort) {
       return items.reversed.toList();
     case PurchaseMemoSort.name:
       final list = List.of(items)
-        ..sort((a, b) =>
-            (a.itemName ?? '').compareTo(b.itemName ?? ''));
+        ..sort((a, b) => (a.itemName ?? '').compareTo(b.itemName ?? ''));
       return list;
     case PurchaseMemoSort.priceHigh:
       final list = List.of(items)

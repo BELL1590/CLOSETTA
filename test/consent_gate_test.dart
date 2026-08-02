@@ -55,8 +55,7 @@ void main() {
   }
 
   group('同意ゲート（認証方式に依らない共通 post-auth）', () {
-    test('未同意ユーザーは consentRequired=true（Google/Apple/OTP 共通）',
-        () async {
+    test('未同意ユーザーは consentRequired=true（Google/Apple/OTP 共通）', () async {
       final c = containerFor(_StubAuthRepository(userId: 'u1'));
       c.read(authControllerProvider);
       await c.read(authControllerProvider.notifier).resolve();

@@ -78,8 +78,8 @@ void main() {
 
       await repo.removeItemImage(created.id);
 
-      final after = (await repo.fetchItems())
-          .firstWhere((i) => i.itemName == '画像削除対象');
+      final after =
+          (await repo.fetchItems()).firstWhere((i) => i.itemName == '画像削除対象');
       expect(after.imageStoragePath, isNull);
       expect(after.thumbnailStoragePath, isNull);
       expect(after.imageCompressed, isFalse);

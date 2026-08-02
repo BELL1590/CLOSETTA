@@ -31,8 +31,7 @@ void main() {
   });
 
   test('画像なしアイテムは image_storage_path が null / 未圧縮', () {
-    const item =
-        WardrobeItem(id: 'y', userId: 'u', mainCategory: 'バッグ');
+    const item = WardrobeItem(id: 'y', userId: 'u', mainCategory: 'バッグ');
     final map = item.toInsertMap();
     expect(map['image_storage_path'], isNull);
     expect(map['thumbnail_storage_path'], isNull);

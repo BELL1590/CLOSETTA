@@ -43,10 +43,8 @@ class PurchaseMemoRepository {
   /// 全件数（全ステータス対象・件数制限の判定に使う・Phase 5.21）。
   Future<int> countMemos() async {
     if (Env.useMock) return MockData.instance.memos.length;
-    final rows = await _db
-        .from('purchase_memos')
-        .select('id')
-        .eq('user_id', _uid);
+    final rows =
+        await _db.from('purchase_memos').select('id').eq('user_id', _uid);
     return (rows as List).length;
   }
 
@@ -89,8 +87,8 @@ class PurchaseMemoRepository {
       await _imageStorage.deleteMemoImages(
         imageStoragePath:
             memo?.imageStoragePath ?? _imageStorage.originalPath(_uid, id),
-        thumbnailStoragePath: memo?.thumbnailStoragePath ??
-            _imageStorage.thumbnailPath(_uid, id),
+        thumbnailStoragePath:
+            memo?.thumbnailStoragePath ?? _imageStorage.thumbnailPath(_uid, id),
       );
     } catch (e, st) {
       developer.log('メモ画像のStorage削除に失敗しました: memoId=$id',
@@ -154,8 +152,8 @@ class PurchaseMemoRepository {
       await _imageStorage.deleteMemoImages(
         imageStoragePath:
             memo?.imageStoragePath ?? _imageStorage.originalPath(_uid, id),
-        thumbnailStoragePath: memo?.thumbnailStoragePath ??
-            _imageStorage.thumbnailPath(_uid, id),
+        thumbnailStoragePath:
+            memo?.thumbnailStoragePath ?? _imageStorage.thumbnailPath(_uid, id),
       );
     } catch (e, st) {
       developer.log('メモ画像削除時のStorage削除に失敗しました: memoId=$id',

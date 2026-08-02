@@ -29,8 +29,7 @@ void main() {
   );
 
   Future<void> pumpDetail(WidgetTester tester, String skin) async {
-    MockData.instance.user =
-        MockData.instance.user.copyWith(designTheme: skin);
+    MockData.instance.user = MockData.instance.user.copyWith(designTheme: skin);
     tester.view.physicalSize = const Size(390, 2600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

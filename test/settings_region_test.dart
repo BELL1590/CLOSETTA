@@ -23,8 +23,8 @@ Future<void> _scrollToRegionTile(WidgetTester tester) async {
 
 void main() {
   setUp(() {
-    MockData.instance.user = MockData.instance.user
-        .copyWith(prefecture: '埼玉県', city: '草加市');
+    MockData.instance.user =
+        MockData.instance.user.copyWith(prefecture: '埼玉県', city: '草加市');
   });
 
   testWidgets('Settings に現在の地域が表示される', (tester) async {
@@ -36,8 +36,7 @@ void main() {
     expect(find.text('埼玉県 草加市'), findsOneWidget);
   });
 
-  testWidgets('地域設定タップで「準備中」ではなく選択UIが開く（現在値が初期表示）',
-      (tester) async {
+  testWidgets('地域設定タップで「準備中」ではなく選択UIが開く（現在値が初期表示）', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
@@ -73,8 +72,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // 保存ボタンは市区町村未選択で無効
-    final saveBtn = tester.widget<ElevatedButton>(
-        find.widgetWithText(ElevatedButton, '保存する'));
+    final saveBtn = tester
+        .widget<ElevatedButton>(find.widgetWithText(ElevatedButton, '保存する'));
     expect(saveBtn.onPressed, isNull);
 
     // 市区町村を選ぶ

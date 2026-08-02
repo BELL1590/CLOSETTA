@@ -129,7 +129,6 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
     final all = async.valueOrNull ?? const <PurchaseMemo>[];
     final visible = _visible(all);
 
-
     return Scaffold(
       backgroundColor: colors.background,
       appBar: _selectionMode
@@ -212,8 +211,7 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
                 style: const TextStyle(fontSize: 12, color: AppColors.textSub))
           else
             Text('$total件',
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.textSub)),
+                style: const TextStyle(fontSize: 12, color: AppColors.textSub)),
           const Spacer(),
           if (_hasActiveFilters)
             TextButton(
@@ -352,8 +350,8 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
       messenger.showSnackBar(SnackBar(content: Text('$deleted件を削除しました')));
     } catch (_) {
       if (!mounted) return;
-      messenger.showSnackBar(const SnackBar(
-          content: Text('削除できませんでした。通信状態を確認してもう一度お試しください。')));
+      messenger.showSnackBar(
+          const SnackBar(content: Text('削除できませんでした。通信状態を確認してもう一度お試しください。')));
     } finally {
       if (mounted) setState(() => _deleting = false);
     }
@@ -431,8 +429,8 @@ class _PurchaseMemoScreenState extends ConsumerState<PurchaseMemoScreen> {
       }
     } catch (_) {
       if (mounted) {
-        messenger.showSnackBar(const SnackBar(
-            content: Text('削除できませんでした。通信状態を確認してもう一度お試しください。')));
+        messenger.showSnackBar(
+            const SnackBar(content: Text('削除できませんでした。通信状態を確認してもう一度お試しください。')));
       }
     }
   }

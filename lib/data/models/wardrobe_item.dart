@@ -89,11 +89,11 @@ class WardrobeItem {
   });
 
   /// 1回あたり着用コスト（未着用なら null）
-  double? get costPerWear =>
-      CostPerWearUtils.calculate(purchasePrice: purchasePrice, wearCount: wearCount);
+  double? get costPerWear => CostPerWearUtils.calculate(
+      purchasePrice: purchasePrice, wearCount: wearCount);
 
-  String get costPerWearLabel =>
-      CostPerWearUtils.label(purchasePrice: purchasePrice, wearCount: wearCount);
+  String get costPerWearLabel => CostPerWearUtils.label(
+      purchasePrice: purchasePrice, wearCount: wearCount);
 
   /// 天候適性タグの表示用リスト
   List<String> get weatherTagLabels => [

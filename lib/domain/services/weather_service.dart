@@ -13,7 +13,8 @@ class WeatherService {
 
   /// 天気連動は「ユーザーが明示的にOFFにしない限りON」。
   /// 既存データで weather_enabled が null/未設定でも true 扱い（model 側で ?? true）。
-  static bool weatherEnabledOf(UserProfile? user) => user?.weatherEnabled ?? true;
+  static bool weatherEnabledOf(UserProfile? user) =>
+      user?.weatherEnabled ?? true;
 
   /// 地域が設定済みかつ天気連動ONなら取得対象（API呼び出し可否の判定）。
   static bool shouldFetch(UserProfile? user) {

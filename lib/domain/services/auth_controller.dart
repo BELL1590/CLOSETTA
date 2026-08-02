@@ -142,11 +142,12 @@ class AuthController extends Notifier<AppAuthState> {
     // --- ユーザー切替 or 新規ログイン：先に旧状態を破棄 ---
     if (_currentUserId != newId) {
       resetUserScopedState(ref);
-      ref.read(analyticsServiceProvider).log(AppEvents.authUserChanged,
-          properties: {
-            'previousUserHash': _hash(_currentUserId),
-            'nextUserHash': _hash(newId),
-          });
+      ref
+          .read(analyticsServiceProvider)
+          .log(AppEvents.authUserChanged, properties: {
+        'previousUserHash': _hash(_currentUserId),
+        'nextUserHash': _hash(newId),
+      });
       _currentUserId = newId;
       _consentOkForUserId = null;
     }

@@ -236,8 +236,7 @@ class _UsageTab extends StatelessWidget {
               label: '1人あたり平均アイテム数',
               value: s.avgItemsPerUser.toStringAsFixed(1)),
           AdminMetricTile(
-              label: '1人あたり平均メモ数',
-              value: s.avgMemosPerUser.toStringAsFixed(1)),
+              label: '1人あたり平均メモ数', value: s.avgMemosPerUser.toStringAsFixed(1)),
         ]),
       ),
     ]);
@@ -257,8 +256,7 @@ class _CreditsTab extends StatelessWidget {
               label: '残クレジット合計',
               value: '${s.totalRemainingCredits}',
               icon: Icons.toll_outlined),
-          AdminMetricTile(
-              label: 'クレジット保有人数', value: '${s.usersWithCredits}'),
+          AdminMetricTile(label: 'クレジット保有人数', value: '${s.usersWithCredits}'),
         ]),
       ),
       const SizedBox(height: 16),
@@ -269,8 +267,7 @@ class _CreditsTab extends StatelessWidget {
               value: '${s.rewardCreditsGrantedToday}',
               icon: Icons.card_giftcard_outlined),
           AdminMetricTile(
-              label: '7日間のリワード付与',
-              value: '${s.rewardCreditsGranted7d}'),
+              label: '7日間のリワード付与', value: '${s.rewardCreditsGranted7d}'),
         ]),
       ),
       // 手動付与・plan変更などの管理操作は置かない（Phase 5.29 方針）。

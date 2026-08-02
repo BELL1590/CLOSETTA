@@ -17,7 +17,8 @@ void main() {
       expect(svc.aiOutfitDailyLimit(_free), PlanLimits.freeAiOutfitPerDay);
     });
     test('Premium は 10', () {
-      expect(svc.aiOutfitDailyLimit(_premium), PlanLimits.premiumAiOutfitPerDay);
+      expect(
+          svc.aiOutfitDailyLimit(_premium), PlanLimits.premiumAiOutfitPerDay);
     });
   });
 }

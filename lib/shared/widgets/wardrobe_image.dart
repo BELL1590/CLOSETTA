@@ -120,6 +120,6 @@ class WardrobeImage extends ConsumerWidget {
     );
   }
 
-  Widget _placeholder() =>
-      ItemThumbnail(imageUrl: null, category: item.mainCategory, radius: radius);
+  Widget _placeholder() => ItemThumbnail(
+      imageUrl: null, category: item.mainCategory, radius: radius);
 }

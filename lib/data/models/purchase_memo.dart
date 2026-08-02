@@ -111,8 +111,7 @@ class PurchaseMemo {
   static Map<String, bool> _checkMap(dynamic v) {
     if (v is Map) {
       return {
-        for (final e in v.entries)
-          e.key.toString(): e.value == true,
+        for (final e in v.entries) e.key.toString(): e.value == true,
       };
     }
     return const {};
@@ -161,9 +160,8 @@ class PurchaseMemo {
   /// insert/update 用。item_name は DB の NOT NULL 制約に合わせてコアレス。
   Map<String, dynamic> toInsertMap() => {
         'image_url': imageUrl,
-        'item_name': (itemName == null || itemName!.trim().isEmpty)
-            ? '名称未設定'
-            : itemName,
+        'item_name':
+            (itemName == null || itemName!.trim().isEmpty) ? '名称未設定' : itemName,
         'category': category,
         'sub_category': subCategory,
         'color': color,

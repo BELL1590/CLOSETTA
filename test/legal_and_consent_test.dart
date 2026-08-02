@@ -68,8 +68,8 @@ void main() {
       addTearDown(container.dispose);
       await container.read(consentRepositoryProvider).recordCurrentConsent();
       expect(MockData.instance.consentedTermsVersion, LegalConfig.termsVersion);
-      expect(
-          MockData.instance.consentedPrivacyVersion, LegalConfig.privacyVersion);
+      expect(MockData.instance.consentedPrivacyVersion,
+          LegalConfig.privacyVersion);
     });
   });
 
@@ -80,8 +80,7 @@ void main() {
       expect(sql.contains('user_consents'), isTrue);
       expect(sql.contains('version text not null'), isTrue);
       expect(sql.contains('agreed_at'), isTrue);
-      expect(
-          sql.contains('unique (user_id, document)'), isTrue);
+      expect(sql.contains('unique (user_id, document)'), isTrue);
       expect(sql.contains('enable row level security'), isTrue);
       expect(sql.contains('auth.uid() = user_id'), isTrue);
     });

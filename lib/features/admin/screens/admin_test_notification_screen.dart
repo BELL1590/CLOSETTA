@@ -96,8 +96,8 @@ class _AdminTestNotificationScreenState
     final title = _title.text.trim();
     final body = _body.text.trim();
     if (title.isEmpty || body.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('タイトルと本文を入力してください')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('タイトルと本文を入力してください')));
       return null;
     }
     return (title: title, body: body);
@@ -139,8 +139,8 @@ class _AdminTestNotificationScreenState
     } catch (_) {
       analytics.log(AppEvents.adminTestPushFailed);
       if (mounted) {
-        messenger.showSnackBar(
-            const SnackBar(content: Text('テスト通知の送信に失敗しました')));
+        messenger
+            .showSnackBar(const SnackBar(content: Text('テスト通知の送信に失敗しました')));
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -162,8 +162,7 @@ class _AdminTestNotificationScreenState
       if (mounted) messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {
       if (mounted) {
-        messenger.showSnackBar(
-            const SnackBar(content: Text('件数の取得に失敗しました')));
+        messenger.showSnackBar(const SnackBar(content: Text('件数の取得に失敗しました')));
       }
     } finally {
       if (mounted) setState(() => _loadingPreview = false);
@@ -210,8 +209,7 @@ class _AdminTestNotificationScreenState
     } catch (_) {
       analytics.log(AppEvents.adminBroadcastFailed);
       if (mounted) {
-        messenger.showSnackBar(
-            const SnackBar(content: Text('配信の登録に失敗しました')));
+        messenger.showSnackBar(const SnackBar(content: Text('配信の登録に失敗しました')));
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -229,8 +227,7 @@ class _AdminTestNotificationScreenState
           SegmentedButton<_Mode>(
             segments: const [
               ButtonSegment(value: _Mode.self, label: Text('自分へテスト')),
-              ButtonSegment(
-                  value: _Mode.broadcast, label: Text('全ユーザーへ配信')),
+              ButtonSegment(value: _Mode.broadcast, label: Text('全ユーザーへ配信')),
             ],
             selected: {_mode},
             onSelectionChanged: _sending
@@ -247,8 +244,7 @@ class _AdminTestNotificationScreenState
                   : '本番Push経路で、この端末（管理者本人の有効端末）へ送信します。',
               style: const TextStyle(color: AppColors.textSub, fontSize: 13)),
           const SizedBox(height: 20),
-          const Text('タイトル',
-              style: TextStyle(fontWeight: FontWeight.w600)),
+          const Text('タイトル', style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           TextField(
             controller: _title,
@@ -270,8 +266,7 @@ class _AdminTestNotificationScreenState
           DropdownButtonFormField<_DeepLinkPreset>(
             initialValue: _preset,
             items: _DeepLinkPreset.values
-                .map((p) =>
-                    DropdownMenuItem(value: p, child: Text(p.label)))
+                .map((p) => DropdownMenuItem(value: p, child: Text(p.label)))
                 .toList(),
             onChanged: _sending
                 ? null
@@ -289,9 +284,7 @@ class _AdminTestNotificationScreenState
     final canSend = !_sending && _cooldown == 0;
     return [
       AppButton(
-        label: _cooldown > 0
-            ? 'このアカウントの端末へ送信（$_cooldown秒）'
-            : 'このアカウントの端末へ送信',
+        label: _cooldown > 0 ? 'このアカウントの端末へ送信（$_cooldown秒）' : 'このアカウントの端末へ送信',
         loading: _sending,
         onPressed: canSend ? _sendSelf : null,
       ),
@@ -338,16 +331,14 @@ class _AdminTestNotificationScreenState
     if (_history.isEmpty) return const [];
     return [
       const SizedBox(height: 28),
-      const Text('配信履歴（直近20件）',
-          style: TextStyle(fontWeight: FontWeight.w700)),
+      const Text('配信履歴（直近20件）', style: TextStyle(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       ..._history.map((h) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(h.title,
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 Text(
                     '${h.statusLabel}・対象${h.targetCount} / 成功${h.sentCount} / 失敗${h.failedCount} / スキップ${h.skippedCount}',
                     style: const TextStyle(
@@ -398,8 +389,7 @@ class _BroadcastConfirmDialogState extends State<_BroadcastConfirmDialog> {
           const SizedBox(height: 8),
           const Text('この通知を全ユーザーへ送信します。送信後は取り消せません。'),
           const SizedBox(height: 12),
-          const Text('確認のため「一斉送信」と入力してください',
-              style: TextStyle(fontSize: 13)),
+          const Text('確認のため「一斉送信」と入力してください', style: TextStyle(fontSize: 13)),
           const SizedBox(height: 8),
           TextField(
             controller: _controller,
@@ -413,8 +403,7 @@ class _BroadcastConfirmDialogState extends State<_BroadcastConfirmDialog> {
             child: const Text('キャンセル')),
         TextButton(
           onPressed: _matched ? () => Navigator.of(context).pop(true) : null,
-          child: const Text('送信する',
-              style: TextStyle(color: AppColors.warning)),
+          child: const Text('送信する', style: TextStyle(color: AppColors.warning)),
         ),
       ],
     );

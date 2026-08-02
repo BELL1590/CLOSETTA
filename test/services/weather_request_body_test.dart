@@ -105,8 +105,7 @@ void main() {
     expect(body['municipality_code'], '11221');
   });
 
-  test('mockモードでは Function を呼ばず WeatherContext を返す（クラッシュしない）',
-      () async {
+  test('mockモードでは Function を呼ばず WeatherContext を返す（クラッシュしない）', () async {
     const user = UserProfile(id: 'u', prefecture: '埼玉県', city: '草加市');
     final ctx = await WeatherRepository().fetchWeatherContext(user);
     expect(ctx, isNotNull);

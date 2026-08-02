@@ -186,7 +186,8 @@ class WardrobeTaxonomy {
   }
 
   /// 指定カテゴリのサブカテゴリ候補（未知カテゴリは空）。
-  static List<WardrobeSubcategoryOption> subcategoriesOf(String? categoryValue) =>
+  static List<WardrobeSubcategoryOption> subcategoriesOf(
+          String? categoryValue) =>
       categoryOf(categoryValue)?.subcategories ?? const [];
 
   /// 指定カテゴリのサブカテゴリ value 一覧。

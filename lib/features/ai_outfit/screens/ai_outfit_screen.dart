@@ -19,7 +19,6 @@ import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_chip.dart';
 import '../../../shared/widgets/app_loading.dart';
 import '../widgets/ai_outfit_result_card.dart';
-import '../widgets/rose_ai_outfit_result.dart';
 
 /// AIOutfitScreen：シーン/気分/天気反映 → 提案 → 保存/もう1案/共有
 class AiOutfitScreen extends ConsumerStatefulWidget {
@@ -89,8 +88,7 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       return;
     }
     if (!mounted) return;
-    debugPrint(
-        '[ai-outfit-ui] 手持ちアイテム ${owned.length}件（必要$_minItems件）');
+    debugPrint('[ai-outfit-ui] 手持ちアイテム ${owned.length}件（必要$_minItems件）');
     if (owned.length < _minItems) {
       debugPrint('[ai-outfit-ui] アイテム不足のため生成中止（クレジット消費なし）: '
           '現在${owned.length}件 / 必要$_minItems件');
@@ -106,7 +104,8 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       _loading = true;
       _result = null;
     });
-    analytics.log(AppEvents.aiOutfitButtonTapped, properties: {'scene': _scene});
+    analytics
+        .log(AppEvents.aiOutfitButtonTapped, properties: {'scene': _scene});
     final note = _note.text.trim();
     try {
       final raw = await outfitService.generate(
@@ -246,8 +245,6 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
     }
   }
 
-  bool get _isRose => false; // 固定デザイン（UI-1）
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -290,16 +287,9 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
           ),
           const SizedBox(height: 8),
           if (_loading)
-            AppLoadingCard(
-                message: _isRose
-                    ? '手持ちの服からコーデを考えています\n天気とシーンを確認中'
-                    : 'AIが今日のコーデを考えています...\n天気と登録アイテムをもとに提案しています'),
-          if (_result != null)
-            // CLOSETTA Rose 選択時のみ Rose 結果ビュー（Phase UI-5）。
-            // 生成・クレジット・検証・保存・共有ロジックは共有し、表示のみ変える。
-            _isRose
-                ? RoseAiOutfitResultView(result: _result!, scene: _scene)
-                : AiOutfitResultCard(result: _result!),
+            const AppLoadingCard(
+                message: 'AIが今日のコーデを考えています...\n天気と登録アイテムをもとに提案しています'),
+          if (_result != null) AiOutfitResultCard(result: _result!),
           const SizedBox(height: 24),
         ],
       ),
@@ -317,7 +307,7 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
                 children: [
                   Expanded(
                     child: AppOutlinedButton(
-                      label: _isRose ? '別のコーデを見る' : 'もう1案',
+                      label: 'もう1案',
                       loading: _loading,
                       onPressed: _generate,
                     ),

@@ -7,7 +7,8 @@ import '../../../shared/widgets/app_card.dart';
 class DiagnosisResultCard extends StatelessWidget {
   final SimpleClosetDiagnosis diag;
   final String comment;
-  const DiagnosisResultCard({super.key, required this.diag, required this.comment});
+  const DiagnosisResultCard(
+      {super.key, required this.diag, required this.comment});
 
   @override
   Widget build(BuildContext context) {
@@ -23,8 +24,7 @@ class DiagnosisResultCard extends StatelessWidget {
             _row('多いカテゴリ',
                 diag.topCategories.take(3).map((c) => c.category).join('、')),
           if (diag.topColors.isNotEmpty)
-            _row('よく使う色',
-                diag.topColors.take(3).map((c) => c.color).join('、')),
+            _row('よく使う色', diag.topColors.take(3).map((c) => c.color).join('、')),
           const Divider(height: 24),
           Text(comment, style: const TextStyle(height: 1.6)),
         ],

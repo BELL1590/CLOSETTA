@@ -57,8 +57,8 @@ void main() {
   });
 
   group('Edge Function ソースの guardrail（Phase 5.33）', () {
-    final tagging = File('supabase/functions/ai-image-tagging/index.ts')
-        .readAsStringSync();
+    final tagging =
+        File('supabase/functions/ai-image-tagging/index.ts').readAsStringSync();
     final outfit =
         File('supabase/functions/ai-outfit/index.ts').readAsStringSync();
 
@@ -72,19 +72,22 @@ void main() {
       expect(tagging.contains('function buildResponseSchema'), true);
     });
 
-    test('ai-image-tagging: 耐性パース extractJson を使い JSON.parse 直呼びしない',
-        () {
+    test('ai-image-tagging: 耐性パース extractJson を使い JSON.parse 直呼びしない', () {
       expect(tagging.contains('function extractJson'), true);
       expect(tagging.contains('extractJson(text)'), true);
       // 応答テキストへの直接 JSON.parse は残っていない（tryParse 内部のみ）
       expect(tagging.contains('ai = JSON.parse'), false);
     });
 
-    test('ai-image-tagging: parse失敗ログに requestId/model/長さ/preview を含む',
-        () {
+    test('ai-image-tagging: parse失敗ログに requestId/model/長さ/preview を含む', () {
       expect(tagging.contains('parse failed'), true);
-      for (final field in ['requestId=', 'model=', 'responseLength=',
-          'parseError=', 'responsePreview=']) {
+      for (final field in [
+        'requestId=',
+        'model=',
+        'responseLength=',
+        'parseError=',
+        'responsePreview='
+      ]) {
         expect(tagging.contains(field), true, reason: field);
       }
       // プレビューは先頭300文字のみ（画像base64は含まれない）
@@ -92,8 +95,7 @@ void main() {
     });
 
     test('ai-image-tagging: プロンプトに厳格JSON指示がある', () {
-      expect(
-          tagging.contains('Markdown、説明文、コードブロックは禁止'), true);
+      expect(tagging.contains('Markdown、説明文、コードブロックは禁止'), true);
       expect(tagging.contains('キーは必ずダブルクォート付き'), true);
     });
 
@@ -131,8 +133,13 @@ void main() {
       final end = tagging.indexOf('};', start);
       expect(end, greaterThan(start));
       final body = tagging.substring(start, end);
-      for (final secret in ['imageBase64', 'apiKey', 'jwt', 'authHeader',
-          'serviceKey']) {
+      for (final secret in [
+        'imageBase64',
+        'apiKey',
+        'jwt',
+        'authHeader',
+        'serviceKey'
+      ]) {
         expect(body.contains(secret), false, reason: secret);
       }
     });

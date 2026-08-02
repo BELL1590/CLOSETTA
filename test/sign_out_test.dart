@@ -17,7 +17,8 @@ void main() {
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const ClosettaApp()),
+      UncontrolledProviderScope(
+          container: container, child: const ClosettaApp()),
     );
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));

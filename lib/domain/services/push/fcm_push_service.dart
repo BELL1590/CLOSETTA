@@ -63,8 +63,7 @@ class FcmPushService extends PushService {
         await Firebase.initializeApp(options: options);
       }
 
-      FirebaseMessaging.onBackgroundMessage(
-          firebaseMessagingBackgroundHandler);
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
       // iOS: foreground は OS 表示を止め、local notification で1回だけ表示する
       // （OS 表示と二重にしない・§20）。
@@ -237,9 +236,9 @@ class FcmPushService extends PushService {
   }
 
   @override
-  Stream<String> get onTokenRefresh =>
-      _initialized ? FirebaseMessaging.instance.onTokenRefresh
-          : const Stream.empty();
+  Stream<String> get onTokenRefresh => _initialized
+      ? FirebaseMessaging.instance.onTokenRefresh
+      : const Stream.empty();
 
   @override
   Future<String?> takeInitialRoute() async {

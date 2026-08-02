@@ -2,6 +2,7 @@ import 'package:closetta/app.dart';
 import 'package:closetta/core/providers.dart';
 import 'package:closetta/features/closet/screens/closet_screen.dart';
 import 'package:closetta/features/home/screens/home_screen.dart';
+import 'package:closetta/features/home/widgets/ai_credit_chip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,10 +22,10 @@ Future<void> _pumpHome(WidgetTester tester, ProviderContainer container) async {
 }
 
 void main() {
-  testWidgets('下部タブのラベルは「クローゼット」（収納/持ち服/Closet を使わない）',
-      (tester) async {
+  testWidgets('下部タブのラベルは「クローゼット」（収納/持ち服/Closet を使わない）', (tester) async {
     final container = ProviderContainer(overrides: [
-      authRepositoryProvider.overrideWithValue(FakeAuthRepository(loggedIn: true)),
+      authRepositoryProvider
+          .overrideWithValue(FakeAuthRepository(loggedIn: true)),
     ]);
     addTearDown(container.dispose);
     await _pumpHome(tester, container);
@@ -38,7 +39,8 @@ void main() {
 
   testWidgets('クローゼットタブをタップすると ClosetScreen へ遷移する', (tester) async {
     final container = ProviderContainer(overrides: [
-      authRepositoryProvider.overrideWithValue(FakeAuthRepository(loggedIn: true)),
+      authRepositoryProvider
+          .overrideWithValue(FakeAuthRepository(loggedIn: true)),
     ]);
     addTearDown(container.dispose);
     await _pumpHome(tester, container);
@@ -51,13 +53,15 @@ void main() {
 
   testWidgets('Home の AIクレジット表示は本文に重複カードを持たない', (tester) async {
     final container = ProviderContainer(overrides: [
-      authRepositoryProvider.overrideWithValue(FakeAuthRepository(loggedIn: true)),
+      authRepositoryProvider
+          .overrideWithValue(FakeAuthRepository(loggedIn: true)),
     ]);
     addTearDown(container.dispose);
     await _pumpHome(tester, container);
 
-    // 右上（AppBar）のクレジット表示は残す
-    expect(find.byType(AppBar), findsOneWidget);
+    // 右上のクレジット表示は残す（UI-1 で AppBar は廃止・ヘッダー内に配置）
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byType(AiCreditChip), findsOneWidget);
     // 本文の重複クレジットカードは削除済み（widget自体も撤去済み）
     expect(find.text('AIクレジット残高'), findsNothing);
   });

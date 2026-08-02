@@ -29,10 +29,10 @@ class AppTheme {
     final textTheme = base.textTheme
         .apply(bodyColor: _c.textMain, displayColor: _c.textMain)
         .copyWith(
-          titleLarge: base.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800, color: _c.textMain),
-          titleMedium: base.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700, color: _c.textMain),
+          titleLarge: base.textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w800, color: _c.textMain),
+          titleMedium: base.textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700, color: _c.textMain),
           bodyMedium: base.textTheme.bodyMedium
               ?.copyWith(height: 1.6, color: _c.textMain),
           bodySmall: base.textTheme.bodySmall
@@ -97,8 +97,7 @@ class AppTheme {
           foregroundColor: Colors.white,
           disabledBackgroundColor: ClosettaBrand.disabled,
           minimumSize: const Size.fromHeight(52),
-          textStyle:
-              const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           shape: const StadiumBorder(),
         ),
       ),
@@ -110,8 +109,7 @@ class AppTheme {
           disabledForegroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size.fromHeight(52),
-          textStyle:
-              const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           shape: const StadiumBorder(),
         ),
       ),
@@ -121,8 +119,7 @@ class AppTheme {
           backgroundColor: _c.surfaceSoft,
           side: BorderSide(color: _c.border),
           minimumSize: const Size.fromHeight(48),
-          textStyle:
-              const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           shape: const StadiumBorder(),
         ),
       ),

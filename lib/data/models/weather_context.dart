@@ -93,7 +93,9 @@ class WeatherContext {
 
   String get areaLabel {
     if (city != null && city!.isNotEmpty) {
-      return [prefecture, city].where((e) => e != null && e.isNotEmpty).join(' ');
+      return [prefecture, city]
+          .where((e) => e != null && e.isNotEmpty)
+          .join(' ');
     }
     return locationName ?? prefecture ?? '地域未設定';
   }
@@ -101,7 +103,10 @@ class WeatherContext {
   /// AIコーデ提案へ渡す天気コンテキスト文字列。
   String toPromptContext() {
     final lines = <String>[
-      '地域: ${[prefecture, city].where((e) => e != null && e.isNotEmpty).join('')}',
+      '地域: ${[
+        prefecture,
+        city
+      ].where((e) => e != null && e.isNotEmpty).join('')}',
       if (conditionText != null) '天気: $conditionText',
       if (tempC != null) '気温: ${tempC!.round()}℃',
       if (feelslikeC != null) '体感: ${feelslikeC!.round()}℃',

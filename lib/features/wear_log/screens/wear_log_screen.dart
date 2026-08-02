@@ -210,8 +210,8 @@ class _WearLogScreenState extends ConsumerState<WearLogScreen> {
                   color: AppColors.primary.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child:
-                    const Icon(Icons.check_circle, color: Colors.white, size: 32),
+                child: const Icon(Icons.check_circle,
+                    color: Colors.white, size: 32),
               ),
             ),
         ],
@@ -220,5 +220,4 @@ class _WearLogScreenState extends ConsumerState<WearLogScreen> {
   }
 
   // ---- CLOSETTA Rose 専用レイアウト（Phase UI-7E）----
-
 }

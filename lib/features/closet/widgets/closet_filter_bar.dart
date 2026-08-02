@@ -79,8 +79,7 @@ class ClosetFilterBar extends StatelessWidget {
         isDense: true,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        border:
-            OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       );
 
   Widget _categoryDropdown() {
@@ -101,8 +100,8 @@ class ClosetFilterBar extends StatelessWidget {
   Widget _subcategoryDropdown(List<WardrobeSubcategoryOption> subs) {
     // 既存の未知サブカテゴリ値でもクラッシュしないよう候補に補う。
     final values = subs.map((s) => s.value).toList();
-    final hasUnknown = selectedSubcategory != null &&
-        !values.contains(selectedSubcategory);
+    final hasUnknown =
+        selectedSubcategory != null && !values.contains(selectedSubcategory);
     return DropdownButtonFormField<String?>(
       key: subcategoryKey,
       initialValue: selectedSubcategory,
@@ -114,8 +113,7 @@ class ClosetFilterBar extends StatelessWidget {
           DropdownMenuItem<String?>(value: s.value, child: Text(s.label)),
         if (hasUnknown)
           DropdownMenuItem<String?>(
-              value: selectedSubcategory,
-              child: Text('$selectedSubcategory')),
+              value: selectedSubcategory, child: Text('$selectedSubcategory')),
       ],
       onChanged: onSubcategory,
     );

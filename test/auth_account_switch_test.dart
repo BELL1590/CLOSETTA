@@ -40,8 +40,8 @@ void main() {
 
   test('ユーザー切替で currentProfileProvider が新ユーザーへ更新される', () async {
     // ユーザーA でログイン中
-    MockData.instance.user =
-        const UserProfile(id: 'user-A', displayName: 'Aさん', onboardingCompleted: true);
+    MockData.instance.user = const UserProfile(
+        id: 'user-A', displayName: 'Aさん', onboardingCompleted: true);
     final repo = _SwitchableAuthRepository(userId: 'user-A');
     final container = ProviderContainer(overrides: [
       authRepositoryProvider.overrideWithValue(repo),
@@ -56,8 +56,8 @@ void main() {
     expect(aProfile?.displayName, 'Aさん');
 
     // ユーザーB へ切替（別 user.id・別データ）
-    MockData.instance.user =
-        const UserProfile(id: 'user-B', displayName: 'Bさん', onboardingCompleted: true);
+    MockData.instance.user = const UserProfile(
+        id: 'user-B', displayName: 'Bさん', onboardingCompleted: true);
     repo.userId = 'user-B';
     await container.read(authControllerProvider.notifier).refresh();
 
@@ -72,8 +72,8 @@ void main() {
   });
 
   test('ログアウトで Unauthenticated になり profile が破棄される', () async {
-    MockData.instance.user =
-        const UserProfile(id: 'user-A', displayName: 'Aさん', onboardingCompleted: true);
+    MockData.instance.user = const UserProfile(
+        id: 'user-A', displayName: 'Aさん', onboardingCompleted: true);
     final repo = _SwitchableAuthRepository(userId: 'user-A');
     final container = ProviderContainer(overrides: [
       authRepositoryProvider.overrideWithValue(repo),
@@ -91,8 +91,8 @@ void main() {
     expect(container.read(authControllerProvider), isA<Unauthenticated>());
     // 次ユーザーが未取得なら profile は破棄済み（キャッシュに A が残っていない）
     // mock は現在の MockData を返すため、A の id が固定で残っていないことを確認
-    MockData.instance.user =
-        const UserProfile(id: 'user-C', displayName: 'Cさん', onboardingCompleted: true);
+    MockData.instance.user = const UserProfile(
+        id: 'user-C', displayName: 'Cさん', onboardingCompleted: true);
     final reread = await container.read(currentProfileProvider.future);
     expect(reread?.id, 'user-C'); // A ではなく再取得される
   });

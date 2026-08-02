@@ -11,8 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final repo =
       File('lib/data/repositories/auth_repository.dart').readAsStringSync();
-  final social =
-      File('lib/data/repositories/social_sign_in_service.dart').readAsStringSync();
+  final social = File('lib/data/repositories/social_sign_in_service.dart')
+      .readAsStringSync();
 
   /// メソッド本文を大まかに切り出す（次の "  Future<" 直前まで）。
   String bodyOf(String source, String signatureStart) {
@@ -25,7 +25,8 @@ void main() {
 
   group('Google 交換（nonce を渡さない）', () {
     test('signInWithGoogle は provider: google で nonce を渡さない', () {
-      final body = bodyOf(repo, 'Future<SocialSignInResult> signInWithGoogle()');
+      final body =
+          bodyOf(repo, 'Future<SocialSignInResult> signInWithGoogle()');
       expect(body.contains('OAuthProvider.google'), isTrue);
       expect(body.contains('idToken: tokens.idToken'), isTrue);
       expect(body.contains('accessToken: tokens.accessToken'), isTrue);

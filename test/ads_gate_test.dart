@@ -12,8 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// PROD-3：広告の中央ゲート（plan 不明/Premium は広告なし）と Noop の安全性。
 void main() {
   tearDown(() {
-    MockData.instance.user =
-        MockData.instance.user.copyWith(plan: 'free');
+    MockData.instance.user = MockData.instance.user.copyWith(plan: 'free');
   });
 
   group('adsAllowedProvider（中央ゲート）', () {
@@ -25,8 +24,7 @@ void main() {
     });
 
     test('Premium は false', () async {
-      MockData.instance.user =
-          MockData.instance.user.copyWith(plan: 'premium');
+      MockData.instance.user = MockData.instance.user.copyWith(plan: 'premium');
       final c = ProviderContainer();
       addTearDown(c.dispose);
       await c.read(currentProfileProvider.future);
@@ -81,8 +79,7 @@ void main() {
     });
 
     testWidgets('Premium は何も出さない（プレースホルダーもなし）', (tester) async {
-      MockData.instance.user =
-          MockData.instance.user.copyWith(plan: 'premium');
+      MockData.instance.user = MockData.instance.user.copyWith(plan: 'premium');
       await pump(tester);
       await tester.pumpAndSettle();
       expect(find.text('広告スペース'), findsNothing);

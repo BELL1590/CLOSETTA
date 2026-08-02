@@ -65,8 +65,9 @@ class AiImageTaggingRepository {
       // 実機確認用ログ（Phase 5.35.1）。個人情報・画像・キーは出さない。
       // subCategory は null を明示（null の場合 subCategory=null と分かる）。
       final candMap = (map['candidate'] as Map?) ?? const {};
-      final trendTagsLen =
-          (candMap['trendTags'] is List) ? (candMap['trendTags'] as List).length : 0;
+      final trendTagsLen = (candMap['trendTags'] is List)
+          ? (candMap['trendTags'] as List).length
+          : 0;
       debugPrint('[image-tagging] 応答 category=${candMap['category']} '
           'subCategory=${candMap['subCategory']} '
           'trendTags=$trendTagsLen '
@@ -96,8 +97,8 @@ class AiImageTaggingRepository {
     if (code == 'IMAGE_TAGGING_ITEM_LIMIT_REACHED' ||
         code == 'IMAGE_TAGGING_LIMIT_REACHED' ||
         status == 402) {
-      return ImageTaggingLimitReachedError(message ??
-          '登録できるアイテム数の上限に達しています。不要なアイテムを削除すると再度使えます。');
+      return ImageTaggingLimitReachedError(
+          message ?? '登録できるアイテム数の上限に達しています。不要なアイテムを削除すると再度使えます。');
     }
     if (code == 'IMAGE_TOO_LARGE' || status == 413) {
       return ImageTooLargeError(message ?? '画像が大きすぎます（1MB以下にしてください）');

@@ -65,8 +65,7 @@ class _UsageContent extends ConsumerWidget {
           const SizedBox(height: 12),
 
           // Phase 5.21：購入予定メモ数（画像容量は表示しない）
-          _row('購入予定メモ', svc.purchaseMemoLabel(summary),
-              summary.memoUsageRate),
+          _row('購入予定メモ', svc.purchaseMemoLabel(summary), summary.memoUsageRate),
           const SizedBox(height: 12),
 
           Row(
@@ -88,8 +87,7 @@ class _UsageContent extends ConsumerWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(svc.statusMessage(summary),
-                style: TextStyle(
-                    fontSize: 13, height: 1.5, color: accent)),
+                style: TextStyle(fontSize: 13, height: 1.5, color: accent)),
           ),
           if (!summary.isPremium) ...[
             const SizedBox(height: 8),
@@ -115,8 +113,8 @@ class _UsageContent extends ConsumerWidget {
               child: Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: AppColors.textSub, fontSize: 13)),
+                  style:
+                      const TextStyle(color: AppColors.textSub, fontSize: 13)),
             ),
             const SizedBox(width: 8),
             Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),

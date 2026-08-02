@@ -119,8 +119,8 @@ void main() {
   });
 
   group('migration 0018 の guardrail', () {
-    final sql =
-        File('supabase/migrations/0018_trend_dictionary.sql').readAsStringSync();
+    final sql = File('supabase/migrations/0018_trend_dictionary.sql')
+        .readAsStringSync();
 
     test('trend_keywords テーブルと制約がある', () {
       expect(sql.contains('create table if not exists public.trend_keywords'),
@@ -159,8 +159,8 @@ void main() {
   });
 
   group('Edge Function の guardrail（Phase 5.34B）', () {
-    final tagging = File('supabase/functions/ai-image-tagging/index.ts')
-        .readAsStringSync();
+    final tagging =
+        File('supabase/functions/ai-image-tagging/index.ts').readAsStringSync();
     final outfit =
         File('supabase/functions/ai-outfit/index.ts').readAsStringSync();
 
@@ -170,8 +170,7 @@ void main() {
         // 取得条件：active・valid_from・valid_until・score desc・limit 20
         expect(src.contains('.eq("status", "active")'), true);
         expect(src.contains('.lte("valid_from", today)'), true);
-        expect(
-            src.contains('valid_until.is.null,valid_until.gte.'), true);
+        expect(src.contains('valid_until.is.null,valid_until.gte.'), true);
         expect(src.contains('.order("score", { ascending: false })'), true);
         expect(src.contains('limit = 20'), true);
         // 失敗時は空配列で継続（本体エラーにしない）

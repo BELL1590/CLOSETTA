@@ -29,7 +29,6 @@ class ItemDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(itemDetailProvider(itemId));
 
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('アイテム詳細'),
@@ -88,8 +87,10 @@ class ItemDetailScreen extends ConsumerWidget {
                     _info('素材', item.material),
                     _info('購入価格', PriceUtils.yen(item.purchasePrice)),
                     _info('購入日', AppDateUtils.ymd(item.purchaseDate)),
-                    _info('季節', item.season.isEmpty ? null : item.season.join('、')),
-                    _info('シーン', item.scene.isEmpty ? null : item.scene.join('、')),
+                    _info('季節',
+                        item.season.isEmpty ? null : item.season.join('、')),
+                    _info('シーン',
+                        item.scene.isEmpty ? null : item.scene.join('、')),
                   ],
                 ),
               ),
@@ -123,8 +124,7 @@ class ItemDetailScreen extends ConsumerWidget {
                         // await 前に container を退避（dispose 後も安全）
                         final container =
                             ProviderScope.containerOf(context, listen: false);
-                        final result = await context.push(
-                            RouteNames.itemForm,
+                        final result = await context.push(RouteNames.itemForm,
                             extra: item);
                         // Rose 編集画面の削除導線から削除された場合は詳細も閉じる
                         if (result == 'deleted') {
@@ -160,7 +160,8 @@ class ItemDetailScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _onMenu(BuildContext context, WidgetRef ref, String action) async {
+  Future<void> _onMenu(
+      BuildContext context, WidgetRef ref, String action) async {
     // await 前に依存を退避（await 後は ref を触らない・Phase 5.27）
     final repo = ref.read(wardrobeRepositoryProvider);
     final current = ref.read(itemDetailProvider(itemId)).valueOrNull;
@@ -191,7 +192,8 @@ class ItemDetailScreen extends ConsumerWidget {
                 child: const Text('キャンセル')),
             TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('削除', style: TextStyle(color: AppColors.warning))),
+                child: const Text('削除',
+                    style: TextStyle(color: AppColors.warning))),
           ],
         ),
       );

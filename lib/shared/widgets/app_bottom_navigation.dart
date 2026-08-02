@@ -1,63 +1,102 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../config/feature_flags.dart';
+
 import '../../core/router/route_names.dart';
+import '../../core/theme/closetta_brand.dart';
 
 typedef _NavTab = ({String path, IconData icon, IconData sel, String label});
 
-/// ボトムナビ付きシェル（ホーム/クローゼット/コーデ/[診断]/設定）
-/// 診断タブは FeatureFlags.diagnosis が true のときだけ表示する（UI-7D 補正3）。
+/// ボトムナビ付きシェル（Phase UI-1 §6）。
+///
+/// タブは**4項目に固定**：ホーム / クローゼット / 提案 / 記録。
+/// 白背景・上に細い境界線・選択中はローズ・未選択はグレー・ラベルは常時表示。
+/// 既存のルートと画面はそのまま使う（タブ切替で再取得は行わない）。
 class AppBottomNavigation extends StatelessWidget {
   final Widget child;
   const AppBottomNavigation({super.key, required this.child});
 
-  static const _allTabs = <_NavTab>[
-    (path: RouteNames.home, icon: Icons.home_outlined, sel: Icons.home, label: 'ホーム'),
-    (path: RouteNames.closet, icon: Icons.checkroom_outlined, sel: Icons.checkroom, label: 'クローゼット'),
-    (path: RouteNames.outfits, icon: Icons.style_outlined, sel: Icons.style, label: 'コーデ'),
-    (path: RouteNames.diagnosis, icon: Icons.insights_outlined, sel: Icons.insights, label: '診断'),
-    (path: RouteNames.settings, icon: Icons.settings_outlined, sel: Icons.settings, label: '設定'),
+  static const tabs = <_NavTab>[
+    (
+      path: RouteNames.home,
+      icon: Icons.home_outlined,
+      sel: Icons.home,
+      label: 'ホーム'
+    ),
+    (
+      path: RouteNames.closet,
+      icon: Icons.checkroom_outlined,
+      sel: Icons.checkroom,
+      label: 'クローゼット'
+    ),
+    (
+      path: RouteNames.outfits,
+      icon: Icons.auto_awesome_outlined,
+      sel: Icons.auto_awesome,
+      label: '提案'
+    ),
+    (
+      path: RouteNames.records,
+      icon: Icons.event_note_outlined,
+      sel: Icons.event_note,
+      label: '記録'
+    ),
   ];
 
-  /// v1では診断タブを一般ユーザー向けに非表示（フラグ false のとき除外）。
-  static List<_NavTab> get _tabs => [
-        for (final t in _allTabs)
-          if (FeatureFlags.diagnosis || t.path != RouteNames.diagnosis) t,
-      ];
-
+  /// 現在地に対応するタブ。タブ外（設定など）は 0 を返す。
   int _indexFor(String location) {
-    final tabs = _tabs;
     final i = tabs.indexWhere((t) => location.startsWith(t.path));
     return i < 0 ? 0 : i;
   }
 
   @override
   Widget build(BuildContext context) {
-    final tabs = _tabs;
     final location = GoRouterState.of(context).uri.path;
     final index = _indexFor(location);
 
     return Scaffold(
+      backgroundColor: ClosettaBrand.background,
       body: child,
-      // 端末のフォント拡大設定でラベルが折り返さないよう倍率を抑える。
-      // 「クローゼット」を常に1行で表示するためのガード。
-      bottomNavigationBar: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.1,
-        child: BottomNavigationBar(
-          currentIndex: index,
-          // ラベルを1行に収めるためフォントを抑える（theme と一致させる）
-          selectedFontSize: 11,
-          unselectedFontSize: 11,
-          onTap: (i) => context.go(tabs[i].path),
-          items: [
-            for (final t in tabs)
-              BottomNavigationBarItem(
-                icon: Icon(t.icon),
-                activeIcon: Icon(t.sel),
-                label: t.label,
-              ),
-          ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: ClosettaBrand.surface,
+          border: Border(
+            top: BorderSide(color: ClosettaBrand.border),
+          ),
+        ),
+        // 端末のフォント拡大でラベルが折り返さないよう倍率を抑える
+        // （「クローゼット」を常に1行に収めるためのガード）。
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.1,
+          child: SafeArea(
+            top: false,
+            child: BottomNavigationBar(
+              currentIndex: index,
+              type: BottomNavigationBarType.fixed,
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              selectedItemColor: ClosettaBrand.primary,
+              unselectedItemColor: ClosettaBrand.textSecondary,
+              showSelectedLabels: true,
+              showUnselectedLabels: true,
+              selectedFontSize: 11,
+              unselectedFontSize: 11,
+              // 同じタブの再タップでは遷移しない（不要な再構築・再取得を避ける）。
+              onTap: (i) {
+                if (i == index && location.startsWith(tabs[i].path)) return;
+                context.go(tabs[i].path);
+              },
+              items: [
+                for (final t in tabs)
+                  BottomNavigationBarItem(
+                    icon: Icon(t.icon),
+                    activeIcon: Icon(t.sel),
+                    label: t.label,
+                    tooltip: t.label,
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -103,7 +142,7 @@ class ItemThumbnail extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: Container(
-        color: const Color(0xFFF8F2EE),
+        color: ClosettaBrand.secondarySurface,
         width: double.infinity,
         child: (imageUrl != null && imageUrl!.isNotEmpty)
             ? CachedNetworkImage(
@@ -119,6 +158,6 @@ class ItemThumbnail extends StatelessWidget {
   }
 
   Widget _placeholder() => Center(
-        child: Icon(_icon, size: 40, color: const Color(0xFFD9B8A8)),
+        child: Icon(_icon, size: 40, color: ClosettaBrand.disabled),
       );
 }

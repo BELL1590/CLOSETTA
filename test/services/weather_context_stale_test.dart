@@ -58,8 +58,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('stale 時のみ「前回取得した天気情報を表示しています」を出す',
-        (tester) async {
+    testWidgets('stale 時のみ「前回取得した天気情報を表示しています」を出す', (tester) async {
       await pump(tester,
           WeatherContext.fromJson(payload(isFromCache: true, isStale: true)));
       expect(find.text('前回取得した天気情報を表示しています'), findsOneWidget);

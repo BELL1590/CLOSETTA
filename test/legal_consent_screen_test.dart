@@ -117,8 +117,7 @@ void main() {
   });
 
   group('法務ページへのリンク', () {
-    testWidgets('利用規約リンクで規約が開き、戻るとチェック状態が保持される',
-        (tester) async {
+    testWidgets('利用規約リンクで規約が開き、戻るとチェック状態が保持される', (tester) async {
       await pump(tester);
       // 先にチェックしてから遷移する
       await tester.tap(find.byType(CheckboxListTile));
@@ -145,8 +144,7 @@ void main() {
   });
 
   group('同意の保存', () {
-    testWidgets('同意すると terms/privacy が現行バージョンで保存される',
-        (tester) async {
+    testWidgets('同意すると terms/privacy が現行バージョンで保存される', (tester) async {
       await pump(tester);
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
@@ -154,8 +152,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(MockData.instance.consentedTermsVersion, LegalConfig.termsVersion);
-      expect(
-          MockData.instance.consentedPrivacyVersion, LegalConfig.privacyVersion);
+      expect(MockData.instance.consentedPrivacyVersion,
+          LegalConfig.privacyVersion);
     });
 
     testWidgets('保存失敗時は画面を維持し、エラーと再試行ボタンを表示', (tester) async {

@@ -23,8 +23,7 @@ class AiProviderStatusCard extends StatelessWidget {
           _row('API Key', s.apiKeyConfigured ? '設定済み' : '未設定'),
           _row('Model', s.model.isEmpty ? '-' : s.model),
           _row('API Version', s.apiVersion.isEmpty ? '-' : s.apiVersion),
-          _row('Model Check', s.modelFound ? 'OK' : 'NG',
-              ok: s.modelFound),
+          _row('Model Check', s.modelFound ? 'OK' : 'NG', ok: s.modelFound),
           _row('Generate', s.supportsGenerateContent ? 'OK' : 'NG',
               ok: s.supportsGenerateContent),
           _row(
@@ -55,9 +54,7 @@ class AiProviderStatusCard extends StatelessWidget {
               Text(
                 s.status == 'available'
                     ? '利用可能'
-                    : (s.status == 'not_configured'
-                        ? '未設定（モック動作）'
-                        : '利用不可'),
+                    : (s.status == 'not_configured' ? '未設定（モック動作）' : '利用不可'),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ],
@@ -76,8 +73,7 @@ class AiProviderStatusCard extends StatelessWidget {
           SizedBox(
             width: 110,
             child: Text(label,
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.textSub)),
+                style: const TextStyle(fontSize: 12, color: AppColors.textSub)),
           ),
           Expanded(
             child: Text(

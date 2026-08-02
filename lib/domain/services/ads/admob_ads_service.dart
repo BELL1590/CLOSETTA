@@ -55,9 +55,8 @@ class AdmobAdsService implements AdsService {
     return env.isNotEmpty ? env : AdmobProdIds.androidRewarded;
   }
 
-  String get _rewardedTestId => Platform.isIOS
-      ? AdmobTestIds.iosRewarded
-      : AdmobTestIds.androidRewarded;
+  String get _rewardedTestId =>
+      Platform.isIOS ? AdmobTestIds.iosRewarded : AdmobTestIds.androidRewarded;
 
   String? _resolvedBannerId() => resolveAdUnitId(
         configured: _bannerUnitId,
@@ -129,8 +128,7 @@ class AdmobAdsService implements AdsService {
     if (!Platform.isIOS || _attRequested) return;
     _attRequested = true;
     try {
-      final status =
-          await AppTrackingTransparency.trackingAuthorizationStatus;
+      final status = await AppTrackingTransparency.trackingAuthorizationStatus;
       if (status == TrackingStatus.notDetermined) {
         final result =
             await AppTrackingTransparency.requestTrackingAuthorization();

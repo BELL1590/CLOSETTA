@@ -36,8 +36,7 @@ void main() {
   });
 
   group('保存中UI', () {
-    testWidgets('初期は「登録する」・保存中は段階ラベル表示＋ボタンdisabled',
-        (tester) async {
+    testWidgets('初期は「登録する」・保存中は段階ラベル表示＋ボタンdisabled', (tester) async {
       final gate = Completer<String>();
       await tester.pumpWidget(ProviderScope(
         overrides: [

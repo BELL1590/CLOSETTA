@@ -20,8 +20,7 @@ Future<void> _scrollTo(WidgetTester tester, Finder target) async {
 }
 
 void main() {
-  testWidgets('フォームにカテゴリ選択（Dropdown）が表示され、初期はサブカテゴリ非表示',
-      (tester) async {
+  testWidgets('フォームにカテゴリ選択（Dropdown）が表示され、初期はサブカテゴリ非表示', (tester) async {
     await tester.pumpWidget(_app(const PurchaseMemoFormScreen()));
     await tester.pumpAndSettle();
 
@@ -49,8 +48,7 @@ void main() {
     expect(find.text('Tシャツ'), findsWidgets);
   });
 
-  testWidgets('カテゴリ変更でサブカテゴリ候補が切り替わる（不一致はリセット）',
-      (tester) async {
+  testWidgets('カテゴリ変更でサブカテゴリ候補が切り替わる（不一致はリセット）', (tester) async {
     await tester.pumpWidget(_app(const PurchaseMemoFormScreen()));
     await tester.pumpAndSettle();
 
@@ -78,8 +76,11 @@ void main() {
 
   testWidgets('既存の未知カテゴリ値でもクラッシュしない', (tester) async {
     const memo = PurchaseMemo(
-      id: 'x', userId: 'u', itemName: '謎', category: '謎カテゴリ',
-      subCategory: '謎サブ');
+        id: 'x',
+        userId: 'u',
+        itemName: '謎',
+        category: '謎カテゴリ',
+        subCategory: '謎サブ');
     await tester.pumpWidget(_app(const PurchaseMemoFormScreen(memo: memo)));
     await tester.pumpAndSettle();
 
@@ -90,8 +91,12 @@ void main() {
 
   testWidgets('一覧カードにカテゴリ / サブカテゴリが表示される', (tester) async {
     const memo = PurchaseMemo(
-      id: 'm', userId: 'u', itemName: '黒のローファー',
-      category: '靴', subCategory: 'ローファー', expectedPrice: 8000);
+        id: 'm',
+        userId: 'u',
+        itemName: '黒のローファー',
+        category: '靴',
+        subCategory: 'ローファー',
+        expectedPrice: 8000);
     await tester.pumpWidget(_app(Scaffold(
       body: PurchaseMemoCard(
         memo: memo,

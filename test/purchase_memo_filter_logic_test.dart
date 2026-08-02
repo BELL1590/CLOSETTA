@@ -38,14 +38,26 @@ void main() {
   // 新しい→古い（取得順）
   final items = [
     _m('1', '白ブラウス',
-        category: 'トップス', sub: 'ブラウス', brand: 'ユニクロ',
-        priority: 'high', price: 5000, checks: 5),
+        category: 'トップス',
+        sub: 'ブラウス',
+        brand: 'ユニクロ',
+        priority: 'high',
+        price: 5000,
+        checks: 5),
     _m('2', '黒パンツ',
-        category: 'ボトムス', sub: 'パンツ', status: 'hold',
-        priority: 'low', price: 9000, checks: 3),
+        category: 'ボトムス',
+        sub: 'パンツ',
+        status: 'hold',
+        priority: 'low',
+        price: 9000,
+        checks: 3),
     _m('3', '赤ニット',
-        category: 'トップス', sub: 'ニット', memo: 'お気に入り',
-        status: 'purchased', price: 3000, checks: 1),
+        category: 'トップス',
+        sub: 'ニット',
+        memo: 'お気に入り',
+        status: 'purchased',
+        price: 3000,
+        checks: 1),
     _m('4', '黒ローファー',
         category: '靴', sub: 'ローファー', status: 'considering', checks: 0),
   ];
@@ -63,12 +75,12 @@ void main() {
           ['1']);
     });
     test('カテゴリ', () {
-      expect(applyMemoFilters(items: items, query: '靴').map((e) => e.id),
-          ['4']);
+      expect(
+          applyMemoFilters(items: items, query: '靴').map((e) => e.id), ['4']);
     });
     test('サブカテゴリ', () {
-      expect(applyMemoFilters(items: items, query: 'ニット').map((e) => e.id),
-          ['3']);
+      expect(
+          applyMemoFilters(items: items, query: 'ニット').map((e) => e.id), ['3']);
     });
     test('メモ本文', () {
       expect(applyMemoFilters(items: items, query: 'お気に入り').map((e) => e.id),
@@ -82,8 +94,7 @@ void main() {
           ['2']);
     });
     test('カテゴリ', () {
-      expect(
-          applyMemoFilters(items: items, category: 'トップス').map((e) => e.id),
+      expect(applyMemoFilters(items: items, category: 'トップス').map((e) => e.id),
           containsAll(['1', '3']));
     });
     test('サブカテゴリ', () {
@@ -145,7 +156,8 @@ void main() {
       expect(names, sorted);
     });
     test('価格が高い順（未設定は末尾）', () {
-      final r = applyMemoFilters(items: items, sort: PurchaseMemoSort.priceHigh);
+      final r =
+          applyMemoFilters(items: items, sort: PurchaseMemoSort.priceHigh);
       expect(r.map((e) => e.id), ['2', '1', '3', '4']); // 9000,5000,3000,null
       expect(r.last.id, '4'); // 価格未設定は末尾
     });

@@ -15,7 +15,7 @@ Widget _wrap(Widget child) => ProviderScope(
 void main() {
   testWidgets('一覧カードはサムネイル領域（PurchaseMemoImage）を持つ', (tester) async {
     const memo = PurchaseMemo(
-      id: 'm', userId: 'u', itemName: '黒のローファー', expectedPrice: 8000);
+        id: 'm', userId: 'u', itemName: '黒のローファー', expectedPrice: 8000);
     await tester.pumpWidget(_wrap(PurchaseMemoCard(
       memo: memo,
       onTap: () {},

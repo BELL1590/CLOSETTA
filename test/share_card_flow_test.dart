@@ -37,12 +37,73 @@ Widget _wrap(Widget child) => ProviderScope(
 
 /// 1x1 の最小 PNG（画像プロバイダのテスト用）。
 Uint8List _tinyPng() => Uint8List.fromList(const [
-      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-      0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-      0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-      0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-      0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+      0x89,
+      0x50,
+      0x4E,
+      0x47,
+      0x0D,
+      0x0A,
+      0x1A,
+      0x0A,
+      0x00,
+      0x00,
+      0x00,
+      0x0D,
+      0x49,
+      0x48,
+      0x44,
+      0x52,
+      0x00,
+      0x00,
+      0x00,
+      0x01,
+      0x00,
+      0x00,
+      0x00,
+      0x01,
+      0x08,
+      0x06,
+      0x00,
+      0x00,
+      0x00,
+      0x1F,
+      0x15,
+      0xC4,
+      0x89,
+      0x00,
+      0x00,
+      0x00,
+      0x0A,
+      0x49,
+      0x44,
+      0x41,
+      0x54,
+      0x78,
+      0x9C,
+      0x63,
+      0x00,
+      0x01,
+      0x00,
+      0x00,
+      0x05,
+      0x00,
+      0x01,
+      0x0D,
+      0x0A,
+      0x2D,
+      0xB4,
+      0x00,
+      0x00,
+      0x00,
+      0x00,
+      0x49,
+      0x45,
+      0x4E,
+      0x44,
+      0xAE,
+      0x42,
+      0x60,
+      0x82,
     ]);
 
 void main() {
@@ -96,8 +157,7 @@ void main() {
       final p = ShareCardPayload.fromOutfit(
         title: '真夏日の通勤も快適に！ 涼やかモードカジュアルコーデ',
         items: [
-          for (var i = 0; i < 6; i++)
-            _item(id: 'o$i', name: 'アイテム$i'),
+          for (var i = 0; i < 6; i++) _item(id: 'o$i', name: 'アイテム$i'),
         ],
       );
       expect(p.title, '涼やか通勤コーデ');
@@ -107,8 +167,8 @@ void main() {
 
     test('displayTrendTags は最大3件・空なら空', () {
       expect(
-        ShareCardPayload.fromItem(_item(
-                trend: const ['t1', 't2', 't3', 't4', 't5']))
+        ShareCardPayload.fromItem(
+                _item(trend: const ['t1', 't2', 't3', 't4', 't5']))
             .displayTrendTags,
         ['t1', 't2', 't3'],
       );
@@ -197,7 +257,8 @@ void main() {
     testWidgets('images を渡すと Image ウィジェットで表示する', (tester) async {
       final img = MemoryImage(_tinyPng());
       await tester.pumpWidget(_wrap(ShareCardContent(
-        payload: const ShareCardPayload(type: ShareCardType.item, title: '画像あり'),
+        payload:
+            const ShareCardPayload(type: ShareCardType.item, title: '画像あり'),
         images: [img],
       )));
       final images = tester.widgetList<Image>(find.byType(Image));
@@ -262,11 +323,10 @@ void main() {
       final outfit = ShareCardPayload.fromOutfit(title: 'コーデ', items: input);
       expect(outfit.gridItems.map((e) => e.itemName).toList(),
           ['シャツ1', 'パンツ1', '靴1', 'バッグ1']); // 最大4件維持
-      expect(outfit.itemNames,
-          ['シャツ1', 'パンツ1', '靴1', 'バッグ1', '小物1']);
+      expect(outfit.itemNames, ['シャツ1', 'パンツ1', '靴1', 'バッグ1', '小物1']);
 
-      final log = ShareCardPayload.fromWearLog(
-          dateLabel: '2026.07.10', items: input);
+      final log =
+          ShareCardPayload.fromWearLog(dateLabel: '2026.07.10', items: input);
       expect(log.gridItems.map((e) => e.itemName).toList(),
           ['シャツ1', 'パンツ1', '靴1', 'バッグ1']);
       expect(log.itemNames.first, 'シャツ1');
@@ -277,11 +337,14 @@ void main() {
         _item(id: 'a', name: '', main: 'トップス', sub: 'Tシャツ'),
         _item(id: 'b', name: '', main: 'ボトムス', sub: 'ワイドパンツ'),
         _item(id: 'c', name: '', main: '靴', sub: 'スニーカー'),
-        _item(id: 'd', name: 'aeae clothes archive ドローストリングバッグ', main: 'バッグ', sub: 'ドローストリングバッグ'),
+        _item(
+            id: 'd',
+            name: 'aeae clothes archive ドローストリングバッグ',
+            main: 'バッグ',
+            sub: 'ドローストリングバッグ'),
       ]);
       // カテゴリ順 + 表示名整形
-      expect(p.itemNames,
-          ['Tシャツ', 'ワイドパンツ', 'スニーカー', 'ドローストリングバッグ']);
+      expect(p.itemNames, ['Tシャツ', 'ワイドパンツ', 'スニーカー', 'ドローストリングバッグ']);
     });
   });
 
@@ -311,7 +374,8 @@ void main() {
 
     test('name 空なら subCategory を優先', () {
       expect(
-          compactShareItemName(name: '', category: 'ボトムス', subCategory: 'ワイドパンツ'),
+          compactShareItemName(
+              name: '', category: 'ボトムス', subCategory: 'ワイドパンツ'),
           'ワイドパンツ');
       expect(
           compactShareItemName(name: null, category: '靴', subCategory: 'スニーカー'),
@@ -324,7 +388,8 @@ void main() {
           'トップス');
       expect(compactShareItemName(name: '', category: '靴', subCategory: ''),
           'シューズ');
-      expect(compactShareItemName(name: null, category: null, subCategory: null),
+      expect(
+          compactShareItemName(name: null, category: null, subCategory: null),
           'アイテム');
     });
   });
@@ -377,8 +442,7 @@ void main() {
 
   group('compactShareTitle', () {
     test('固定変換（通勤/デート/カフェ/きれいめ）', () {
-      expect(compactShareTitle('真夏日の通勤も快適に！ 涼やかモードカジュアルコーデ'),
-          '涼やか通勤コーデ');
+      expect(compactShareTitle('真夏日の通勤も快適に！ 涼やかモードカジュアルコーデ'), '涼やか通勤コーデ');
       expect(compactShareTitle('週末のデートにおすすめの装い'), 'お出かけデートコーデ');
       expect(compactShareTitle('カフェ巡りスタイル'), 'カフェコーデ');
       expect(compactShareTitle('夏のきれいめカジュアル'), 'きれいめコーデ');
@@ -409,8 +473,7 @@ void main() {
 
     testWidgets('1〜3枚でも枚数分のタイルで落ちない', (tester) async {
       for (final n in [1, 2, 3]) {
-        final p =
-            ShareCardPayload.fromOutfit(title: 'コーデ', items: genItems(n));
+        final p = ShareCardPayload.fromOutfit(title: 'コーデ', items: genItems(n));
         await tester.pumpWidget(_wrap(ShareCardContent(payload: p)));
         expect(find.byIcon(Icons.checkroom), findsNWidgets(n), reason: '$n枚');
         expect(tester.takeException(), isNull, reason: '$n枚');
@@ -447,8 +510,7 @@ void main() {
       expect(find.textContaining('メモ: 友達とカフェランチ'), findsOneWidget);
     });
 
-    testWidgets('カテゴリ別に BoxFit（服=cover / バッグ=contain）を適用する',
-        (tester) async {
+    testWidgets('カテゴリ別に BoxFit（服=cover / バッグ=contain）を適用する', (tester) async {
       final img = MemoryImage(_tinyPng());
       final p = ShareCardPayload.fromOutfit(title: 'コーデ', items: [
         _item(id: 't', name: 'トップスA', main: 'トップス'),
@@ -514,14 +576,22 @@ void main() {
           false);
       expect(read('lib/core/router/route_names.dart').contains('shareCard'),
           false);
-      expect(read('lib/core/router/app_router.dart').contains('ShareCardScreen'),
+      expect(
+          read('lib/core/router/app_router.dart').contains('ShareCardScreen'),
           false);
     });
 
-    test('Home クイックアクションから共有カードの generic 導線を撤去', () {
-      final g = read('lib/features/home/widgets/quick_action_grid.dart');
-      expect(g.contains('RouteNames.shareCard'), false);
-      expect(g.contains('共有カード'), false);
+    test('Home に共有カードの generic 導線が無い（UI-1 でクイックアクションも廃止）', () {
+      expect(
+          File('lib/features/home/widgets/quick_action_grid.dart').existsSync(),
+          false);
+      for (final f
+          in Directory('lib/features/home').listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        final src = f.readAsStringSync();
+        expect(src.contains('RouteNames.shareCard'), false, reason: f.path);
+        expect(src.contains('共有カード'), false, reason: f.path);
+      }
     });
 
     test('アイテム詳細に共有カード導線がある', () {
@@ -551,8 +621,7 @@ void main() {
       expect(sheet.contains('shareImage'), true);
       expect(sheet.contains('共有カードを作成しています...'), true);
       expect(sheet.contains('共有カードの作成に失敗しました。もう一度お試しください。'), true);
-      final render =
-          read('lib/domain/services/share_card_render_service.dart');
+      final render = read('lib/domain/services/share_card_render_service.dart');
       // share_plus 12+ の API（OS標準共有シート）
       expect(render.contains('SharePlus.instance.share'), true);
     });

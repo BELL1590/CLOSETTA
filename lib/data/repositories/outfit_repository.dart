@@ -19,7 +19,8 @@ class OutfitRepository {
           ? List.unmodifiable(_mockOutfits)
           : _mockOutfits.where((o) => o.aiGenerated == aiGenerated).toList();
     }
-    var q = _db.from('outfits').select('*, outfit_items(*)').eq('user_id', _uid);
+    var q =
+        _db.from('outfits').select('*, outfit_items(*)').eq('user_id', _uid);
     if (aiGenerated != null) q = q.eq('ai_generated', aiGenerated);
     final rows = await q.order('created_at', ascending: false);
     return (rows as List)
@@ -42,8 +43,8 @@ class OutfitRepository {
           score: result.score,
           createdAt: DateTime.now(),
           items: result.items
-              .map((i) => OutfitItem(
-                  id: '', wardrobeItemId: i.itemId, role: i.role))
+              .map((i) =>
+                  OutfitItem(id: '', wardrobeItemId: i.itemId, role: i.role))
               .toList(),
         ),
       );

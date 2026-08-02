@@ -106,7 +106,8 @@ class AuthRepository {
       return SocialSignInResult.cancelled;
     }
     if (!Env.isSupabaseConfigured) {
-      debugPrint('[auth][google] stage=google_sign_in_failed reason=not_configured');
+      debugPrint(
+          '[auth][google] stage=google_sign_in_failed reason=not_configured');
       return SocialSignInResult.notConfigured;
     }
     // 交換直前の期待値（実値は出さない・§6）: idTokenPresent=true /

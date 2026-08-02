@@ -73,8 +73,7 @@ class WardrobeImageStorageService {
       await storage.uploadBinary(
         origPath,
         compressed.bytes,
-        fileOptions:
-            const FileOptions(upsert: true, contentType: 'image/jpeg'),
+        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
       );
     } catch (e) {
       throw WardrobeImageUploadException('画像のアップロードに失敗しました: $e');
@@ -146,8 +145,7 @@ class WardrobeImageStorageService {
     String? imageStoragePath,
     String? thumbnailStoragePath,
   }) async {
-    final paths =
-        cleanObjectPaths([imageStoragePath, thumbnailStoragePath]);
+    final paths = cleanObjectPaths([imageStoragePath, thumbnailStoragePath]);
     if (paths.isEmpty) return;
     await _client.storage.from(bucket).remove(paths);
   }

@@ -37,8 +37,7 @@ void main() {
     await tester.pump(); // signInWithGoogle 完了
     await tester.pump(); // SnackBar 表示フレーム
 
-    expect(find.text('Googleログインに失敗しました。設定を確認してください。'),
-        findsOneWidget);
+    expect(find.text('Googleログインに失敗しました。設定を確認してください。'), findsOneWidget);
   });
 
   testWidgets('cancelled（null）では SnackBar を出さない', (tester) async {

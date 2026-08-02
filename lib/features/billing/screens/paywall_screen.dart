@@ -81,8 +81,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
           analytics.log(AppEvents.purchaseSucceeded);
           await _syncAndRefresh();
           if (!mounted) return;
-          messenger.showSnackBar(const SnackBar(
-              content: Text('購入は完了しました。Premiumの反映を確認しています')));
+          messenger.showSnackBar(
+              const SnackBar(content: Text('購入は完了しました。Premiumの反映を確認しています')));
           context.pop();
           return;
         case PurchaseOutcome.cancelled:
@@ -90,13 +90,13 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
           analytics.log(AppEvents.purchaseCancelled);
           break;
         case PurchaseOutcome.pending:
-          messenger.showSnackBar(const SnackBar(
-              content: Text('購入手続きが保留中です。ストアで完了すると反映されます。')));
+          messenger.showSnackBar(
+              const SnackBar(content: Text('購入手続きが保留中です。ストアで完了すると反映されます。')));
           break;
         default:
           analytics.log(AppEvents.purchaseFailed);
-          messenger.showSnackBar(SnackBar(
-              content: Text(_purchaseErrorText(result.outcome))));
+          messenger.showSnackBar(
+              SnackBar(content: Text(_purchaseErrorText(result.outcome))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -119,19 +119,18 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
           analytics.log(AppEvents.restoreSucceeded);
           await _syncAndRefresh();
           if (!mounted) return;
-          messenger.showSnackBar(
-              const SnackBar(content: Text('購入を復元しました')));
+          messenger.showSnackBar(const SnackBar(content: Text('購入を復元しました')));
           context.pop();
           return;
         case PurchaseOutcome.noEntitlement:
           analytics.log(AppEvents.restoreNoPurchase);
-          messenger.showSnackBar(const SnackBar(
-              content: Text('復元できる購入が見つかりませんでした')));
+          messenger.showSnackBar(
+              const SnackBar(content: Text('復元できる購入が見つかりませんでした')));
           break;
         default:
           analytics.log(AppEvents.restoreFailed);
-          messenger.showSnackBar(SnackBar(
-              content: Text(_purchaseErrorText(result.outcome))));
+          messenger.showSnackBar(
+              SnackBar(content: Text(_purchaseErrorText(result.outcome))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -227,12 +226,12 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
             return Row(
               children: [
                 Expanded(
-                    child: _planCard('月額', 'monthly', '毎月更新',
-                        planOf('monthly'), false)),
+                    child: _planCard(
+                        '月額', 'monthly', '毎月更新', planOf('monthly'), false)),
                 const SizedBox(width: 12),
                 Expanded(
-                    child: _planCard('年額', 'annual', '1年ごとに更新',
-                        planOf('annual'), true)),
+                    child: _planCard(
+                        '年額', 'annual', '1年ごとに更新', planOf('annual'), true)),
               ],
             );
           }),
@@ -320,16 +319,14 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
             ),
             const SizedBox(height: 2),
             Text(available ? plan.periodLabel : cycle,
-                style:
-                    const TextStyle(fontSize: 11, color: AppColors.textSub)),
+                style: const TextStyle(fontSize: 11, color: AppColors.textSub)),
             const SizedBox(height: 6),
             // 価格はストア取得値。未取得なら取得不可を明示。
             Text(available ? plan.priceString : '価格情報を取得できませんでした',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: available ? 15 : 11,
-                    fontWeight:
-                        available ? FontWeight.w800 : FontWeight.w400,
+                    fontWeight: available ? FontWeight.w800 : FontWeight.w400,
                     color: AppColors.textMain)),
           ],
         ),

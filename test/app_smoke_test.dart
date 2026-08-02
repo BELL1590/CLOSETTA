@@ -10,15 +10,16 @@ import 'support/fake_auth_repository.dart';
 /// 認証は FakeAuthRepository(loggedIn:true) を override、データ層は
 /// Env.useMock=true（.env未読込）で MockData。Supabase非接続。
 void main() {
-  testWidgets('ログイン済み+onboarding完了なら Home が表示される（例外なし）',
-      (tester) async {
+  testWidgets('ログイン済み+onboarding完了なら Home が表示される（例外なし）', (tester) async {
     final container = ProviderContainer(overrides: [
-      authRepositoryProvider.overrideWithValue(FakeAuthRepository(loggedIn: true)),
+      authRepositoryProvider
+          .overrideWithValue(FakeAuthRepository(loggedIn: true)),
     ]);
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const ClosettaApp()),
+      UncontrolledProviderScope(
+          container: container, child: const ClosettaApp()),
     );
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));

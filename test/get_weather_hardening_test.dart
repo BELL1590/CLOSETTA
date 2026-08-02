@@ -28,7 +28,8 @@ void main() {
     expect(src.contains('resolved region'), isFalse);
     expect(src.contains('WeatherAPI query:'), isFalse);
     // 完全 URL（APIキー入り）をログに出さない
-    expect(src.contains('console.log(`[get-weather] WeatherAPI query'), isFalse);
+    expect(
+        src.contains('console.log(`[get-weather] WeatherAPI query'), isFalse);
   });
 
   test('lat/lon のみのユーザーを許可し、座標範囲を検証する', () {

@@ -39,8 +39,7 @@ class MemoImageStorageService {
       await storage.uploadBinary(
         origPath,
         compressed.bytes,
-        fileOptions:
-            const FileOptions(upsert: true, contentType: 'image/jpeg'),
+        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
       );
     } catch (e) {
       throw WardrobeImageUploadException('画像のアップロードに失敗しました: $e');

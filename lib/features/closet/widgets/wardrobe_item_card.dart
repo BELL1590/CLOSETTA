@@ -70,7 +70,8 @@ class WardrobeItemCard extends ConsumerWidget {
                       .join(' / '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textSub, fontSize: 11),
+                  style:
+                      const TextStyle(color: AppColors.textSub, fontSize: 11),
                 ),
               ),
             ],

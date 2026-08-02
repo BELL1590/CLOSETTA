@@ -17,9 +17,8 @@ class ContactScreen extends StatelessWidget {
 
   Future<void> _sendMail(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    final platform = Theme.of(context).platform == TargetPlatform.iOS
-        ? 'iOS'
-        : 'Android';
+    final platform =
+        Theme.of(context).platform == TargetPlatform.iOS ? 'iOS' : 'Android';
     final subject = Uri.encodeComponent('CLOSETTA お問い合わせ');
     final body = Uri.encodeComponent(
       '\n\n----------\n'
@@ -42,8 +41,7 @@ class ContactScreen extends StatelessWidget {
     if (uri == null) return;
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok) {
-      messenger.showSnackBar(
-          const SnackBar(content: Text('ページを開けませんでした')));
+      messenger.showSnackBar(const SnackBar(content: Text('ページを開けませんでした')));
     }
   }
 
@@ -55,8 +53,7 @@ class ContactScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text(
-              'ご不明点・不具合のご報告は、以下からお気軽にご連絡ください。',
+          const Text('ご不明点・不具合のご報告は、以下からお気軽にご連絡ください。',
               style: TextStyle(fontSize: 14, height: 1.6)),
           const SizedBox(height: 24),
           AppButton(
@@ -75,9 +72,9 @@ class ContactScreen extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 24),
-          const Text(
-              '※ アカウントやデータに関するお問い合わせの際は、ご登録のメールアドレスからお送りいただくとスムーズです。',
-              style: TextStyle(color: AppColors.textSub, fontSize: 12, height: 1.6)),
+          const Text('※ アカウントやデータに関するお問い合わせの際は、ご登録のメールアドレスからお送りいただくとスムーズです。',
+              style: TextStyle(
+                  color: AppColors.textSub, fontSize: 12, height: 1.6)),
         ],
       ),
     );

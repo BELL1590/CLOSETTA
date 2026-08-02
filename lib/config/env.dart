@@ -142,8 +142,7 @@ class Env {
         return const String.fromEnvironment('ADMOB_IOS_BANNER_AD_UNIT_ID',
             defaultValue: '');
       case 'ADMOB_ANDROID_REWARDED_AD_UNIT_ID':
-        return const String.fromEnvironment(
-            'ADMOB_ANDROID_REWARDED_AD_UNIT_ID',
+        return const String.fromEnvironment('ADMOB_ANDROID_REWARDED_AD_UNIT_ID',
             defaultValue: '');
       case 'ADMOB_IOS_REWARDED_AD_UNIT_ID':
         return const String.fromEnvironment('ADMOB_IOS_REWARDED_AD_UNIT_ID',

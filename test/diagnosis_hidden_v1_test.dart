@@ -28,7 +28,8 @@ void main() {
     ]);
     addTearDown(container.dispose);
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const ClosettaApp()),
+      UncontrolledProviderScope(
+          container: container, child: const ClosettaApp()),
     );
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
     return container;
@@ -46,7 +47,9 @@ void main() {
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.text('ホーム'), findsOneWidget);
       expect(find.text('クローゼット'), findsOneWidget);
-      expect(find.text('設定'), findsOneWidget);
+      // UI-1 §6：タブは4項目（設定はホームのヘッダーから開く）
+      expect(find.text('提案'), findsOneWidget);
+      expect(find.text('記録'), findsOneWidget);
       // 診断タブは非表示
       expect(find.text('診断'), findsNothing);
     });
@@ -82,8 +85,7 @@ void main() {
   });
 
   group('内部実装の温存', () {
-    testWidgets('診断画面ウィジェット自体はビルド可能（将来の再表示用）',
-        (tester) async {
+    testWidgets('診断画面ウィジェット自体はビルド可能（将来の再表示用）', (tester) async {
       // ルートは閉じるが Widget/Service は削除しない。
       await tester.pumpWidget(const ProviderScope(
         child: MaterialApp(home: DiagnosisScreen()),

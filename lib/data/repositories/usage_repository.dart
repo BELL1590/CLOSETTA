@@ -14,11 +14,8 @@ class UsageRepository {
     if (Env.useMock) return MockData.instance.usageSummary;
 
     // プラン判定は plan を正とする（Phase 5.28 で一本化。is_premium は参照しない）
-    final userRow = await _db
-        .from('users')
-        .select('plan')
-        .eq('id', _uid)
-        .maybeSingle();
+    final userRow =
+        await _db.from('users').select('plan').eq('id', _uid).maybeSingle();
     final plan = (userRow?['plan'] as String?) ?? 'free';
     final isPremium = plan == 'premium';
 
@@ -46,10 +43,8 @@ class UsageRepository {
     );
 
     // 購入予定メモ数（全ステータス・本人のみ。RLSで own のみ）
-    final memoRows = await _db
-        .from('purchase_memos')
-        .select('id')
-        .eq('user_id', _uid);
+    final memoRows =
+        await _db.from('purchase_memos').select('id').eq('user_id', _uid);
     final purchaseMemoCount = (memoRows as List).length;
 
     // Hotfix: AI入力補助の上限は「現在の登録アイテム数」で判定するため、

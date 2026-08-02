@@ -163,8 +163,7 @@ class AiCreditRepository {
     }
   }
 
-  static CreditBalance _applyDelta(
-      CreditBalance c, String bucket, int delta) {
+  static CreditBalance _applyDelta(CreditBalance c, String bucket, int delta) {
     switch (bucket) {
       case 'campaign_credits':
         return c.copyWith(campaignCredits: c.campaignCredits + delta);

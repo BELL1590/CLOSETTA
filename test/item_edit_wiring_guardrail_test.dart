@@ -6,11 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   String read(String p) => File(p).readAsStringSync();
 
+  /// フォーマッタの改行揺れに影響されないよう、空白を1つに畳んで比較する。
+  String flat(String p) => read(p).replaceAll(RegExp(r'\s+'), ' ');
+
   test('アイテム詳細の編集ボタンは既存 item を渡して itemForm を開く', () {
     final s = read('lib/features/closet/screens/item_detail_screen.dart');
     expect(
-        s.contains('context.push(\n                            RouteNames.itemForm,\n                            extra: item)') ||
-            s.contains('context.push(RouteNames.itemForm, extra: item)'),
+        flat('lib/features/closet/screens/item_detail_screen.dart')
+            .contains('context.push(RouteNames.itemForm, extra: item)'),
         true);
     // 削除結果（deleted）で詳細画面も閉じる
     expect(s.contains("result == 'deleted'"), true);
@@ -18,7 +21,9 @@ void main() {
 
   test('ルーターは extra:WardrobeItem を ItemFormScreen(item:) に渡す', () {
     final r = read('lib/core/router/app_router.dart');
-    expect(r.contains('if (extra is WardrobeItem) return ItemFormScreen(item: extra);'),
+    expect(
+        r.contains(
+            'if (extra is WardrobeItem) return ItemFormScreen(item: extra);'),
         true);
   });
 

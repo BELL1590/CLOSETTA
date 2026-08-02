@@ -107,8 +107,7 @@ void main() {
   }
 
   group('設定画面（standard）', () {
-    testWidgets('準備中スイッチが本番設定に置き換わり、既定はすべてOFF',
-        (tester) async {
+    testWidgets('準備中スイッチが本番設定に置き換わり、既定はすべてOFF', (tester) async {
       await pump(tester);
       expect(find.text('天気・着用リマインド（準備中）'), findsNothing);
       await tester.scrollUntilVisible(find.text('通知を受け取る'), 200,
@@ -133,32 +132,27 @@ void main() {
       expect(switchOf(tester, '朝のコーデ通知').value, isTrue);
     });
 
-    testWidgets('通知を受け取る ON → 保存される（mock は prompt なし）',
-        (tester) async {
+    testWidgets('通知を受け取る ON → 保存される（mock は prompt なし）', (tester) async {
       await pump(tester);
       await tapTile(tester, '通知を受け取る');
-      expect(
-          MockData.instance.notificationSettings.masterEnabled, isTrue);
+      expect(MockData.instance.notificationSettings.masterEnabled, isTrue);
       expect(switchOf(tester, '通知を受け取る').value, isTrue);
       // OS 権限拒否の文言は出ない（Noop は unavailable・denied のみ表示）
       expect(find.text('端末設定で通知が許可されていません'), findsNothing);
     });
 
-    testWidgets('Master ON 後に個別トグル・時刻・おやすみ時間を設定できる',
-        (tester) async {
+    testWidgets('Master ON 後に個別トグル・時刻・おやすみ時間を設定できる', (tester) async {
       MockData.instance.notificationSettings =
           const NotificationSettings(masterEnabled: true);
       await pump(tester);
       await tapTile(tester, '朝のコーデ通知');
-      expect(MockData.instance.notificationSettings.dailyOutfitEnabled,
-          isTrue);
+      expect(MockData.instance.notificationSettings.dailyOutfitEnabled, isTrue);
       // 時刻タイルが出る（既定 07:30）
       expect(find.text('朝の通知時刻'), findsOneWidget);
       expect(find.text('07:30'), findsOneWidget);
 
       await tapTile(tester, '着用記録リマインド');
-      expect(
-          MockData.instance.notificationSettings.wearLogEnabled, isTrue);
+      expect(MockData.instance.notificationSettings.wearLogEnabled, isTrue);
       expect(find.text('着用通知時刻'), findsOneWidget);
       expect(find.text('21:00'), findsOneWidget);
 
@@ -191,8 +185,7 @@ void main() {
           scrollable: find.byType(Scrollable).first);
       expect(find.text('通知を受け取る'), findsOneWidget);
       await tapTile(tester, '通知を受け取る');
-      expect(
-          MockData.instance.notificationSettings.masterEnabled, isTrue);
+      expect(MockData.instance.notificationSettings.masterEnabled, isTrue);
     });
 
     testWidgets('320px・textScale1.3 で overflow しない', (tester) async {
@@ -203,8 +196,7 @@ void main() {
         dailyOutfitEnabled: true,
         wearLogEnabled: true,
       );
-      await pump(tester,
-          size: const Size(320, 2800), textScale: 1.3);
+      await pump(tester, size: const Size(320, 2800), textScale: 1.3);
       await tester.scrollUntilVisible(find.text('おやすみ時間'), 200,
           scrollable: find.byType(Scrollable).first);
       expect(tester.takeException(), isNull);

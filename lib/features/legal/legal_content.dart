@@ -30,8 +30,7 @@ extension LegalDocX on LegalDoc {
 /// 法務本文（下書き）。正式版に差し替える際はこのクラスの文字列だけを更新する。
 /// 公開URLを設定した場合はアプリ内では要約＋「ブラウザで開く」導線になる。
 class LegalContent {
-  static const String draftNotice =
-      '※ これは公開前の下書きです。正式版の公開後に差し替えられます。';
+  static const String draftNotice = '※ これは公開前の下書きです。正式版の公開後に差し替えられます。';
 
   static const String termsDraft = '''
 第1条（適用）

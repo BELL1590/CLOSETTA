@@ -57,8 +57,8 @@ class _DiagnosisResultScreenState extends ConsumerState<DiagnosisResultScreen> {
         ),
         body: itemsAsync.when(
           loading: () => const AppLoading(),
-          error: (e, __) =>
-              AppRetryView(error: e, onRetry: () => ref.invalidate(allItemsProvider)),
+          error: (e, __) => AppRetryView(
+              error: e, onRetry: () => ref.invalidate(allItemsProvider)),
           data: (items) {
             final diagSvc = ref.read(closetDiagnosisServiceProvider);
             final costSvc = ref.read(costAnalysisServiceProvider);

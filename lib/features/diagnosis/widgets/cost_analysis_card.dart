@@ -9,7 +9,8 @@ import '../../../shared/widgets/premium_badge.dart';
 class CostAnalysisCard extends StatelessWidget {
   final CostAnalysis analysis;
   final bool isPremium;
-  const CostAnalysisCard({super.key, required this.analysis, this.isPremium = false});
+  const CostAnalysisCard(
+      {super.key, required this.analysis, this.isPremium = false});
 
   @override
   Widget build(BuildContext context) {

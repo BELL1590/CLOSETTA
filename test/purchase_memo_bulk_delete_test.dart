@@ -68,8 +68,7 @@ void main() {
   });
 
   // 破棄系（MockData を空にする）は最後に実行
-  testWidgets('全選択→一括削除で確認ダイアログが出て、削除後に空状態になる',
-      (tester) async {
+  testWidgets('全選択→一括削除で確認ダイアログが出て、削除後に空状態になる', (tester) async {
     _addConsidering('削除対象1');
     _addConsidering('削除対象2');
     await tester.pumpWidget(_app());

@@ -30,8 +30,7 @@ void main() {
     expect(result.deletedCount, 2);
 
     final after = await repo.fetchItems();
-    expect(
-        after.where((i) => i.itemName == 'BulkA' || i.itemName == 'BulkB'),
+    expect(after.where((i) => i.itemName == 'BulkA' || i.itemName == 'BulkB'),
         isEmpty);
   });
 
@@ -39,11 +38,10 @@ void main() {
     final repo = WardrobeRepository();
     await repo.createItem(const WardrobeItem(
         id: '', userId: '', itemName: 'BulkDup', mainCategory: 'トップス'));
-    final created = (await repo.fetchItems())
-        .firstWhere((i) => i.itemName == 'BulkDup');
+    final created =
+        (await repo.fetchItems()).firstWhere((i) => i.itemName == 'BulkDup');
 
-    final result =
-        await repo.bulkDeleteItems([created.id, created.id, '']);
+    final result = await repo.bulkDeleteItems([created.id, created.id, '']);
     expect(result.requestedCount, 1); // 重複と空は除外
   });
 }

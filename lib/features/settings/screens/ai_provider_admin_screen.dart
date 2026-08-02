@@ -21,8 +21,7 @@ class AiProviderAdminScreen extends ConsumerStatefulWidget {
       _AiProviderAdminScreenState();
 }
 
-class _AiProviderAdminScreenState
-    extends ConsumerState<AiProviderAdminScreen> {
+class _AiProviderAdminScreenState extends ConsumerState<AiProviderAdminScreen> {
   bool _loading = false;
   AiProviderStatus? _status;
   String? _error;

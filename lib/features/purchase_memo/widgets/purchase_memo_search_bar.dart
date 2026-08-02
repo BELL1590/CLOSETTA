@@ -40,7 +40,8 @@ class PurchaseMemoSearchBar extends ConsumerWidget {
         filled: true,
         fillColor: colors.inputBackground,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide(color: colors.border),

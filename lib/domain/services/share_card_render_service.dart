@@ -17,7 +17,8 @@ class ShareCardRenderService {
     double pixelRatio = 3.0,
     Duration delay = const Duration(milliseconds: 300),
   }) async {
-    final bytes = await controller.capture(pixelRatio: pixelRatio, delay: delay);
+    final bytes =
+        await controller.capture(pixelRatio: pixelRatio, delay: delay);
     if (bytes == null) return null;
     final dir = await getTemporaryDirectory();
     final file = File(

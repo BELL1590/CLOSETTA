@@ -111,7 +111,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
     if (at <= 0) return email;
     final local = email.substring(0, at);
     final domain = email.substring(at);
-    final visible = local.length <= 2 ? local.substring(0, 1) : local.substring(0, 2);
+    final visible =
+        local.length <= 2 ? local.substring(0, 1) : local.substring(0, 2);
     return '$visible***$domain';
   }
 
@@ -227,8 +228,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
       analytics.log(AppEvents.emailOtpResent);
       _startResendCooldown();
       if (mounted) {
-        messenger.showSnackBar(
-            const SnackBar(content: Text('認証コードを再送しました')));
+        messenger.showSnackBar(const SnackBar(content: Text('認証コードを再送しました')));
       }
     } catch (e, st) {
       logAuthError('[auth] resend email otp failed:', e, st);
@@ -291,15 +291,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
           }
         case SocialSignInResult.notConfigured:
           if (mounted) {
-            messenger.showSnackBar(SnackBar(
-                content: Text('$providerログインに失敗しました。設定を確認してください。')));
+            messenger.showSnackBar(
+                SnackBar(content: Text('$providerログインに失敗しました。設定を確認してください。')));
           }
       }
     } catch (e, st) {
       logAuthError('[auth] social sign in failed:', e, st);
       if (mounted) {
-        messenger.showSnackBar(SnackBar(
-            content: Text('$providerログインに失敗しました。設定を確認してください。')));
+        messenger.showSnackBar(
+            SnackBar(content: Text('$providerログインに失敗しました。設定を確認してください。')));
       }
     } finally {
       if (mounted) setState(() => _socialLoading = false);
@@ -469,7 +469,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
         TextButton(
           onPressed: _busy ? null : _backToSocial,
           child: Text('戻る',
-              style: TextStyle(color: colors?.primaryDark ?? AppColors.primaryDark)),
+              style: TextStyle(
+                  color: colors?.primaryDark ?? AppColors.primaryDark)),
         ),
         const SizedBox(height: 4),
         Text('初めての方はアカウントが作成されます',
@@ -540,9 +541,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
         TextButton(
           onPressed: (_busy || _resendRemaining > 0) ? null : _resendOtp,
           child: Text(
-            _resendRemaining > 0
-                ? 'コードを再送（$_resendRemaining秒）'
-                : 'コードを再送',
+            _resendRemaining > 0 ? 'コードを再送（$_resendRemaining秒）' : 'コードを再送',
             style: TextStyle(color: primaryDark),
           ),
         ),
@@ -618,7 +617,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
             const SizedBox(width: 8),
             Expanded(
               child: Text(text,
-                  style: const TextStyle(fontSize: 12, color: AppColors.warning)),
+                  style:
+                      const TextStyle(fontSize: 12, color: AppColors.warning)),
             ),
           ],
         ),
@@ -636,8 +636,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
         ),
         TextButton(
           onPressed: () => _openLegal(LegalDoc.privacy),
-          child:
-              const Text('プライバシーポリシー', style: TextStyle(fontSize: 12)),
+          child: const Text('プライバシーポリシー', style: TextStyle(fontSize: 12)),
         ),
       ],
     );

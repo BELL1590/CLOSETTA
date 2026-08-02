@@ -15,10 +15,8 @@ String compactShareTitle(String title) {
   if (t.contains('デート')) return 'お出かけデートコーデ';
   if (t.contains('カフェ')) return 'カフェコーデ';
   if (t.contains('きれいめ')) return 'きれいめコーデ';
-  final normalized = t
-      .replaceAll(RegExp('[！!。]'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+  final normalized =
+      t.replaceAll(RegExp('[！!。]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   final runes = normalized.runes.toList();
   if (runes.length <= 14) return normalized;
   return '${String.fromCharCodes(runes.take(14))}…';
@@ -205,10 +203,9 @@ class ShareCardPayload {
   }
 
   /// 旧来のネットワーク画像 URL（あれば）。
-  String? get imageUrl =>
-      (item?.imageUrl != null && item!.imageUrl!.isNotEmpty)
-          ? item!.imageUrl
-          : null;
+  String? get imageUrl => (item?.imageUrl != null && item!.imageUrl!.isNotEmpty)
+      ? item!.imageUrl
+      : null;
 
   /// 端末ローカル画像パス（登録直後プレビュー等）。
   String? get imageLocalPath =>
@@ -221,7 +218,8 @@ class ShareCardPayload {
     final name = (item.itemName != null && item.itemName!.trim().isNotEmpty)
         ? item.itemName!.trim()
         : item.mainCategory;
-    final hasSub = item.subCategory != null && item.subCategory!.trim().isNotEmpty;
+    final hasSub =
+        item.subCategory != null && item.subCategory!.trim().isNotEmpty;
     return ShareCardPayload(
       type: ShareCardType.item,
       title: name,
@@ -286,7 +284,8 @@ class ShareCardPayload {
 
     bool hasImage(WardrobeItem i) =>
         (i.imageStoragePath != null && i.imageStoragePath!.isNotEmpty) ||
-        (i.thumbnailStoragePath != null && i.thumbnailStoragePath!.isNotEmpty) ||
+        (i.thumbnailStoragePath != null &&
+            i.thumbnailStoragePath!.isNotEmpty) ||
         (i.imageUrl != null && i.imageUrl!.isNotEmpty) ||
         (i.imageLocalPath != null && i.imageLocalPath!.isNotEmpty);
 

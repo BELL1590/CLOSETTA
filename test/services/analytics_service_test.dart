@@ -9,8 +9,7 @@ void main() {
     expect(kAnalyticsEnabled, isFalse);
   });
 
-  test('logEvent は no-op で例外を投げず完了する（Edge Functionを呼ばない）',
-      () async {
+  test('logEvent は no-op で例外を投げず完了する（Edge Functionを呼ばない）', () async {
     // flag false のため SupabaseClient へ触れず即 return（未初期化でも安全）
     await expectLater(
       AnalyticsRepository().logEvent('app_open', const {}),
@@ -21,8 +20,7 @@ void main() {
   test('AnalyticsService.log は app_open を呼んでも例外を投げない', () {
     final svc = AnalyticsService(AnalyticsRepository());
     expect(() => svc.log(AppEvents.appOpen), returnsNormally);
-    expect(
-        () => svc.log('item_added', properties: {'main_category': 'トップス'}),
+    expect(() => svc.log('item_added', properties: {'main_category': 'トップス'}),
         returnsNormally);
   });
 }

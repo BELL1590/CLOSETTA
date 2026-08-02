@@ -9,6 +9,7 @@ import '../../models/user_profile.dart';
 import '../../models/wardrobe_item.dart';
 import '../../models/weather_context.dart';
 import '../../models/weather_forecast.dart';
+import '../../models/wear_log.dart';
 
 /// モックモード用のデータ（Supabase 未接続でも UI が成立するように）
 ///
@@ -93,15 +94,23 @@ class MockData {
 
   // --- クローゼット（10点）---
   final List<WardrobeItem> _items = [
-    _item('m1', '白ブラウス', 'トップス', 'シャツ', '白', price: 5900, wear: 8, commute: true),
-    _item('m2', '黒パンツ', 'ボトムス', 'パンツ', '黒', price: 7900, wear: 12, commute: true),
-    _item('m3', 'ベージュカーディガン', 'アウター', 'カーディガン', 'ベージュ', price: 6500, wear: 5, warm: true),
-    _item('m4', 'ネイビージャケット', 'アウター', 'ジャケット', 'ネイビー', price: 14800, wear: 3, commute: true),
+    _item('m1', '白ブラウス', 'トップス', 'シャツ', '白',
+        price: 5900, wear: 8, commute: true),
+    _item('m2', '黒パンツ', 'ボトムス', 'パンツ', '黒',
+        price: 7900, wear: 12, commute: true),
+    _item('m3', 'ベージュカーディガン', 'アウター', 'カーディガン', 'ベージュ',
+        price: 6500, wear: 5, warm: true),
+    _item('m4', 'ネイビージャケット', 'アウター', 'ジャケット', 'ネイビー',
+        price: 14800, wear: 3, commute: true),
     _item('m5', '白スニーカー', '靴', 'スニーカー', '白', price: 8900, wear: 20),
-    _item('m6', 'レインシューズ', '靴', 'レインシューズ', '黒', price: 6900, wear: 2, waterproof: true),
-    _item('m7', '黒トートバッグ', 'バッグ', 'トート', '黒', price: 9800, wear: 30, commute: true),
-    _item('m8', '折りたたみ傘', '雨具', '折りたたみ傘', 'グレー', price: 2500, wear: 6, waterproof: true),
-    _item('m9', 'マフラー', '防寒具', 'マフラー', 'キャメル', price: 3900, wear: 0, warm: true),
+    _item('m6', 'レインシューズ', '靴', 'レインシューズ', '黒',
+        price: 6900, wear: 2, waterproof: true),
+    _item('m7', '黒トートバッグ', 'バッグ', 'トート', '黒',
+        price: 9800, wear: 30, commute: true),
+    _item('m8', '折りたたみ傘', '雨具', '折りたたみ傘', 'グレー',
+        price: 2500, wear: 6, waterproof: true),
+    _item('m9', 'マフラー', '防寒具', 'マフラー', 'キャメル',
+        price: 3900, wear: 0, warm: true),
     _item('m10', '日傘', '小物', '日傘', 'オフホワイト', price: 4200, wear: 4, uv: true),
   ];
 
@@ -154,12 +163,10 @@ class MockData {
   UsageSummary get usageSummary {
     final premium = user.isPremium;
     final limits = premium ? UsageLimits.premium : UsageLimits.free;
-    final imageCount =
-        _items.where((i) => i.imageStoragePath != null).length;
+    final imageCount = _items.where((i) => i.imageStoragePath != null).length;
     final storageBytes = _items.fold<int>(
       0,
-      (sum, i) =>
-          sum + (i.imageSizeBytes ?? 0) + (i.thumbnailSizeBytes ?? 0),
+      (sum, i) => sum + (i.imageSizeBytes ?? 0) + (i.thumbnailSizeBytes ?? 0),
     );
     return UsageSummary(
       itemCount: _items.length,
@@ -198,6 +205,40 @@ class MockData {
     final i = _items.indexWhere((e) => e.id == id);
     if (i < 0) return;
     _items[i] = _items[i].clearImageFields();
+  }
+
+  // --- 着用記録（記録タブのモック表示・UI-1）---
+  final List<WearLog> _wearLogs = [
+    WearLog(
+      id: 'wl1',
+      userId: 'mock-user',
+      wornDate: DateTime.now().subtract(const Duration(days: 1)),
+      memo: '通勤。夕方から少し肌寒かった',
+      itemIds: const ['m1', 'm2', 'm5'],
+    ),
+    WearLog(
+      id: 'wl2',
+      userId: 'mock-user',
+      wornDate: DateTime.now().subtract(const Duration(days: 3)),
+      itemIds: const ['m3', 'm2', 'm7'],
+    ),
+  ];
+
+  List<WearLog> get wearLogs => List.unmodifiable(_wearLogs);
+
+  /// モックでの着用記録追加（記録タブに即反映する）。
+  void addWearLog(WearLog log) {
+    _wearLogs.insert(
+      0,
+      WearLog(
+        id: 'wl${DateTime.now().millisecondsSinceEpoch}',
+        userId: user.id,
+        outfitId: log.outfitId,
+        wornDate: log.wornDate,
+        memo: log.memo,
+        itemIds: log.itemIds,
+      ),
+    );
   }
 
   // --- 購入予定メモ ---
@@ -278,10 +319,14 @@ class MockData {
         outfitTitle: '雨の日のきれいめ通勤コーデ',
         weatherSummary: '今日は雨予報で、降水確率が60%あります。',
         items: [
-          AiOutfitItem(itemId: 'm1', role: 'トップス', reason: '白で清潔感があり、通勤向けに使いやすいため'),
-          AiOutfitItem(itemId: 'm2', role: 'ボトムス', reason: '黒できれいめにまとまり、汚れも目立ちにくいため'),
-          AiOutfitItem(itemId: 'm4', role: 'アウター', reason: 'ネイビーで通勤らしく、きちんと感が出るため'),
-          AiOutfitItem(itemId: 'm6', role: '靴', reason: '雨でも濡れにくいレインシューズを優先しました'),
+          AiOutfitItem(
+              itemId: 'm1', role: 'トップス', reason: '白で清潔感があり、通勤向けに使いやすいため'),
+          AiOutfitItem(
+              itemId: 'm2', role: 'ボトムス', reason: '黒できれいめにまとまり、汚れも目立ちにくいため'),
+          AiOutfitItem(
+              itemId: 'm4', role: 'アウター', reason: 'ネイビーで通勤らしく、きちんと感が出るため'),
+          AiOutfitItem(
+              itemId: 'm6', role: '靴', reason: '雨でも濡れにくいレインシューズを優先しました'),
           AiOutfitItem(itemId: 'm8', role: '雨具', reason: '折りたたみ傘で急な雨にも対応できます'),
           AiOutfitItem(itemId: 'm7', role: 'バッグ', reason: '黒トートで荷物が多い通勤日も安心です'),
         ],

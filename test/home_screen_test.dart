@@ -2,20 +2,22 @@ import 'dart:async';
 
 import 'package:closetta/app.dart';
 import 'package:closetta/core/providers.dart';
+import 'package:closetta/core/theme/closetta_brand.dart';
 import 'package:closetta/data/models/credit_balance.dart';
-import 'package:closetta/data/models/weather_context.dart';
-import 'package:closetta/features/ai_outfit/screens/ai_outfit_screen.dart';
+import 'package:closetta/data/models/wardrobe_item.dart';
 import 'package:closetta/features/home/widgets/ad_banner_placeholder.dart';
 import 'package:closetta/features/home/widgets/ai_credit_chip.dart';
-import 'package:closetta/features/home/widgets/closet_summary_card.dart';
-import 'package:closetta/features/home/widgets/today_outfit_card.dart';
-import 'package:closetta/features/home/widgets/weather_card.dart';
+import 'package:closetta/features/home/widgets/home_header.dart';
+import 'package:closetta/features/home/widgets/my_closet_section.dart';
+import 'package:closetta/features/home/widgets/today_suggestion_card.dart';
+import 'package:closetta/shared/widgets/closetta_components.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_auth_repository.dart';
 
-/// Phase 5.18：Home UI整理・下部バナー広告枠。
+/// Phase UI-1 §5・§11：固定デザインのホーム画面。
 Future<void> _pumpHome(WidgetTester tester,
     {List<Override> overrides = const []}) async {
   final container = ProviderContainer(overrides: [
@@ -31,61 +33,90 @@ Future<void> _pumpHome(WidgetTester tester,
   await tester.pumpAndSettle(const Duration(milliseconds: 200));
 }
 
+/// ホームは縦に長いので、下部（マイクローゼット）まで送ってから検証する。
+Future<void> _scrollToBottom(WidgetTester tester) async {
+  await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('主要要素が表示される（天気/CTA1つ/サマリー/QA4/広告枠）',
-      (tester) async {
+  testWidgets('主要要素が表示される（ヘッダー/今日のコーデ/マイクローゼット/広告枠）', (tester) async {
     await _pumpHome(tester);
 
-    // 天気カード
-    expect(find.byType(WeatherCard), findsOneWidget);
-    // メインCTAは1つだけ
-    expect(find.byType(TodayOutfitCard), findsOneWidget);
-    expect(find.text('今日のコーデを作る'), findsOneWidget);
-    // サマリーカード3つ
-    expect(find.byType(ClosetSummaryCard), findsOneWidget);
-    expect(find.text('登録アイテム'), findsOneWidget);
-    expect(find.text('小物'), findsOneWidget);
-    expect(find.text('未着用'), findsOneWidget);
-    // クイックアクション3つ（共有カードは Phase 5.36 で文脈的導線へ移行）
-    expect(find.text('服を追加'), findsOneWidget);
-    expect(find.text('小物を追加'), findsOneWidget);
-    expect(find.text('着用記録'), findsOneWidget);
-    expect(find.text('共有カード'), findsNothing);
-    // バナー広告枠
-    expect(find.byType(AdBannerPlaceholder), findsOneWidget);
-    expect(find.text('広告スペース'), findsOneWidget);
-    // 右上のAIクレジットチップ（1つだけ）
+    // ヘッダー（AppBar ではなく背景と地続き）
+    expect(find.byType(HomeHeader), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byType(ClosettaWeatherChip), findsOneWidget);
+    // 今日のコーデ（AI提案チップ・保存/別の提案）
+    expect(find.byType(TodaySuggestionCard), findsOneWidget);
+    expect(find.text('今日のコーデ'), findsOneWidget);
+    expect(find.text('AI提案'), findsOneWidget);
+    expect(find.text('別の提案'), findsOneWidget);
+    // AIクレジットチップ（1つだけ）
     expect(find.byType(AiCreditChip), findsOneWidget);
     expect(find.text('AI 5回'), findsOneWidget);
-    expect(find.textContaining('回'), findsOneWidget); // クレジット表示は1箇所
+    // バナー広告枠（スクロールしない固定位置）
+    expect(find.byType(AdBannerPlaceholder), findsOneWidget);
+    // マイクローゼット（下部までスクロールして確認）
+    await _scrollToBottom(tester);
+    expect(find.byType(MyClosetSection), findsOneWidget);
+    expect(find.text('マイクローゼット'), findsOneWidget);
+    expect(find.text('すべて見る'), findsOneWidget);
   });
 
-  testWidgets('「今日のコーデを作る」タップで AiOutfitScreen に遷移し生成前UIが出る',
-      (tester) async {
+  testWidgets('固定ブランド配色が適用されている（背景・テーマ）', (tester) async {
     await _pumpHome(tester);
 
-    await tester.tap(find.text('今日のコーデを作る'));
-    await tester.pumpAndSettle();
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.light);
+    expect(app.theme?.scaffoldBackgroundColor, ClosettaBrand.background);
+    expect(app.theme?.colorScheme.primary, ClosettaBrand.primary);
+    expect(app.darkTheme, isNull);
+  });
 
-    // /ai-outfit へ遷移し、生成前UI（シーン選択・提案ボタン）が表示される
-    expect(find.byType(AiOutfitScreen), findsOneWidget);
-    expect(find.text('今日のAIコーデ'), findsOneWidget);
-    expect(find.text('シーン'), findsOneWidget);
+  testWidgets('AI提案が無くてもクラッシュせず、提案ボタンが出る', (tester) async {
+    await _pumpHome(tester);
+
+    // 未生成なので保存ボタンではなく生成ボタンが出る
     expect(find.text('コーデを提案してもらう'), findsOneWidget);
-    // 生成前なので結果は出ていない
-    expect(find.text('もう1案'), findsNothing);
+    expect(find.text('この提案を保存'), findsNothing);
+    // 空枠のサムネイルは3つ
+    expect(find.byType(ClosettaItemThumbnail), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('AI未実装文言・重複CTA・Premium誘導が表示されない', (tester) async {
+  testWidgets('マイクローゼットにカテゴリ別件数が出る', (tester) async {
+    await _pumpHome(tester);
+    await _scrollToBottom(tester);
+
+    // モックは10件（トップス1/ボトムス1/アウター2/靴2/バッグ1/雨具1/防寒具1/小物1）
+    expect(find.text('すべて 10'), findsOneWidget);
+    expect(find.text('アウター 2'), findsOneWidget);
+    expect(find.text('靴 2'), findsOneWidget);
+  });
+
+  testWidgets('アイテム0件では空状態と登録導線が出る', (tester) async {
+    await _pumpHome(tester, overrides: [
+      allItemsProvider.overrideWith((ref) async => const <WardrobeItem>[]),
+    ]);
+    await _scrollToBottom(tester);
+
+    expect(find.text('まだアイテムがありません'), findsOneWidget);
+    expect(find.text('アイテムを登録する'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('常時表示の吹き出し・コーチマークを置かない（§7）', (tester) async {
     await _pumpHome(tester);
 
-    expect(find.text('今日の天気に合わせてコーデを作れます'), findsNothing);
-    expect(find.text('AIコーデを作る'), findsNothing);
-    expect(find.textContaining('AIが提案'), findsNothing);
-    expect(find.textContaining('Premiumで広告なし'), findsNothing);
-    expect(find.textContaining('AIクレジット'), findsNothing);
-    // CTA は重複しない
-    expect(find.text('今日のコーデを作る'), findsOneWidget);
+    expect(
+        find.byType(Tooltip).evaluate().where((e) {
+          final t = e.widget as Tooltip;
+          return t.triggerMode == TooltipTriggerMode.manual;
+        }),
+        isEmpty);
+    expect(find.textContaining('ここをタップ'), findsNothing);
+    expect(find.textContaining('まずは'), findsNothing);
   });
 
   testWidgets('AIクレジット loading 時も常に表示（AI --回）', (tester) async {
@@ -97,13 +128,11 @@ void main() {
     expect(find.byType(AiCreditChip), findsOneWidget);
     expect(find.text('AI --回'), findsOneWidget);
     // 他要素は壊れない
-    expect(find.byType(WeatherCard), findsOneWidget);
+    expect(find.byType(TodaySuggestionCard), findsOneWidget);
     expect(find.byType(AdBannerPlaceholder), findsOneWidget);
-    expect(find.text('今日のコーデを作る'), findsOneWidget);
   });
 
-  testWidgets('AIクレジット error 時も常に表示（AI --回・throwしない）',
-      (tester) async {
+  testWidgets('AIクレジット error 時も常に表示（AI --回・throwしない）', (tester) async {
     await _pumpHome(tester, overrides: [
       creditBalanceProvider.overrideWith((ref) async => throw Exception('x')),
     ]);
@@ -111,44 +140,33 @@ void main() {
     expect(find.byType(AiCreditChip), findsOneWidget);
     expect(find.text('AI --回'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    expect(find.byType(WeatherCard), findsOneWidget);
   });
 
-  testWidgets('天気取得失敗時もエラー表示カードが出る（WeatherCardは出ない）',
-      (tester) async {
+  testWidgets('天気取得失敗でもホームは崩れず、天気チップは案内を出す', (tester) async {
     await _pumpHome(tester, overrides: [
       todayWeatherProvider.overrideWith((ref) async => throw Exception('x')),
     ]);
 
-    expect(find.byType(WeatherUnavailableCard), findsOneWidget);
-    expect(find.textContaining('天気情報を取得できませんでした'), findsOneWidget);
-    expect(find.byType(WeatherCard), findsNothing);
-    // 他の主要要素は引き続き表示される
-    expect(find.byType(TodayOutfitCard), findsOneWidget);
-    expect(find.byType(AdBannerPlaceholder), findsOneWidget);
+    expect(find.text('天気を設定する'), findsOneWidget);
+    expect(find.byType(TodaySuggestionCard), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('天気取得中はローディングカード（天気情報を取得中です）が出る',
-      (tester) async {
-    final container = ProviderContainer(overrides: [
-      authRepositoryProvider
-          .overrideWithValue(FakeAuthRepository(loggedIn: true)),
-      // 完了しない Future でローディング状態を維持
-      todayWeatherProvider
-          .overrideWith((ref) => Completer<WeatherContext?>().future),
-    ]);
-    addTearDown(container.dispose);
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-          container: container, child: const ClosettaApp()),
-    );
-    // ルーター redirect（auth→home）を進める。loadingは settle しないため離散pump。
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
+  group('ヘッダーの文言生成', () {
+    test('日付・あいさつ・名前フォールバック', () {
+      expect(HomeHeader.dateLabel(DateTime(2026, 8, 2)), '8月2日（日）');
+      expect(HomeHeader.greeting(DateTime(2026, 8, 2, 8)), 'おはようございます');
+      expect(HomeHeader.greeting(DateTime(2026, 8, 2, 13)), 'こんにちは');
+      expect(HomeHeader.greeting(DateTime(2026, 8, 2, 20)), 'こんばんは');
+      expect(HomeHeader.greeting(DateTime(2026, 8, 2, 2)), 'こんばんは');
+      // 名前が未設定・空白のみでも崩さない
+      expect(HomeHeader.displayNameOf(null), 'あなた');
+      expect(HomeHeader.displayNameOf('   '), 'あなた');
+      expect(HomeHeader.displayNameOf('ベル'), 'ベル');
+    });
 
-    expect(find.text('天気情報を取得中です'), findsOneWidget);
-    expect(find.byType(WeatherCard), findsNothing);
+    test('天気が無いときは設定への案内文になる', () {
+      expect(HomeHeader.weatherLabel(null), '天気を設定する');
+    });
   });
 }

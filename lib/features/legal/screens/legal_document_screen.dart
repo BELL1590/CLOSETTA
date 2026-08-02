@@ -20,8 +20,7 @@ class LegalDocumentScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok) {
-      messenger.showSnackBar(
-          const SnackBar(content: Text('ページを開けませんでした')));
+      messenger.showSnackBar(const SnackBar(content: Text('ページを開けませんでした')));
     }
   }
 

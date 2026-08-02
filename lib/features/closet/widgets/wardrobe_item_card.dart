@@ -1,105 +1,123 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/providers.dart';
-import '../../../core/theme/app_colors.dart';
+
+import '../../../core/theme/closetta_brand.dart';
 import '../../../data/models/wardrobe_item.dart';
 import '../../../shared/widgets/wardrobe_image.dart';
 
-/// クローゼット一覧のアイテムカード
-class WardrobeItemCard extends ConsumerWidget {
+/// クローゼット一覧のアイテムカード（Phase UI-2 §9）。
+///
+/// 画像を主役にした白カード。複数選択・長押しは廃止し、
+/// カード全体タップで詳細画面へ遷移する。
+class WardrobeItemCard extends StatelessWidget {
   final WardrobeItem item;
   final VoidCallback onTap;
-  final VoidCallback? onLongPress;
-  final bool selectionMode;
-  final bool selected;
 
   const WardrobeItemCard({
     super.key,
     required this.item,
     required this.onTap,
-    this.onLongPress,
-    this.selectionMode = false,
-    this.selected = false,
   });
 
+  static const double radius = 20;
+
+  /// 画像領域の比率（おおよそ 4:5）。
+  static const double imageAspect = 4 / 5;
+
+  static const double _titleSize = 13;
+  static const double _subSize = 11;
+  static const double _verticalPadding = 10;
+
+  /// 文字領域の高さ（フォント拡大に追従させ、グリッドの行高計算に使う）。
+  /// 名前2行 + カテゴリ1行 + 補助情報1行 + 上下余白。
+  static double textBlockHeight(TextScaler scaler) {
+    final title = scaler.scale(_titleSize) * 1.25 * 2;
+    final sub = scaler.scale(_subSize) * 1.4 * 2;
+    return title + sub + 4 + _verticalPadding * 2;
+  }
+
+  String get _title => (item.itemName != null && item.itemName!.isNotEmpty)
+      ? item.itemName!
+      : item.mainCategory;
+
+  /// 補助情報は1つだけ（着用回数）。詰め込みすぎない。
+  String get _wearLabel => item.wearCount > 0 ? '着用${item.wearCount}回' : '未着用';
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = ref.watch(colorTokensProvider);
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                WardrobeImage(item: item, preferThumbnail: true),
-                if (selected)
-                  // 選択済み：枠線 + 薄いオーバーレイ
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      border:
-                          Border.all(color: colors.selectedBorder, width: 3),
-                      color: colors.selectedBackground.withValues(alpha: 0.65),
-                    ),
-                  ),
-                if (selectionMode)
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: _checkBadge(selected, colors.primary),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(item.itemName ?? item.mainCategory,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-          Row(
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(radius);
+
+    return Semantics(
+      button: true,
+      label: '$_title、${item.mainCategory}、$_wearLabel',
+      child: Material(
+        color: ClosettaBrand.surface,
+        borderRadius: borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // 画像（取得中・失敗・未設定はすべて WardrobeImage 側で
+              // カテゴリ別プレースホルダーへフォールバックする）。
+              // 高さはグリッド側で 4:5 になるよう行高を計算している。
               Expanded(
-                child: Text(
-                  [item.color, item.mainCategory]
-                      .where((e) => e != null && e.isNotEmpty)
-                      .join(' / '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      const TextStyle(color: AppColors.textSub, fontSize: 11),
+                child: ColoredBox(
+                  color: ClosettaBrand.secondarySurface,
+                  child: WardrobeImage(
+                    item: item,
+                    preferThumbnail: true,
+                    radius: 0,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    12, _verticalPadding, 12, _verticalPadding),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: _titleSize,
+                        height: 1.25,
+                        fontWeight: FontWeight.w700,
+                        color: ClosettaBrand.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.mainCategory,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: _subSize,
+                        height: 1.4,
+                        color: ClosettaBrand.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _wearLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: _subSize,
+                        height: 1.4,
+                        fontWeight: FontWeight.w600,
+                        color: ClosettaBrand.primary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          // v1では着用単価を一般ユーザーUIに表示しない（UI-7D 補正2）。着用回数のみ。
-          Text(
-            item.wearCount > 0 ? '着用${item.wearCount}回' : '未着用',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.primaryDark, fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _checkBadge(bool selected, Color accent) {
-    return Container(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: selected ? accent : Colors.white70,
-        border: Border.all(color: Colors.white, width: 1.5),
-      ),
-      padding: const EdgeInsets.all(2),
-      child: Icon(
-        selected ? Icons.check : Icons.circle_outlined,
-        size: 18,
-        color: selected ? Colors.white : AppColors.textSub,
+        ),
       ),
     );
   }

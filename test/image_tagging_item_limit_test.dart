@@ -1,12 +1,13 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/cross_platform.dart';
 
 /// Hotfix: AI画像入力補助の上限を「現在の登録アイテム数」連動にした退行防止。
 /// Edge Function のソース検査で仕様を固定する。
+///
+/// 改行を含むパターンを比較するため、読み込み時に LF へ正規化する。
 void main() {
-  final fn =
-      File('supabase/functions/ai-image-tagging/index.ts').readAsStringSync();
+  final fn = readSourceSync('supabase/functions/ai-image-tagging/index.ts');
 
   group('ai-image-tagging: アイテム数連動の上限判定', () {
     test('上限判定は wardrobe_items の現在件数（is_archived=false）で行う', () {

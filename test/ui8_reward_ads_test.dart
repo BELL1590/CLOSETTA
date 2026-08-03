@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:closetta/core/providers.dart';
 import 'package:closetta/core/theme/app_theme.dart';
@@ -15,6 +14,8 @@ import 'package:closetta/features/home/widgets/ad_banner_placeholder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/cross_platform.dart';
 
 /// Phase UI-8 §30 / §31：リワード広告の SSV 反映確認とバナー配置。
 
@@ -228,8 +229,8 @@ void main() {
   });
 
   group('リワード広告のソース検査（§17 / §30）', () {
-    final src = File('lib/features/ads/widgets/reward_ad_button.dart')
-        .readAsStringSync();
+    final src =
+        readSourceSync('lib/features/ads/widgets/reward_ad_button.dart');
 
     test('earned 直後に onRewarded を呼ばない（確認処理を挟む）', () {
       final earnedBlock =
@@ -301,12 +302,9 @@ void main() {
 
     test('バナーはホーム1か所だけ（新しい配置を増やさない）', () {
       final offenders = <String>[];
-      for (final f in Directory('lib')
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))) {
-        final src = f.readAsStringSync();
-        if (!src.contains('AdBannerSlot(')) continue;
+      // パス区切りは '/' に正規化済み（Windows の '\\' でも同じ判定になる）。
+      for (final f in dartSources('lib')) {
+        if (!f.source.contains('AdBannerSlot(')) continue;
         // 定義元とホーム画面のみ許可
         if (f.path.endsWith('ads/widgets/ad_banner_slot.dart')) continue;
         if (f.path.endsWith('home/screens/home_screen.dart')) continue;
@@ -316,22 +314,17 @@ void main() {
     });
 
     test('インタースティシャル広告・WebView を追加していない', () {
-      for (final f in Directory('lib')
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))) {
-        final src = f.readAsStringSync();
-        expect(src.contains('InterstitialAd'), isFalse, reason: f.path);
-        expect(src.contains('AppOpenAd'), isFalse, reason: f.path);
-        expect(src.contains('webview_flutter'), isFalse, reason: f.path);
-        expect(src.contains('WebViewWidget'), isFalse, reason: f.path);
+      for (final f in dartSources('lib')) {
+        expect(f.source.contains('InterstitialAd'), isFalse, reason: f.path);
+        expect(f.source.contains('AppOpenAd'), isFalse, reason: f.path);
+        expect(f.source.contains('webview_flutter'), isFalse, reason: f.path);
+        expect(f.source.contains('WebViewWidget'), isFalse, reason: f.path);
       }
     });
 
     test('課金完了画面に広告・購入CTAを置かない', () {
-      final src =
-          File('lib/features/billing/screens/premium_success_screen.dart')
-              .readAsStringSync();
+      final src = readSourceSync(
+          'lib/features/billing/screens/premium_success_screen.dart');
       expect(src.contains('RewardAdButton'), isFalse);
       expect(src.contains('AdBannerSlot'), isFalse);
       expect(src.contains('purchase'), isTrue); // enum の分岐のみ

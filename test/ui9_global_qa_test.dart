@@ -17,24 +17,66 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/cross_platform.dart';
 import 'support/fake_auth_repository.dart';
 
 /// Phase UI-9 §17 / §19 / §25 / §34：全画面QAのガードレール（ソース検査中心）。
-
-Iterable<File> _dartFiles(String dir) => Directory(dir)
-    .listSync(recursive: true)
-    .whereType<File>()
-    .where((f) => f.path.endsWith('.dart'));
+///
+/// ソース検査は OS に依存しないよう、改行を LF・パス区切りを `/` に
+/// 正規化してから比較する（[dartSources] / [readSourceSync]）。
 
 /// 行コメント（`//` 以降）を落としたコード部分だけを返す。
 String _codeOnly(String line) => line.split('//').first;
 
 void main() {
+  group('ソース検査のクロスプラットフォーム正規化', () {
+    test('改行コードを LF へ正規化する（CRLF / CR でも同じ結果）', () {
+      expect(normalizeNewlines('a\r\nb'), 'a\nb');
+      expect(normalizeNewlines('a\rb'), 'a\nb');
+      expect(normalizeNewlines('a\nb'), 'a\nb');
+      // 複数行パターンの照合が OS に依存しない
+      const pattern = 'revoke all on function\n  public.foo';
+      expect(
+          normalizeNewlines('revoke all on function\r\n  public.foo')
+              .contains(pattern),
+          isTrue);
+    });
+
+    test('パス区切りを / へ正規化する（Windows の \\ でも同じ結果）', () {
+      expect(posixPath(r'lib\core\constants\app_constants.dart'),
+          'lib/core/constants/app_constants.dart');
+      expect(posixPath('lib/core/constants/app_constants.dart'),
+          'lib/core/constants/app_constants.dart');
+      // 除外判定が OS に依存しない
+      expect(
+        posixPath(r'lib\core\constants\app_constants.dart')
+            .endsWith('core/constants/app_constants.dart'),
+        isTrue,
+      );
+    });
+
+    test('dartSources はパスを正規化し .dart のみを返す', () {
+      final sources = dartSources('lib').toList();
+      expect(sources, isNotEmpty);
+      for (final f in sources) {
+        expect(f.path.contains(r'\'), isFalse, reason: f.path);
+        expect(f.path.endsWith('.dart'), isTrue, reason: f.path);
+        expect(f.source.contains('\r'), isFalse, reason: f.path);
+      }
+      // 単一ソースの定義元を確実に見つけられる
+      expect(
+        sources
+            .any((f) => f.path.endsWith('core/constants/app_constants.dart')),
+        isTrue,
+      );
+    });
+  });
+
   group('旧テーマ・スキン分岐（§17）', () {
     test('実行時のテーマ分岐が0件', () {
       final violations = <String>[];
-      for (final f in _dartFiles('lib')) {
-        for (final (i, line) in f.readAsLinesSync().indexed) {
+      for (final f in dartSources('lib')) {
+        for (final (i, line) in f.source.split('\n').indexed) {
           final code = _codeOnly(line);
           for (final banned in [
             'isRose',
@@ -58,8 +100,8 @@ void main() {
       final violations = <String>[];
       final banned = RegExp(
           r"'[^'\n]*(テーマカラー|テーマを選|配色を選|色を変更|アクセントカラー|ダークモード|外観設定)[^'\n]*'");
-      for (final f in _dartFiles('lib')) {
-        for (final (i, line) in f.readAsLinesSync().indexed) {
+      for (final f in dartSources('lib')) {
+        for (final (i, line) in f.source.split('\n').indexed) {
           if (banned.hasMatch(_codeOnly(line))) {
             violations.add('${f.path}:${i + 1}');
           }
@@ -84,8 +126,8 @@ void main() {
       final violations = <String>[];
       // 文字列リテラル内で $e / $st をそのまま埋め込んでいないか。
       final rawException = RegExp(r'\$e[^a-zA-Z_{]|\$\{e\}|\$st[^a-zA-Z_]');
-      for (final f in _dartFiles('lib')) {
-        for (final (i, line) in f.readAsLinesSync().indexed) {
+      for (final f in dartSources('lib')) {
+        for (final (i, line) in f.source.split('\n').indexed) {
           final code = _codeOnly(line);
           if (!code.contains('debugPrint(') &&
               !code.contains('developer.log(')) {
@@ -102,8 +144,8 @@ void main() {
 
     test('storage path / token / メールをログへ出さない', () {
       final violations = <String>[];
-      for (final f in _dartFiles('lib')) {
-        for (final (i, line) in f.readAsLinesSync().indexed) {
+      for (final f in dartSources('lib')) {
+        for (final (i, line) in f.source.split('\n').indexed) {
           final code = _codeOnly(line);
           if (!code.contains('debugPrint(') &&
               !code.contains('developer.log(')) {
@@ -132,9 +174,8 @@ void main() {
       final violations = <String>[];
       final banned = RegExp(
           r"Text\(\s*'[^'\n]*(PostgrestException|FunctionException|SocketException|StackTrace|statusCode)");
-      for (final f in _dartFiles('lib')) {
-        final src = f.readAsStringSync();
-        if (banned.hasMatch(src)) violations.add(f.path);
+      for (final f in dartSources('lib')) {
+        if (banned.hasMatch(f.source)) violations.add(f.path);
       }
       expect(violations, isEmpty, reason: violations.join('\n'));
     });
@@ -142,19 +183,18 @@ void main() {
 
   group('禁止機能の不存在（§34）', () {
     test('WebView・インタースティシャル広告・GPS取得がない', () {
-      for (final f in _dartFiles('lib')) {
-        final src = f.readAsStringSync();
-        expect(src.contains('webview_flutter'), isFalse, reason: f.path);
-        expect(src.contains('WebViewWidget'), isFalse, reason: f.path);
-        expect(src.contains('InAppWebView'), isFalse, reason: f.path);
-        expect(src.contains('InterstitialAd'), isFalse, reason: f.path);
-        expect(src.contains('AppOpenAd'), isFalse, reason: f.path);
-        expect(src.contains('Geolocator'), isFalse, reason: f.path);
+      for (final f in dartSources('lib')) {
+        expect(f.source.contains('webview_flutter'), isFalse, reason: f.path);
+        expect(f.source.contains('WebViewWidget'), isFalse, reason: f.path);
+        expect(f.source.contains('InAppWebView'), isFalse, reason: f.path);
+        expect(f.source.contains('InterstitialAd'), isFalse, reason: f.path);
+        expect(f.source.contains('AppOpenAd'), isFalse, reason: f.path);
+        expect(f.source.contains('Geolocator'), isFalse, reason: f.path);
       }
     });
 
     test('依存関係に WebView / 位置情報パッケージがない', () {
-      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final pubspec = readSourceSync('pubspec.yaml');
       for (final banned in [
         'webview_flutter',
         'flutter_inappwebview',
@@ -167,9 +207,10 @@ void main() {
 
     test('バージョンをハードコードしていない（§26）', () {
       final violations = <String>[];
-      for (final f in _dartFiles('lib')) {
+      for (final f in dartSources('lib')) {
+        // 単一ソースの定義元だけを除外する（パスは '/' 区切りに正規化済み）。
         if (f.path.endsWith('core/constants/app_constants.dart')) continue;
-        for (final (i, line) in f.readAsLinesSync().indexed) {
+        for (final (i, line) in f.source.split('\n').indexed) {
           if (_codeOnly(line).contains("'1.0.0'") ||
               _codeOnly(line).contains("'v1.0.0'")) {
             violations.add('${f.path}:${i + 1}');
@@ -178,7 +219,7 @@ void main() {
       }
       expect(violations, isEmpty, reason: violations.join('\n'));
       // pubspec と単一ソースが一致していること。
-      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final pubspec = readSourceSync('pubspec.yaml');
       final match =
           RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)', multiLine: true)
               .firstMatch(pubspec);
@@ -267,7 +308,7 @@ void main() {
 
     test('認証 Deep Link スキームを維持している', () {
       final manifest =
-          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+          readSourceSync('android/app/src/main/AndroidManifest.xml');
       expect(manifest.contains('android:scheme="closetta"'), isTrue);
       expect(manifest.contains('android:host="auth-callback"'), isTrue);
     });
@@ -276,7 +317,7 @@ void main() {
   group('Android / iOS 設定（§26〜§28）', () {
     test('Android：通知アイコン・ラベル・権限が設定されている', () {
       final manifest =
-          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+          readSourceSync('android/app/src/main/AndroidManifest.xml');
       expect(manifest.contains('android:label="CLOSETTA"'), isTrue);
       expect(manifest.contains('POST_NOTIFICATIONS'), isTrue);
       expect(
@@ -293,8 +334,8 @@ void main() {
     });
 
     test('Android：ローカル通知も同じ small icon を使う', () {
-      final src = File('lib/domain/services/push/fcm_push_service.dart')
-          .readAsStringSync();
+      final src =
+          readSourceSync('lib/domain/services/push/fcm_push_service.dart');
       expect(src.contains("'ic_stat_closetta'"), isTrue);
       expect(
           src.contains("AndroidInitializationSettings('@mipmap/ic_launcher')"),
@@ -302,7 +343,7 @@ void main() {
     });
 
     test('iOS：必要な Info.plist キーがある', () {
-      final plist = File('ios/Runner/Info.plist').readAsStringSync();
+      final plist = readSourceSync('ios/Runner/Info.plist');
       for (final key in [
         'CFBundleDisplayName',
         'NSCameraUsageDescription',
@@ -314,8 +355,8 @@ void main() {
     });
 
     test('iOS：起動画面が固定オフホワイト（白のままにしない）', () {
-      final storyboard = File('ios/Runner/Base.lproj/LaunchScreen.storyboard')
-          .readAsStringSync();
+      final storyboard =
+          readSourceSync('ios/Runner/Base.lproj/LaunchScreen.storyboard');
       expect(storyboard.contains('red="1" green="1" blue="1"'), isFalse);
       expect(storyboard.contains('0.98039215686274506'), isTrue);
     });
@@ -325,7 +366,7 @@ void main() {
     test('RELEASE_READINESS_UI9.md があり、秘密値を含まない', () {
       final f = File('docs/RELEASE_READINESS_UI9.md');
       expect(f.existsSync(), isTrue);
-      final src = f.readAsStringSync();
+      final src = readSourceSync(f.path);
       for (final section in [
         'コード完了',
         '実機確認済み',

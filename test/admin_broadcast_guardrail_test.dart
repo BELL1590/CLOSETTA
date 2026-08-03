@@ -1,17 +1,19 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/cross_platform.dart';
 
 /// 管理者一斉配信（enqueue-admin-broadcast-notification）と送信基盤の
 /// セキュリティ・冪等性をソース検査で担保する。
+///
+/// 改行を含むパターンを比較するため、読み込み時に LF へ正規化する
+/// （Windows の CRLF チェックアウトでも同じ条件で検査する）。
 void main() {
-  final enqueue =
-      File('supabase/functions/enqueue-admin-broadcast-notification/index.ts')
-          .readAsStringSync();
-  final send = File('supabase/functions/send-notification-jobs/index.ts')
-      .readAsStringSync();
-  final sql = File('supabase/migrations/0026_notification_broadcasts.sql')
-      .readAsStringSync();
+  final enqueue = readSourceSync(
+      'supabase/functions/enqueue-admin-broadcast-notification/index.ts');
+  final send =
+      readSourceSync('supabase/functions/send-notification-jobs/index.ts');
+  final sql =
+      readSourceSync('supabase/migrations/0026_notification_broadcasts.sql');
 
   group('enqueue-admin-broadcast-notification', () {
     test('JWT本人特定 + admin再確認 / 非adminは403', () {

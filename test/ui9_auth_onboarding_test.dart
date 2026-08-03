@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:closetta/core/providers.dart';
 import 'package:closetta/core/router/route_names.dart';
 import 'package:closetta/core/theme/app_theme.dart';
@@ -19,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+
+import 'support/cross_platform.dart';
 
 /// Phase UI-9 §34：認証・Splash・オンボーディング。
 
@@ -222,8 +222,7 @@ void main() {
     });
 
     test('旧スキン分岐・旧配色が残っていない（ソース検査）', () {
-      final src =
-          File('lib/features/auth/screens/auth_screen.dart').readAsStringSync();
+      final src = readSourceSync('lib/features/auth/screens/auth_screen.dart');
       expect(src.contains('isRose'), isFalse);
       expect(src.contains('ColorTokens'), isFalse);
       expect(src.contains('AppColors'), isFalse);
@@ -251,7 +250,7 @@ void main() {
         'lib/features/auth/screens/splash_screen.dart',
         'lib/shared/widgets/closetta_loading_screen.dart',
       ]) {
-        final src = File(path).readAsStringSync();
+        final src = readSourceSync(path);
         expect(src.contains('テーマカラー連動'), isFalse, reason: path);
         expect(src.contains('colorTokensProvider'), isFalse, reason: path);
       }
@@ -259,20 +258,20 @@ void main() {
 
     test('ネイティブ起動画面が固定オフホワイトになっている（§9）', () {
       final colors =
-          File('android/app/src/main/res/values/colors.xml').readAsStringSync();
+          readSourceSync('android/app/src/main/res/values/colors.xml');
       expect(colors.contains('#FAF7F5'), isTrue);
       for (final path in [
         'android/app/src/main/res/drawable/launch_background.xml',
         'android/app/src/main/res/drawable-v21/launch_background.xml',
       ]) {
-        final src = File(path).readAsStringSync();
+        final src = readSourceSync(path);
         expect(src.contains('@color/closetta_background'), isTrue,
             reason: path);
         expect(src.contains('@android:color/white'), isFalse, reason: path);
       }
       // ダークモードでも黒背景にしない
-      final night = File('android/app/src/main/res/values-night/styles.xml')
-          .readAsStringSync();
+      final night =
+          readSourceSync('android/app/src/main/res/values-night/styles.xml');
       expect(night.contains('Theme.Black.NoTitleBar'), isFalse);
     });
   });
@@ -434,8 +433,8 @@ void main() {
     });
 
     test('旧UI・危険なログが残っていない（ソース検査）', () {
-      final src = File('lib/features/onboarding/screens/onboarding_screen.dart')
-          .readAsStringSync();
+      final src = readSourceSync(
+          'lib/features/onboarding/screens/onboarding_screen.dart');
       // 実装での使用のみ禁止する（コメントでの言及は許容）。
       expect(src.contains('AppColors.'), isFalse);
       expect(src.contains('AppButton('), isFalse);

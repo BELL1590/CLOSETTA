@@ -1,0 +1,57 @@
+/// リポジトリ側の事実をまとめた定数。
+///
+/// Dashboard / System 画面に「モックの数字」を出さないための単一ソース。
+/// 値がリポジトリの実態とずれていないことは `tests/appMeta.test.ts` が
+/// `pubspec.yaml` と `supabase/migrations/` を直接読んで検証する。
+
+/// Flutter アプリの最新バージョン（`pubspec.yaml` の version の左辺）。
+export const FLUTTER_APP_VERSION = '1.0.0';
+
+/// 適用済み migration の最新番号（`supabase/migrations/` の最大連番）。
+export const LATEST_MIGRATION_NUMBER = '0028';
+
+/// 最新 migration のファイル名。
+export const LATEST_MIGRATION_FILE = '0028_ops_admin_rbac_audit.sql';
+
+/// Ops のビルドバージョン（package.json と揃える）。
+export const OPS_VERSION = '0.1.0';
+
+/// 後続 Phase の実装状態。System 画面で「未実装」を明示するために使う。
+export type FeatureStatus = 'available' | 'not_implemented';
+
+export type OpsFeature = {
+  key: string;
+  label: string;
+  status: FeatureStatus;
+  phase: string;
+};
+
+export const OPS_FEATURES: readonly OpsFeature[] = [
+  { key: 'dashboard', label: 'ダッシュボード', status: 'available', phase: 'OPS-1' },
+  { key: 'audit', label: '監査ログ', status: 'available', phase: 'OPS-1' },
+  { key: 'system', label: 'システム状態', status: 'available', phase: 'OPS-1' },
+  { key: 'faq', label: 'FAQ管理', status: 'not_implemented', phase: 'OPS-2' },
+  { key: 'tickets', label: '問い合わせ管理', status: 'not_implemented', phase: 'OPS-3' },
+  {
+    key: 'notifications',
+    label: '通知センター',
+    status: 'not_implemented',
+    phase: 'OPS-NOTIFY',
+  },
+  { key: 'incidents', label: 'インシデント', status: 'not_implemented', phase: '後続' },
+  { key: 'billing', label: '課金・返金', status: 'not_implemented', phase: '後続' },
+  { key: 'ai', label: 'AI Gateway', status: 'not_implemented', phase: '後続' },
+  { key: 'releases', label: 'リリース管理', status: 'not_implemented', phase: '後続' },
+  { key: 'settings', label: '管理者設定', status: 'not_implemented', phase: '後続' },
+] as const;
+
+/// 外部コンソール作業のため、コードでは完了扱いにできない項目。
+/// Dashboard に常時表示して「未確認のまま忘れる」ことを防ぐ。
+export const EXTERNAL_SETUP_ITEMS: readonly string[] = [
+  'Cloudflare Access（Ops ドメインの保護）',
+  'Ops のホスティング先と CSP / セキュリティヘッダ',
+  '本番 Supabase への migration 0028 適用',
+  '管理者アカウントへの TOTP 登録',
+  'admin_users への本番管理者行の投入と Role 割当',
+  'Break-glass アカウントの運用開始',
+] as const;

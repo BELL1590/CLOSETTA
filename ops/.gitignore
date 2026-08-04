@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# 環境変数（.env.example だけコミットする）
+.env
+.env.*
+!.env.example

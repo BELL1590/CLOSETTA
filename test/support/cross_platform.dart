@@ -25,11 +25,20 @@ List<String> readSourceLinesSync(String path) =>
     readSourceSync(path).split('\n');
 
 /// ディレクトリ配下の `.dart` ファイル（パス区切りは `/` に正規化済み）。
-Iterable<({String path, String source})> dartSources(String dir) sync* {
+Iterable<({String path, String source})> dartSources(String dir) =>
+    sourcesIn(dir, const {'.dart'});
+
+/// ディレクトリ配下の、指定拡張子のファイル（パス区切りは `/` に正規化済み）。
+///
+/// Dart 以外（Ops Web の `.ts` / `.tsx` など）もソース検査したい場合に使う。
+Iterable<({String path, String source})> sourcesIn(
+  String dir,
+  Set<String> extensions,
+) sync* {
   for (final entity in Directory(dir).listSync(recursive: true)) {
     if (entity is! File) continue;
     final path = posixPath(entity.path);
-    if (!path.endsWith('.dart')) continue;
+    if (!extensions.any(path.endsWith)) continue;
     yield (path: path, source: normalizeNewlines(entity.readAsStringSync()));
   }
 }

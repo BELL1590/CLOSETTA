@@ -26,6 +26,9 @@ import '../../features/purchase_memo/screens/purchase_memo_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
 import '../../features/billing/screens/paywall_screen.dart';
 import '../../features/billing/screens/premium_success_screen.dart';
+import '../../data/models/faq.dart';
+import '../../features/faq/screens/faq_detail_screen.dart';
+import '../../features/faq/screens/faq_list_screen.dart';
 import '../../features/legal/legal_content.dart';
 import '../../features/legal/screens/ai_data_usage_screen.dart';
 import '../../features/legal/screens/legal_consent_screen.dart';
@@ -185,6 +188,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteNames.aiDataUsage,
         parentNavigatorKey: _rootKey,
         builder: (_, __) => const AiDataUsageScreen(),
+      ),
+
+      // よくある質問（Phase OPS-2）。オフライン同梱 FAQ があるため
+      // 通信できなくても開ける。詳細は extra で記事を受け取る。
+      GoRoute(
+        path: RouteNames.faq,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const FaqListScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.faqDetail,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) {
+          final extra = state.extra;
+          // extra が無い場合（復元 state・不正遷移）は一覧へ戻す。
+          if (extra is! FaqArticle) return const FaqListScreen();
+          return FaqDetailScreen(article: extra);
+        },
       ),
 
       // 法務・問い合わせ（Phase PROD-5・認証前後どちらからも開ける）

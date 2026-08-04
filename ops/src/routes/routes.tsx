@@ -39,6 +39,31 @@ const BroadcastDetailPage = lazy(() =>
     default: m.BroadcastDetailPage,
   })),
 );
+const FaqOverviewPage = lazy(() =>
+  import('../features/faq/FaqOverviewPage').then((m) => ({
+    default: m.FaqOverviewPage,
+  })),
+);
+const FaqEditorPage = lazy(() =>
+  import('../features/faq/FaqEditorPage').then((m) => ({
+    default: m.FaqEditorPage,
+  })),
+);
+const FaqVersionsPage = lazy(() =>
+  import('../features/faq/FaqVersionsPage').then((m) => ({
+    default: m.FaqVersionsPage,
+  })),
+);
+const FaqCategoriesPage = lazy(() =>
+  import('../features/faq/FaqCategoriesPage').then((m) => ({
+    default: m.FaqCategoriesPage,
+  })),
+);
+const FaqFeedbackPage = lazy(() =>
+  import('../features/faq/FaqFeedbackPage').then((m) => ({
+    default: m.FaqFeedbackPage,
+  })),
+);
 
 function Lazy({ children }: { children: React.ReactNode }) {
   return (
@@ -65,13 +90,6 @@ type FuturePage = {
 /// 後続 Phase 用 Route。Permission は既に定義済みだが、Role へ割り当てて
 /// いない権限もあるため、権限が無ければ /unauthorized になる。
 const FUTURE_PAGES: readonly FuturePage[] = [
-  {
-    path: '/faq',
-    title: 'FAQ管理',
-    phase: 'OPS-2',
-    permission: 'faq.read',
-    description: 'FAQ の登録・公開と、アプリ内 FAQ への配信を扱う予定です。',
-  },
   {
     path: '/tickets',
     title: '問い合わせ管理',
@@ -191,6 +209,72 @@ export function AppRoutes() {
             <RouteGuard permission="notification.read">
               <Lazy>
                 <BroadcastDetailPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+
+        {/* FAQ CMS（OPS-2）。
+            閲覧は faq.read、作成・編集・公開は faq.write。
+            UI Guard は補助で、最終判定は RLS / security definer RPC が行う。
+            静的パス（/faq/new・/faq/categories・/faq/feedback）を
+            動的パス（/faq/:articleId）より先に置く。 */}
+        <Route
+          path="/faq"
+          element={
+            <RouteGuard permission="faq.read">
+              <Lazy>
+                <FaqOverviewPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/faq/new"
+          element={
+            <RouteGuard permission="faq.write">
+              <Lazy>
+                <FaqEditorPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/faq/categories"
+          element={
+            <RouteGuard permission="faq.read">
+              <Lazy>
+                <FaqCategoriesPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/faq/feedback"
+          element={
+            <RouteGuard permission="faq.read">
+              <Lazy>
+                <FaqFeedbackPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/faq/:articleId"
+          element={
+            <RouteGuard permission="faq.read">
+              <Lazy>
+                <FaqEditorPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/faq/:articleId/versions"
+          element={
+            <RouteGuard permission="faq.read">
+              <Lazy>
+                <FaqVersionsPage />
               </Lazy>
             </RouteGuard>
           }

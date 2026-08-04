@@ -34,6 +34,11 @@ class RouteNames {
   /// 課金完了画面（Phase UI-8 §13）。extra: PremiumSuccessSource
   static const String premiumSuccess = '/premium-success';
 
+  // よくある質問（Phase OPS-2）。詳細は extra で FaqArticle を渡す
+  // （任意 slug を URL から解決させない＝外部からの深い遷移を作らない）。
+  static const String faq = '/faq';
+  static const String faqDetail = '/faq/detail';
+
   // 法務・問い合わせ（Phase PROD-5）
   static const String legal = '/legal'; // extra: LegalDoc
   static const String contact = '/contact';

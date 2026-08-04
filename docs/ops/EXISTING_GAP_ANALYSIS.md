@@ -150,7 +150,7 @@ Ops はいずれにも書き込まない。
 
 | 機能 | 先に確保したもの |
 | --- | --- |
-| FAQ CMS（OPS-2） | Route `/faq`、Permission `faq.read` / `faq.write` |
+| ~~FAQ CMS（OPS-2）~~ | **実装済み**。`0031_ops_faq_cms.sql` + Ops `/faq` + Flutter FAQ + 同梱 FAQ。**本番適用は未実施** |
 | Ticket（OPS-3） | Route `/tickets`、`ticket.read` / `ticket.reply` |
 | 通知センター（OPS-NOTIFY） | Route `/notifications`、`notification.read` / `preview` / `send` |
 | Incident | Route `/incidents`、`incident.read` / `incident.write` |

@@ -139,7 +139,40 @@ Phase OPS-MIGRATE-ADMIN で `lib/features/admin/` と
 Backend（`admin_users` / `is_admin()` / RBAC / 監査ログ / 通知基盤 /
 Edge Functions）は Ops の土台として維持している。
 
-## 7. 今回作らなかったもの
+## 7. FAQ（OPS-2）
 
-FAQ / Ticket / Push 配信 UI / Incident / 返金実行 / AI Gateway 本体。
+FAQ は Ops で管理し、**公開 Snapshot だけ**をアプリへ配信する。
+
+```text
+[Ops /faq]  faq.read / faq.write（AAL2 必須）
+   │  security definer RPC のみ
+   ▼
+faq_categories / faq_articles / faq_article_versions
+   │  status = 'published' だけ
+   ▼
+faq_publication_snapshots ──▶ get-public-faq-snapshot（Verify JWT OFF）
+                                        │
+                                        ▼
+[Flutter]  Remote → 端末キャッシュ → 同梱 assets/faq/faq_snapshot_ja.json
+                                        │
+                                        ▼
+                              submit-faq-feedback ──▶ faq_feedback
+```
+
+- **アプリは管理テーブルを読まない**（Snapshot のみ）
+- draft / 未到達の予約 / archived / 管理者 ID / change_note は Snapshot に入らない
+- 本文は HTML・画像・外部リンクを禁止（DB の CHECK・Ops の入力検証・
+  アプリの Snapshot 検証の 3 層）
+- Remote 取得に失敗してもキャッシュか同梱 FAQ を表示し、問い合わせ導線を残す
+- 予約公開は `publish-scheduled-faq`（Cron 専用 Secret Header で保護）
+
+詳細は `OPS_FAQ_DATA_MODEL.md` / `OPS_FAQ_OPERATION.md`。
+
+**本番 migration 適用・Edge Function デプロイ・Cron 設定は未実施。**
+
+---
+
+## 8. まだ作っていないもの
+
+Ticket / Incident / 返金実行 / AI Gateway 本体 / リリース管理 / 管理者設定 UI。
 Route と Permission だけを先に確保し、画面は「未実装」表示のみとした。

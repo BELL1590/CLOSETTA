@@ -1,0 +1,511 @@
+{
+  "schemaVersion": 1,
+  "snapshotVersion": 0,
+  "generatedAt": "2026-08-04T00:00:00Z",
+  "locale": "ja",
+  "categories": [
+    {
+      "key": "getting_started",
+      "name": "はじめに",
+      "sortOrder": 10
+    },
+    {
+      "key": "account",
+      "name": "アカウント",
+      "sortOrder": 20
+    },
+    {
+      "key": "item_registration",
+      "name": "アイテム登録",
+      "sortOrder": 30
+    },
+    {
+      "key": "ai_features",
+      "name": "AI機能",
+      "sortOrder": 40
+    },
+    {
+      "key": "notifications",
+      "name": "通知",
+      "sortOrder": 50
+    },
+    {
+      "key": "premium_billing",
+      "name": "Premium・課金",
+      "sortOrder": 60
+    },
+    {
+      "key": "troubleshooting",
+      "name": "不具合・トラブル",
+      "sortOrder": 70
+    },
+    {
+      "key": "privacy_deletion",
+      "name": "プライバシー・退会",
+      "sortOrder": 80
+    }
+  ],
+  "articles": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "slug": "what-you-can-do",
+      "categoryKey": "getting_started",
+      "title": "CLOSETTAでできること",
+      "summary": "手持ちの服の管理、天気に合わせたAIコーデ提案、着用記録、購入予定メモが使えます。",
+      "bodyMarkdown": "CLOSETTAは、**手持ちのアイテムだけ**を使って毎日の服選びを助けるアプリです。\n\n## 主な機能\n\n- クローゼット管理（服・靴・バッグ・小物の登録）\n- 天気と気温を参考にしたAIコーデ提案\n- 着用記録\n- 購入予定メモ・買い物前チェック\n- コーデの共有カード作成\n\n## できないこと\n\n- 商品の販売・購入\n- 他の利用者との交流や売買\n- 顔写真をもとにした診断\n\nAIコーデ提案は、**登録済みのアイテムの中からのみ**組み合わせを作ります。",
+      "searchKeywords": [
+        "できること",
+        "機能",
+        "はじめて",
+        "使い方"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 10,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "slug": "otp-not-received",
+      "categoryKey": "account",
+      "title": "認証コードが届きません",
+      "summary": "迷惑メールフォルダと入力したメールアドレスをご確認ください。",
+      "bodyMarkdown": "メールで届く6桁の認証コードが確認できない場合、次の順にお試しください。\n\n1. 迷惑メール・プロモーションフォルダを確認する\n2. 入力したメールアドレスに誤りがないか確認する\n3. 数分待ってから、もう一度コードを送信する\n4. 通信環境の良い場所で再度お試しになる\n\nそれでも届かない場合は、別の方法（Googleログイン・Appleでサインイン）もご利用いただけます。\n\n改善しない場合は、お問い合わせからご連絡ください。",
+      "searchKeywords": [
+        "OTP",
+        "認証コード",
+        "メール",
+        "ログインできない",
+        "届かない"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 10,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "slug": "google-signin-failed",
+      "categoryKey": "account",
+      "title": "Googleでログインできません",
+      "summary": "端末のGoogleアカウント設定と通信環境をご確認ください。",
+      "bodyMarkdown": "Googleでのログインがうまくいかない場合、次をご確認ください。\n\n- 端末にGoogleアカウントが設定されているか\n- 通信環境が安定しているか\n- 途中でキャンセルしていないか\n- アプリを最新版に更新しているか\n\n一度アプリを完全に終了してから、もう一度お試しください。\n\n解決しない場合は、メールアドレスでのログインもご利用いただけます。",
+      "searchKeywords": [
+        "Google",
+        "ログイン",
+        "サインイン",
+        "エラー"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 20,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "slug": "cannot-select-photo",
+      "categoryKey": "item_registration",
+      "title": "写真を選べません",
+      "summary": "写真へのアクセス許可をご確認ください。",
+      "bodyMarkdown": "写真を選べない場合は、端末の設定でCLOSETTAに写真へのアクセスが許可されているかご確認ください。\n\n## 確認する場所\n\n- iOS: 設定 → CLOSETTA → 写真\n- Android: 設定 → アプリ → CLOSETTA → 権限 → 写真と動画\n\n「選択した写真のみ」を許可している場合は、対象の写真が含まれているかもご確認ください。\n\n設定を変更したあとは、アプリを再起動してください。",
+      "searchKeywords": [
+        "写真",
+        "フォトライブラリ",
+        "権限",
+        "選べない"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 10,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "slug": "cannot-use-camera",
+      "categoryKey": "item_registration",
+      "title": "カメラを利用できません",
+      "summary": "カメラへのアクセス許可をご確認ください。",
+      "bodyMarkdown": "カメラが起動しない場合は、端末の設定でCLOSETTAにカメラの利用が許可されているかご確認ください。\n\n## 確認する場所\n\n- iOS: 設定 → CLOSETTA → カメラ\n- Android: 設定 → アプリ → CLOSETTA → 権限 → カメラ\n\n他のアプリがカメラを使用中の場合も起動できないことがあります。\n他のアプリを終了してからお試しください。",
+      "searchKeywords": [
+        "カメラ",
+        "撮影",
+        "権限",
+        "起動しない"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 20,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "slug": "how-to-register-item",
+      "categoryKey": "item_registration",
+      "title": "アイテムを登録する方法",
+      "summary": "クローゼットタブの追加ボタンから、写真・カテゴリ・金額などを登録できます。",
+      "bodyMarkdown": "アイテムは次の手順で登録します。\n\n1. クローゼットタブを開く\n2. 追加ボタンを押す\n3. 写真を撮影するか、ライブラリから選ぶ\n4. カテゴリ・色・季節などを設定する\n5. 購入金額を入力する（任意）\n6. 保存する\n\n購入金額を入れておくと、着用記録と合わせて活用状況を振り返れます。\n\n写真は登録用に再変換して保存され、**撮影場所などの位置情報は残りません**。",
+      "searchKeywords": [
+        "登録",
+        "アイテム",
+        "追加",
+        "服",
+        "方法"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 30,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "slug": "ai-image-tagging",
+      "categoryKey": "ai_features",
+      "title": "AI画像入力補助について",
+      "summary": "写真からカテゴリや色の候補を提案し、入力の手間を減らす機能です。",
+      "bodyMarkdown": "AI画像入力補助は、登録する写真をもとに**カテゴリや色などの候補**を提案する機能です。\n\n- 提案された内容は、保存前に自由に修正できます\n- 提案が正しくない場合は、そのまま手入力していただけます\n- 服・小物の記録が目的で、人物の判定は行いません\n\nAIの処理はサーバー側で行われます。詳しくは設定の「AI機能とデータ利用」をご覧ください。",
+      "searchKeywords": [
+        "AI",
+        "画像",
+        "タグ",
+        "自動入力",
+        "補助"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 10,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "slug": "how-to-create-outfit",
+      "categoryKey": "ai_features",
+      "title": "AIコーデを作成する方法",
+      "summary": "提案タブから、天気を参考にしたコーデをAIが作成します。",
+      "bodyMarkdown": "AIコーデは次の手順で作成します。\n\n1. 提案タブを開く\n2. コーデを作成するボタンを押す\n3. 提案されたコーデを確認する\n\n## 知っておいていただきたいこと\n\n- コーデは**登録済みのアイテムだけ**で作られます\n- アイテムが少ないと提案の幅が狭くなります\n- 地域を設定すると、その日の天気や気温を参考にします\n\n気に入ったコーデは、そのまま着用記録に残せます。",
+      "searchKeywords": [
+        "AI",
+        "コーデ",
+        "提案",
+        "作成",
+        "方法"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 20,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "slug": "ai-usage-limit",
+      "categoryKey": "ai_features",
+      "title": "AIの利用回数と上限について",
+      "summary": "プランごとに1日の利用回数の上限があります。",
+      "bodyMarkdown": "AI機能には利用回数の上限があります。\n\n- 無料プランでは1日あたりの回数に上限があります\n- Premiumでは無料プランより多くご利用いただけます\n- 上限に達した場合は、翌日に回復します\n\n現在の残り回数はホーム画面と提案画面で確認できます。\n\n上限に達したときは、時間をおいてからお試しください。",
+      "searchKeywords": [
+        "AI",
+        "回数",
+        "上限",
+        "クレジット",
+        "使えない"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 30,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "slug": "push-not-received",
+      "categoryKey": "notifications",
+      "title": "通知が届きません",
+      "summary": "端末の通知許可とアプリ内の通知設定をご確認ください。",
+      "bodyMarkdown": "通知が届かない場合、次の順にご確認ください。\n\n1. アプリの設定 → 通知 で、受け取りたい通知がオンになっているか\n2. 端末の設定でCLOSETTAの通知が許可されているか\n3. 端末がマナーモード・集中モードになっていないか\n4. 通信環境が安定しているか\n\n## 確認する場所\n\n- iOS: 設定 → 通知 → CLOSETTA\n- Android: 設定 → アプリ → CLOSETTA → 通知\n\n設定を変更したあとは、アプリを再起動してください。",
+      "searchKeywords": [
+        "通知",
+        "プッシュ",
+        "届かない",
+        "リマインダー"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 10,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000011",
+      "slug": "stop-announcements",
+      "categoryKey": "notifications",
+      "title": "運営からのお知らせを止めたい",
+      "summary": "設定 → 通知 から、お知らせの受信だけをオフにできます。",
+      "bodyMarkdown": "運営からのお知らせは、他の通知と分けてオフにできます。\n\n1. 設定を開く\n2. 通知を開く\n3. 「運営からのお知らせ」をオフにする\n\nリマインダーなど他の通知はそのままご利用いただけます。\n\nすべての通知を止めたい場合は、通知の一括設定をオフにしてください。",
+      "searchKeywords": [
+        "お知らせ",
+        "通知",
+        "停止",
+        "オフ",
+        "運営"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 20,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000012",
+      "slug": "premium-benefits",
+      "categoryKey": "premium_billing",
+      "title": "Premiumでできること",
+      "summary": "AI機能の利用回数が増え、広告表示が変わります。",
+      "bodyMarkdown": "Premiumにご加入いただくと、無料プランより多くの機能をご利用いただけます。\n\n- AI機能の利用回数が増えます\n- 広告の表示が変わります\n\n最新の内容と価格は、アプリ内のPremium紹介画面でご確認ください。\nプランの内容は変更される場合があります。",
+      "searchKeywords": [
+        "Premium",
+        "プレミアム",
+        "有料",
+        "課金",
+        "違い"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 10,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000013",
+      "slug": "restore-purchase",
+      "categoryKey": "premium_billing",
+      "title": "購入を復元したい",
+      "summary": "Premium紹介画面の「購入を復元」からお試しください。",
+      "bodyMarkdown": "機種変更や再インストールのあとにPremiumが反映されない場合は、購入の復元をお試しください。\n\n1. Premium紹介画面を開く\n2. 「購入を復元」を選ぶ\n3. 反映されるまで少し待つ\n\n## うまくいかないとき\n\n- 購入時と**同じApple ID / Googleアカウント**でログインしているかご確認ください\n- 通信環境の良い場所でお試しください\n\nしばらくしても反映されない場合は、お問い合わせからご連絡ください。",
+      "searchKeywords": [
+        "復元",
+        "購入",
+        "Premium",
+        "機種変更",
+        "反映されない"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 20,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000014",
+      "slug": "cancel-premium",
+      "categoryKey": "premium_billing",
+      "title": "Premiumを解約したい",
+      "summary": "解約はApp Store / Google Playの定期購入設定から行います。",
+      "bodyMarkdown": "Premiumの解約は、アプリ内ではなく**ストアの定期購入設定**から行います。\n\n## iPhone / iPad\n\n設定 → ご自身の名前 → サブスクリプション → CLOSETTA → 解約\n\n## Android\n\nGoogle Play → メニュー → 定期購入 → CLOSETTA → 定期購入を解約\n\n解約後も、購入済みの期間が終わるまではPremiumをご利用いただけます。",
+      "searchKeywords": [
+        "解約",
+        "キャンセル",
+        "定期購入",
+        "サブスク",
+        "やめたい"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 30,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000015",
+      "slug": "about-refund",
+      "categoryKey": "premium_billing",
+      "title": "返金について",
+      "summary": "返金の可否はApp Store / Google Playの規約に基づき、各ストアが判断します。",
+      "bodyMarkdown": "お支払いはApp StoreまたはGoogle Playを通じて行われます。\n\nそのため、返金のお申し込みとご判断は**各ストア**が行います。\nCLOSETTAでは返金可否をお約束できません。\n\n## 申請先\n\n- iPhone / iPad: Appleのサポートページ（報告する問題）から申請します\n- Android: Google Playのヘルプから申請します\n\nご不明な点は、お問い合わせからご連絡ください。",
+      "searchKeywords": [
+        "返金",
+        "払い戻し",
+        "キャンセル",
+        "課金"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 40,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000016",
+      "slug": "delete-account",
+      "categoryKey": "privacy_deletion",
+      "title": "アカウントを削除したい",
+      "summary": "設定の一番下から削除できます。削除すると元に戻せません。",
+      "bodyMarkdown": "アカウントの削除は次の手順で行います。\n\n1. 設定を開く\n2. 一番下の「アカウントを削除」を選ぶ\n3. 内容を確認して、2段階の確認を進める\n\n## ご注意\n\n- 登録したアイテム・記録・コーデは**すべて削除**されます\n- 削除後に元に戻すことはできません\n- Premiumにご加入中の場合は、**先にストアで解約**してください\n  （アカウント削除では定期購入は解約されません）",
+      "searchKeywords": [
+        "削除",
+        "退会",
+        "アカウント",
+        "やめる"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 10,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000017",
+      "slug": "data-handling",
+      "categoryKey": "privacy_deletion",
+      "title": "画像とAIデータの取り扱い",
+      "summary": "画像は服・小物の記録用途のみに使い、位置情報は保存しません。",
+      "bodyMarkdown": "CLOSETTAでお預かりするデータの扱いは次のとおりです。\n\n- 画像は**服・小物の記録用途のみ**に利用します\n- 写真は登録時に再変換され、**撮影場所などの位置情報は保存しません**\n- 顔写真をもとにした診断は行いません\n\nAIの利用範囲は、設定の「AI機能とデータ利用」で詳しくご確認いただけます。\n詳細はプライバシーポリシーをご覧ください。",
+      "searchKeywords": [
+        "プライバシー",
+        "画像",
+        "データ",
+        "AI",
+        "位置情報"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 20,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000018",
+      "slug": "report-a-problem",
+      "categoryKey": "troubleshooting",
+      "title": "不具合を報告したい",
+      "summary": "お問い合わせからご連絡ください。状況を書いていただけると助かります。",
+      "bodyMarkdown": "不具合にお気づきの場合は、お問い合わせからご連絡ください。\n\n## お知らせいただけると助かる内容\n\n- どの画面で起きたか\n- どの操作をしたときに起きたか\n- いつ頃から起きているか\n- ご利用の端末とOSのバージョン\n\nアプリ名とバージョン、OSは自動で本文に入ります（送信前に編集できます）。\n**パスワードなどの秘密の情報は送らないでください。**\n\n一度アプリを再起動すると解消する場合もあります。",
+      "searchKeywords": [
+        "不具合",
+        "バグ",
+        "報告",
+        "問い合わせ",
+        "エラー"
+      ],
+      "platforms": [
+        "all"
+      ],
+      "plans": [
+        "all"
+      ],
+      "minAppVersion": null,
+      "maxAppVersion": null,
+      "sortOrder": 10,
+      "publishedVersion": 1,
+      "updatedAt": "2026-08-04T00:00:00Z"
+    }
+  ]
+}

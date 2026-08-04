@@ -22,6 +22,7 @@ import '../widgets/usage_summary_card.dart';
 
 /// 設定画面のテスト用キー（Phase UI-7）。
 class SettingsScreenKeys {
+  static const faqTile = Key('settingsFaqTile');
   const SettingsScreenKeys._();
 
   static const profileCard = Key('settingsProfileCard');
@@ -399,9 +400,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     title: 'サポート・アプリ情報',
                     children: [
                       SettingsTile(
+                        key: SettingsScreenKeys.faqTile,
+                        icon: Icons.help_outline,
+                        title: 'よくある質問',
+                        description: '使い方・トラブル・課金について',
+                        onTap: () => context.push(RouteNames.faq),
+                      ),
+                      SettingsTile(
                         icon: Icons.mail_outline,
                         title: 'お問い合わせ',
-                        description: 'ご不明点・不具合のご報告',
+                        description: 'FAQで解決しない場合はこちら',
                         onTap: () => context.push(RouteNames.contact),
                       ),
                       const SettingsTile(

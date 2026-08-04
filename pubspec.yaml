@@ -70,4 +70,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    # 同梱 FAQ（オフライン・通信失敗時のフォールバック・Phase OPS-2）
+    - assets/faq/
     - .env

@@ -73,6 +73,12 @@ npm run dev
 | `/dashboard` | `dashboard.read` | 実データの最低限表示 |
 | `/audit` | `audit.read` | 監査ログ（閲覧のみ・ページネーション・絞り込み） |
 | `/system` | `system.read` | 接続・ビルド・migration・実装状態 |
+| `/faq` | `faq.read` | FAQ管理（概要・記事一覧・Snapshot再生成） |
+| `/faq/new` | `faq.write` | FAQ記事の新規作成 |
+| `/faq/:id` | `faq.read` | FAQ記事の編集（保存・公開は `faq.write`） |
+| `/faq/:id/versions` | `faq.read` | Version履歴・差分・Rollback（`faq.write`） |
+| `/faq/categories` | `faq.read` | カテゴリ管理（編集は `faq.write`） |
+| `/faq/feedback` | `faq.read` | FAQ評価分析 |
 | `/notifications` | `notification.read` | 通知センター（概要・配信履歴） |
 | `/notifications/new` | `notification.send` | 新規配信（dryRun → テスト送信 → 確認 → 配信） |
 | `/notifications/:id` | `notification.read` | 配信詳細・キャンセル（`notification.send`） |
@@ -82,7 +88,7 @@ Route は Lazy Load で分割している（メイン Bundle を肥大化させ�
 
 後続 Phase 用（安全な「未実装」表示のみ・ダミーデータなし）:
 
-`/faq` `/tickets` `/incidents` `/billing` `/ai` `/releases` `/settings`
+`/tickets` `/incidents` `/billing` `/ai` `/releases` `/settings`
 
 ---
 
@@ -121,7 +127,16 @@ npm test
 | `tests/routeGuard.test.tsx` | 未ログイン / 非管理者 / AAL1 / 権限なしの遷移 |
 | `tests/dashboard.test.tsx` | 実データ表示、モック数値を出さないこと |
 | `tests/supabaseGuardrail.test.ts` | migration 0028 の権限設定を SQL から検査 |
+| `tests/faqContent.test.ts` | FAQ の Markdown 検証・差分・エラー変換 |
 
-**Phase OPS-NOTIFY（通知センター）のテストは未実施。**
-実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md` に列挙してある。
-運用手順は `../docs/ops/OPS_NOTIFY_OPERATION.md`。
+**Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）のテストは未実施。**
+実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md` と
+`../docs/ops/OPS_FAQ_TEST_PLAN.md` に列挙してある。
+
+運用手順:
+
+- 通知センター: `../docs/ops/OPS_NOTIFY_OPERATION.md`
+- FAQ CMS: `../docs/ops/OPS_FAQ_OPERATION.md` / `../docs/ops/OPS_FAQ_DATA_MODEL.md`
+
+**Supabase 本番適用・Edge Function デプロイ・Cron 設定は未実施。**
+コード実装完了と本番利用可能を混同しないこと。

@@ -33,6 +33,8 @@
 - アイテム登録・編集・詳細、AIコーデ、着用記録、購入予定メモ、共有カード。
 - 設定とその子画面（プロフィール / 通知 / AI機能とデータ利用）。
 - 法務（利用規約・プライバシー・特商法）、お問い合わせ、必須同意。
+- よくある質問（FAQ 一覧・検索・詳細・評価）。同梱 FAQ 18 記事で
+  オフラインでも表示できる。お問い合わせ画面は FAQ の最終導線として維持。
 - Paywall、課金完了画面、リワード広告、ホームのバナー広告枠。
 
 ### 安全側の実装
@@ -43,6 +45,10 @@
 - 課金は RevenueCat 成功だけで完了とせず、Supabase の `plan` 反映を確認してから完了画面へ。
 - 退会は2段階確認 → Edge Function（クライアントから user ID を渡さない）。
 - Push Deep Link は allowlist（home / wear-log / closet / settings）のみ。
+- FAQ 本文は HTML・画像・外部リンクを描画しない（許可した Markdown のみ）。
+  Remote 取得に失敗しても同梱 FAQ を表示し、問い合わせ導線を必ず残す。
+- 管理機能は Flutter から撤去し、CLOSETTA Ops Web へ一本化
+  （Phase OPS-MIGRATE-ADMIN）。
 
 ### Android
 
@@ -133,6 +139,11 @@
 - 本番プロジェクトの Edge Functions デプロイと環境変数。
 - RLS ポリシーの本番反映確認。
 - RevenueCat Webhook の接続。
+- **migration 0028 / 0029 / 0030 / 0031 の本番適用（未実施）。**
+- **FAQ 系 Edge Function（`get-public-faq-snapshot` /
+  `submit-faq-feedback` / `publish-scheduled-faq`）のデプロイ（未実施）。**
+- **`FAQ_CRON_TOKEN` の設定と予約公開 Cron の稼働（未実施）。**
+- CLOSETTA Ops（`ops/`）のホスティングと Cloudflare Access（未実施）。
 
 ---
 
@@ -199,5 +210,7 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 10 | Google / Apple / メールOTP の実ログインが未確認 | 実機 |
 | 11 | 実機のカメラ・写真選択が未確認 | 実機 |
 | 12 | アカウント削除の実環境往復が未確認 | 実機 |
+| 13 | migration 0028〜0031 の本番適用が未実施 | 外部コンソール |
+| 14 | FAQ 系 Edge Function のデプロイと Remote FAQ の実機確認が未実施 | 外部コンソール / 実機 |
 
 **現時点の判定：BLOCKED**（上記が解消されるまでストア提出しない）

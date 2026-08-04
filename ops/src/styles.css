@@ -614,3 +614,170 @@ textarea[aria-invalid='true'] {
   border-color: var(--danger);
   color: #7a1a15;
 }
+
+/* ---------- FAQ CMS（OPS-2） ---------- */
+
+.form-field-wide {
+  max-width: 100%;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.fieldset {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px 12px 12px;
+  margin: 0 0 12px;
+}
+
+.fieldset legend {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 0 4px;
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 16px 0 0;
+  font-weight: 400;
+}
+
+.chip-remove {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 0 0 2px;
+}
+
+/* FAQ 状態バッジ（色だけに頼らず必ず文字を添える） */
+.badge-faq-draft {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.badge-faq-scheduled {
+  background: #fdf6e8;
+  border-color: #c08a1e;
+  color: var(--warn);
+}
+
+.badge-faq-published {
+  background: #eef6f1;
+  border-color: #2f6b46;
+  color: #24543a;
+}
+
+.badge-faq-archived {
+  background: #fdf0ef;
+  border-color: var(--danger);
+  color: #7a1a15;
+}
+
+/* Markdown プレビュー（HTML は解釈しない） */
+.markdown-preview {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 16px;
+  background: var(--bg);
+  max-width: 720px;
+}
+
+.markdown-preview h3 {
+  font-size: 16px;
+  margin: 16px 0 8px;
+}
+
+.markdown-preview h4 {
+  font-size: 15px;
+  margin: 14px 0 6px;
+}
+
+.markdown-preview h5 {
+  font-size: 14px;
+  margin: 12px 0 6px;
+}
+
+.markdown-preview p {
+  margin: 0 0 10px;
+}
+
+.markdown-preview ul,
+.markdown-preview ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+.markdown-preview li {
+  margin-bottom: 4px;
+}
+
+.markdown-preview code {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+.markdown-preview hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
+/* Version 差分（記号 + 色の両方で示す） */
+.diff-view {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow-x: auto;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.diff-line {
+  display: flex;
+  gap: 8px;
+  padding: 0 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diff-marker {
+  flex: 0 0 12px;
+  color: var(--text-muted);
+}
+
+.diff-text {
+  flex: 1;
+}
+
+.diff-added {
+  background: #eef6f1;
+}
+
+.diff-removed {
+  background: #fdf0ef;
+  text-decoration: line-through;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

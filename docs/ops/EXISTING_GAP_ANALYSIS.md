@@ -1,0 +1,162 @@
+# CLOSETTA Ops Gap Analysis（既存実装の監査結果）
+
+作成: Phase OPS-0
+基準コミット: `12c35ac`
+監査対象: `pubspec.yaml` / `lib/` / `test/` / `supabase/migrations/` /
+`supabase/functions/` / `docs/` / `.github/` / `codemagic.yaml` / `.env.example` / `.gitignore`
+
+分類: `existing_reusable` / `existing_needs_extension` / `missing` / `duplicate` /
+`security_risk` / `external_configuration` / `future_phase`
+
+---
+
+## 0. 監査で確定した事実
+
+| 項目 | 結果 |
+| --- | --- |
+| 最新 migration | `0027_user_consents.sql` → 新規は **`0028`** |
+| Node プロジェクト | **存在しない**（`package.json` なし）→ `ops/` を新設。重複なし |
+| Package Manager | 既存なし。`.gitignore` に `*.lock` があり `yarn.lock` が無視されるため **npm**（`package-lock.json`）を選択 |
+| `.github/` | **存在しない**（CI は `codemagic.yaml` のみ） |
+| Edge Functions | 24 個（`_shared` を除く） |
+| Flutter 管理画面 | `lib/features/admin/screens/*.dart` 2 画面 + `ai_provider_admin_screen.dart` |
+| 管理者系テスト | `admin_broadcast_guardrail_test.dart` / `admin_dashboard_test.dart` / `admin_test_push_guardrail_test.dart` / `ai_provider_admin_test.dart` |
+| Supabase MFA | **未使用**（`lib/` に `auth.mfa` の参照なし） |
+| Error ID 実装 | **存在しない**（`errorId` / `error_id` の参照なし） |
+| CORS | 全 Edge Function が `Access-Control-Allow-Origin: *`。認可は JWT で行う |
+| アプリ Version | `pubspec.yaml` `1.0.0+1` / `AppConstants.appVersion = '1.0.0'`（単一ソース検査テストあり） |
+
+---
+
+## 1. 管理者基盤
+
+| 項目 | 現在のファイル | Schema / API | 再利用方法 | 変更要否 | リスク | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| `admin_users` | `supabase/migrations/0016_admin_dashboard.sql` | `user_id` PK / `role`(owner,support,readonly) / `created_at` / `created_by`。RLS 有効、SELECT self のみ、書き込みポリシーなし | Ops の Role 基盤としてそのまま使う | **existing_needs_extension**：`is_active` / `display_name` / `updated_at` 追加、role の CHECK 拡張 | 低（既定値で既存行は無変更） | OPS-1 |
+| `is_admin()` | 同上 | security definer / `search_path=public` / authenticated に grant | 既存 RLS（0025・0026）と Flutter 管理画面が依存。互換維持必須 | **existing_needs_extension**：`is_active` を見るよう強化（既定 true のため互換） | 低 | OPS-1 |
+| Permission カタログ | — | — | — | **missing** | 中 | OPS-1 |
+| AAL / MFA 強制 | — | Supabase Auth の MFA を未使用 | — | **missing** | 高（パスワード窃取だけで管理操作が通る） | OPS-1 |
+| 監査ログ | — | 監査テーブルなし | — | **missing** | 高（管理操作が追跡不能） | OPS-1 |
+| 管理者一覧の取得 | — | `admin_users` は self SELECT のみ | 集計は security definer で行う | **missing** → `get_ops_dashboard_summary()` | 低 | OPS-1 |
+| Flutter 管理ダッシュボード | `lib/features/admin/screens/admin_dashboard_screen.dart` | `admin-dashboard-summary` Edge Function を呼ぶ | 読み取り専用フォールバックとして残す | 変更なし | 低 | — |
+| Flutter テスト Push 画面 | `lib/features/admin/screens/admin_test_notification_screen.dart` | `send-admin-test-notification` | 同上 | 変更なし | 低 | — |
+| 管理画面の重複 | Flutter 管理画面 と Ops Dashboard | 同じ `admin_users` / `is_admin()` を参照 | **duplicate**（意図的）。Ops 移行完了までの並行運用 | 削除しない | 低 | OPS-2 以降で整理 |
+
+### `admin-dashboard-summary` の管理者確認パターン（再利用）
+
+```text
+Authorization: Bearer <JWT>
+ → authClient.auth.getUser(jwt) で本人確認
+ → service_role で admin_users を再確認
+ → 無ければ 403
+ → 集計のみ返す（PII なし）
+```
+
+この「JWT 本人確認 → サーバー側で admin 再確認 → 403」は Ops でも同じ思想を
+RPC 側（`get_current_admin_context()`）で踏襲した。
+
+---
+
+## 2. 通知基盤
+
+| 項目 | 現在のファイル | 内容 | 分類 | Phase |
+| --- | --- | --- | --- | --- |
+| `device_push_tokens` | `0024_push_notifications.sql` | 端末トークン。RLS で本人のみ | **existing_reusable** | — |
+| `notification_settings` | `0024` / `0026` | 受信設定。`announcement_enabled` で宣伝と重要通知を分離 | **existing_reusable** | — |
+| `notification_jobs` | `0024` / `0026` | ジョブキュー。`notification_type` に `admin_broadcast` を許可 | **existing_reusable** | — |
+| `notification_broadcasts` | `0026_notification_broadcasts.sql` | `idempotency_key` unique / RLS は `auth.uid() = created_by and public.is_admin()` の SELECT のみ | **existing_reusable** | — |
+| `increment_broadcast_counters()` | `0026` | security definer / `public, anon, authenticated` から revoke | **existing_reusable** | — |
+| `enqueue-admin-broadcast-notification` | `supabase/functions/.../index.ts` | JWT 本人確認・admin 再確認・dryRun・idempotency key・Rate Limit・日次上限・429・Deep Link allowlist・Queue 投入のみ（FCM を直接叩かない） | **existing_reusable**（弱めない） | — |
+| `send-notification-jobs` | 同上 | 実配信ワーカー | **existing_reusable** | — |
+| Ops からの配信 UI | — | — | **future_phase**（OPS-NOTIFY）。Permission `notification.read/preview/send` だけ先に定義 | OPS-NOTIFY |
+
+**確認**：Ops は `notification_*` に一切書き込まない。既存の安全策（冪等・Rate
+Limit・allowlist・dryRun）はコード変更なしで維持されている。
+
+---
+
+## 3. 課金基盤
+
+| 項目 | 現在のファイル | 内容 | 分類 | Phase |
+| --- | --- | --- | --- | --- |
+| `subscriptions` | `0022_revenuecat_subscription.sql` | RevenueCat 由来のプラン状態 | **existing_reusable** | — |
+| `revenuecat_webhook_events` | 同上 | Webhook 冪等用 | **existing_reusable** | — |
+| `revenuecat-webhook` | `supabase/functions/revenuecat-webhook/index.ts` | 署名検証 + service_role | **existing_reusable**（触らない） | — |
+| `sync-revenuecat-subscription` | 同上 | 購入後の反映 | **existing_reusable** | — |
+| 返金・プラン手動変更 | — | — | **future_phase**。`billing.read` / `refund.approve` のみ定義 | 後続 |
+| RevenueCat 本番 Offering | — | — | **external_configuration**（未確認） | — |
+
+---
+
+## 4. AI Provider 管理
+
+| 項目 | 現在のファイル | 内容 | 分類 | Phase |
+| --- | --- | --- | --- | --- |
+| Provider 設定 | Supabase Secrets（`GEMINI_API_KEY` / `GEMINI_MODEL` / `GEMINI_API_VERSION`） | **DB テーブルではない** | **existing_reusable** | — |
+| `ai-provider-health` | `supabase/functions/ai-provider-health/index.ts` | 状態のみ返す。キー値は返さない | **existing_reusable** | — |
+| `ai_provider_admin_screen.dart` | `lib/features/settings/screens/` | 状態表示のみ | **existing_reusable**（削除しない） | — |
+| Ops からの Provider 変更 | — | — | **future_phase**。`ai.read` / `ai.route.write` のみ定義 | 後続 |
+| AI キーのブラウザ露出 | — | Ops は Secrets を読まない | 対策済み | — |
+
+---
+
+## 5. AI クレジット / 広告
+
+| 項目 | ファイル | 分類 |
+| --- | --- | --- |
+| `user_credit_balances` / `credit_transactions` | `0009` 系 | **existing_reusable** |
+| `consume-ai-credit` / `refund-ai-credit` / `grant-reward-credit` | `supabase/functions/` | **existing_reusable** |
+| `admob_ssv_transactions` / `ad_reward_sessions` | `0023_admob_reward_ssv.sql` | **existing_reusable** |
+
+Ops はいずれにも書き込まない。
+
+---
+
+## 6. Feature Flag / Error ID
+
+| 項目 | 現在 | 分類 | 対応 |
+| --- | --- | --- | --- |
+| Feature Flag | `lib/config/feature_flags.dart` の **コンパイル時定数**。DB フラグではない | **existing_reusable** | Ops からは変更できない（設計どおり）。System 画面に「コード定数のため Ops から変更不可」と表示 |
+| Error ID | 実装なし | **missing** | 今回は Ops 側のエラー表示に固定コードを使うのみ。アプリ横断の Error ID 体系は **future_phase** |
+
+---
+
+## 7. security_risk
+
+| # | 内容 | 現状 | 対応 |
+| --- | --- | --- | --- |
+| S1 | 全 Edge Function の CORS が `*` | 認可は JWT で行うため権限昇格には直結しない | 今回は既存挙動を変えない（弱めないが強めもしない）。Origin 制限は後続Phase |
+| S2 | MFA 未使用のまま管理操作ができた | AAL2 必須化で解消 | OPS-1 で対応済み |
+| S3 | 管理操作の監査記録がない | `admin_audit_logs` で解消 | OPS-1 で対応済み |
+| S4 | 管理者の無効化手段がない（削除しかない） | `is_active` で解消 | OPS-1 で対応済み |
+| S5 | `.env` がリポジトリに追跡されている | dotenv アセットとして意図的。本番 Secret は入っていない | 現状維持。`ops/.env` は `.gitignore` 対象 |
+
+---
+
+## 8. external_configuration（コードでは完了にできない）
+
+| # | 項目 | 状態 |
+| --- | --- | --- |
+| E1 | Cloudflare Access（`ops.closetta.net`）の Application / Policy | **未確認** |
+| E2 | Ops のホスティングと CSP / セキュリティヘッダ | **未確認**（ホスティング未確定） |
+| E3 | Supabase 本番への `0028` migration 適用 | **未確認** |
+| E4 | 管理者アカウントへの TOTP 登録 | **未確認** |
+| E5 | `admin_users` への本番管理者行の投入・Role 割当 | **未確認**（SQL / Dashboard から実施） |
+| E6 | Break-glass アカウントの運用 | **未確認** |
+
+---
+
+## 9. future_phase
+
+| 機能 | 先に確保したもの |
+| --- | --- |
+| FAQ CMS（OPS-2） | Route `/faq`、Permission `faq.read` / `faq.write` |
+| Ticket（OPS-3） | Route `/tickets`、`ticket.read` / `ticket.reply` |
+| 通知センター（OPS-NOTIFY） | Route `/notifications`、`notification.read` / `preview` / `send` |
+| Incident | Route `/incidents`、`incident.read` / `incident.write` |
+| 課金・返金 | Route `/billing`、`billing.read` / `refund.approve` |
+| AI Gateway | Route `/ai`、`ai.read` / `ai.route.write` |
+| リリース管理 | Route `/releases`、`release.read` / `release.write` |
+| 管理者管理 UI | Route `/settings`、`admin.manage` |
+
+いずれも今回は「未実装」表示のみで、ダミーデータも実処理も置いていない。

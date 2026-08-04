@@ -1,0 +1,137 @@
+# CLOSETTA Ops アーキテクチャ
+
+作成: Phase OPS-0 / OPS-1
+基準コミット: `12c35ac`
+
+CLOSETTA Ops は、CLOSETTA の運用者（管理者）専用の Web 管理画面である。
+利用者向け Flutter アプリとは別の配信物として、同一リポジトリの `ops/` に置く。
+
+---
+
+## 1. 全体構成
+
+```text
+[運用者ブラウザ]
+      │  (1) Cloudflare Access（本番必須・IdP + 管理者メール限定）
+      ▼
+[CLOSETTA Ops Web]  React + TypeScript + Vite（静的ホスティング）
+      │  (2) Supabase Auth（メール + パスワード or OTP）
+      │  (3) Supabase TOTP MFA → AAL2
+      │  (4) anon key のみ / service_role は持たない
+      ▼
+[Supabase]
+      ├─ Auth（AAL / MFA factor）
+      ├─ PostgREST → security definer RPC + RLS
+      └─ Edge Functions（既存・今回は追加しない）
+      ▼
+[Postgres]
+      ├─ admin_users（既存・OPS-1 で拡張）
+      ├─ admin_permissions / admin_role_permissions（OPS-1 で追加）
+      ├─ admin_audit_logs（OPS-1 で追加）
+      └─ 既存の業務テーブル（RLS 済み）
+```
+
+利用者向け Flutter アプリは従来どおり Supabase を直接利用する。
+Ops はその **上に追加されるだけ**で、既存の RLS・Edge Function・課金・通知の
+経路を変更しない。
+
+---
+
+## 2. 責任境界
+
+| レイヤ | 責務 | 持たないもの |
+| --- | --- | --- |
+| Ops Web（ブラウザ） | 画面表示・入力・権限に応じた UI 出し分け | service_role、AI キー、Webhook secret、権限の最終判定 |
+| Supabase Auth | 本人確認、MFA、AAL の発行 | 管理者かどうかの判定 |
+| security definer RPC | 管理者判定・Permission 判定・監査ログ記録 | 秘密情報の返却 |
+| RLS | テーブル単位の最終防御 | UI の都合 |
+| Edge Functions | 外部 API・service_role が要る処理（既存のみ） | ブラウザからの直接権限昇格 |
+
+**UI の出し分けは利便性のためだけに存在する。** 権限の実体は
+`has_admin_permission()` と RLS で、UI を改ざんしても権限は増えない。
+
+---
+
+## 3. 認証フロー
+
+```text
+Cloudflare Access（本番）
+  → /login（Supabase Auth signIn）
+  → get_current_admin_context() で管理者判定
+      ├─ 非管理者 / 無効化済み → 42501 → /unauthorized
+      └─ 管理者
+          → aal が aal2 でなければ /mfa
+              ├─ MFA factor 未登録 → enroll（QR / secret）→ verify
+              └─ 登録済み → challenge → verify
+          → aal2 到達
+          → permissions 取得
+          → /dashboard
+```
+
+`aal1` の状態でも `get_current_admin_context()` は成功するが、
+返る `permissions` は必ず空配列であり、`mfaRequired: true` が付く。
+これにより「MFA を登録させる画面」は出せるが、**業務データには一切到達できない**。
+
+---
+
+## 4. 権限モデル（RBAC）
+
+- `admin_users.role`（単一 Role）
+- `admin_role_permissions`（Role → Permission）
+- `admin_permissions`（Permission カタログ）
+
+Role: `owner` / `operations_admin` / `support` / `billing` / `readonly`
+（既存値 `owner` / `support` / `readonly` はそのまま有効）
+
+判定関数:
+
+| 関数 | 用途 | AAL2 必須 |
+| --- | --- | --- |
+| `is_admin()` | 既存互換（Flutter 管理画面 / 既存 RLS） | いいえ |
+| `current_admin_aal()` | 現在の AAL 表示 | いいえ |
+| `has_admin_permission(key)` | Ops の全権限判定 | **はい** |
+| `get_current_admin_context()` | ログイン直後のコンテキスト | いいえ（権限は空で返す） |
+
+`is_admin()` は Phase OPS-1 で `is_active` を見るよう強化した。既定値が
+`true` のため既存管理者の挙動は変わらない（無効化した管理者だけが締め出される）。
+
+---
+
+## 5. Admin API 境界
+
+ブラウザから直接 INSERT / UPDATE しないもの:
+
+- `admin_users`（Role 付与・無効化）
+- `admin_role_permissions`
+- `admin_audit_logs`
+- Feature Flag
+- Push Broadcast
+- 返金
+- AI Provider 設定
+
+今回の Ops が使うサーバー側 API は **security definer RPC のみ**で、
+新規 Edge Function は追加していない（理由は `ADR-003-admin-api-boundary.md`）。
+
+| 用途 | 実体 |
+| --- | --- |
+| 管理者コンテキスト | `rpc/get_current_admin_context` |
+| ダッシュボード集計 | `rpc/get_ops_dashboard_summary` |
+| 監査ログ一覧 | `admin_audit_logs` への SELECT（RLS が `audit.read` を要求） |
+| 監査ログ記録 | `rpc/log_admin_audit` |
+
+---
+
+## 6. 既存 Flutter 管理画面との関係
+
+`lib/features/admin/` と `lib/features/settings/screens/ai_provider_admin_screen.dart`
+は **削除しない**。Ops の移行が完了するまで読み取り専用のフォールバックとして残す。
+
+両者は同じ `admin_users` / `is_admin()` を参照するため、管理者の追加・無効化は
+1 か所（Supabase 側）で完結する。
+
+---
+
+## 7. 今回作らなかったもの
+
+FAQ / Ticket / Push 配信 UI / Incident / 返金実行 / AI Gateway 本体。
+Route と Permission だけを先に確保し、画面は「未実装」表示のみとした。

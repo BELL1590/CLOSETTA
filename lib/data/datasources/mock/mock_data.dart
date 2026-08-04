@@ -41,9 +41,6 @@ class MockData {
   String? consentedTermsVersion = LegalConfig.termsVersion;
   String? consentedPrivacyVersion = LegalConfig.privacyVersion;
 
-  /// 管理者フラグ（Phase 5.29・モック/テスト用）。既定は一般ユーザー。
-  bool isAdmin = false;
-
   /// AIクレジット消費/返却のモック台帳（Phase 5.30・冪等性の再現用）。
   /// requestId → 消費元バケット名。二重消費・二重返却の防止に使う。
   final Map<String, String> aiConsumedBuckets = {};

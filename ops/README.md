@@ -1,10 +1,16 @@
 # CLOSETTA Ops
 
-CLOSETTA の運用者向け管理 Web（Phase OPS-1）。
+CLOSETTA の運用者向け管理 Web（Phase OPS-1 / OPS-NOTIFY / OPS-MIGRATE-ADMIN）。
 
 利用者向け Flutter アプリとは別の配信物で、Supabase の `admin_users` /
 RBAC / 監査ログを扱う。**サーバーを持たない静的配信**であり、
 `service_role` key を一切保持しない。
+
+**Flutter アプリには管理者画面・管理者導線を持たない。**
+Phase OPS-MIGRATE-ADMIN でアプリ内の管理画面・管理者メニュー・管理者 Route を
+撤去し、管理機能はこの Ops Web へ一本化した。管理操作は
+Cloudflare Access + Supabase Auth + TOTP AAL2 + RBAC で保護された
+CLOSETTA Ops Web からのみ行う。
 
 - 設計: `../docs/ops/ARCHITECTURE.md`
 - 脅威分析: `../docs/ops/THREAT_MODEL.md`

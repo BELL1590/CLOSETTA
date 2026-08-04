@@ -1,3 +1,18 @@
+> **【Phase OPS-MIGRATE-ADMIN で撤去済み】**
+> この文書が説明する Flutter アプリ内の管理ダッシュボード
+> （`AdminDashboardScreen` / `/settings/admin` / 設定の管理者メニュー）は
+> **削除された**。管理操作は Cloudflare Access + Supabase Auth + TOTP AAL2 +
+> RBAC で保護された **CLOSETTA Ops Web（`ops/`）からのみ**行う。
+>
+> Backend（`admin_users` / `is_admin()` / `admin-dashboard-summary`）は
+> Ops の土台として残っている。`admin-dashboard-summary` は
+> `has_admin_permission('dashboard.read')`（AAL2 必須）を要求する。
+>
+> 以下は当時の経緯を残す**履歴文書**であり、現在の UI 仕様ではない。
+> 現行仕様は `docs/ops/ARCHITECTURE.md` を参照。
+
+---
+
 # 管理者ユーザー・管理ダッシュボード（Phase 5.29）
 
 CLOSETTAの運用状況（ユーザー数・利用状況・クレジット・システム状態）を、

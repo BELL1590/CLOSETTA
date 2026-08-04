@@ -187,7 +187,7 @@ Phase OPS-NOTIFY では実装に合わせて既存テストの記述を更新し
 | `ops/tests/dashboard.test.tsx` | migration 番号を定数参照へ / OPS-NOTIFY の未実装表示を削除 | **未実行** |
 | `test/admin_broadcast_guardrail_test.dart` | 変更なし（`admin_users` 再確認と `ROUTE_ALLOWLIST` を実装側で維持） | **未実行** |
 | `test/admin_test_push_guardrail_test.dart` | 変更なし（同上） | **未実行** |
-| `test/ops_admin_rbac_guardrail_test.dart` | 変更なし | **未実行** |
+| `test/ops_admin_rbac_guardrail_test.dart` | OPS-MIGRATE-ADMIN で「Flutter 管理画面を撤去している」検査へ差し替え | **未実行** |
 
 さらに、`ops/tests/` と `test/` の全件（OPS-1 時点で ops 120 件 / Flutter 1077 件）を
 **再実行して緑であることを確認するまで、OPS-NOTIFY は検証済みとしない。**
@@ -215,5 +215,5 @@ Phase OPS-NOTIFY では実装に合わせて既存テストの記述を更新し
 
 | # | 内容 | 対応 |
 | --- | --- | --- |
-| N1 | Flutter の `kPushTypeAllowlist` に `admin_broadcast` が無い。フォアグラウンド受信と cold start のタップで一斉配信が無視される（バックグラウンドのタップ経路のみ type を見ていないため通る） | 実装指示書 §8「一致しない項目は追加せず、監査結果を報告する」に従い **今回は Flutter を変更していない**。実端末テストの前に方針判断が必要 |
+| N1 | Flutter の `kPushTypeAllowlist` に `admin_broadcast` が無く、フォアグラウンド受信と cold start のタップで一斉配信が無視されていた | **Phase OPS-MIGRATE-ADMIN で解消**。`admin_broadcast` を type allowlist へ追加した（route allowlist は変更なし）。実端末での受信確認は **未実施** |
 | N2 | 既存 Edge Functions の CORS が `*` のまま | §13 の方針どおり今回は変更しない。Origin 制限は Security Hardening Phase へ |

@@ -301,7 +301,7 @@ void main() {
       // 課金完了・設定子画面は外部から開かせない
       expect(validatePushRoute(RouteNames.premiumSuccess), isNull);
       expect(validatePushRoute(RouteNames.profileSettings), isNull);
-      expect(validatePushRoute(RouteNames.adminDashboard), isNull);
+      expect(validatePushRoute('/settings/admin'), isNull);
       expect(validatePushRoute('https://example.com'), isNull);
       expect(validatePushRoute(null), isNull);
     });

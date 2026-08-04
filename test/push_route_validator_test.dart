@@ -21,7 +21,10 @@ void main() {
     test('任意URL・外部URL・管理者画面・Flag OFF 画面は拒否', () {
       expect(validatePushRoute('https://example.com'), isNull);
       expect(validatePushRoute('http://evil.example/phish'), isNull);
-      expect(validatePushRoute(RouteNames.adminDashboard), isNull);
+      // 旧 Flutter 管理者画面のパス（撤去済み）も遷移先にしない。
+      expect(validatePushRoute('/settings/admin'), isNull);
+      expect(validatePushRoute('/settings/admin/ai-provider'), isNull);
+      expect(validatePushRoute('/settings/admin/test-push'), isNull);
       expect(validatePushRoute(RouteNames.diagnosis), isNull); // v1 非表示
       expect(validatePushRoute(RouteNames.paywall), isNull);
       expect(validatePushRoute('/settings/admin'), isNull);
@@ -43,10 +46,22 @@ void main() {
   });
 
   group('isAllowedPushType', () {
-    test('daily_outfit_reminder / wear_log_reminder / admin_test を許可', () {
+    test('リマインダー / Ops テスト送信 / Ops 一斉配信を許可', () {
       expect(isAllowedPushType('daily_outfit_reminder'), isTrue);
       expect(isAllowedPushType('wear_log_reminder'), isTrue);
       expect(isAllowedPushType('admin_test'), isTrue);
+      // Ops 一斉配信（OPS-MIGRATE-ADMIN で追加）。Foreground / cold start で
+      // 無視されないようにする。
+      expect(isAllowedPushType('admin_broadcast'), isTrue);
+    });
+
+    test('type を増やしても遷移先 allowlist は広がらない', () {
+      expect(kPushRouteAllowlist, {
+        RouteNames.home,
+        RouteNames.wearLog,
+        RouteNames.closet,
+        RouteNames.settings,
+      });
     });
 
     test('未知 type・非文字列は拒否（表示・遷移しない）', () {

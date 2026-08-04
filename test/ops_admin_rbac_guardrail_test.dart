@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/cross_platform.dart';
@@ -367,24 +369,81 @@ void main() {
     });
   });
 
-  group('既存 Flutter 管理画面を削除していない', () {
-    test('管理ダッシュボード / テストPush / AI Provider 画面が残っている', () {
+  // Phase OPS-MIGRATE-ADMIN で Flutter 管理画面は撤去し、管理機能は
+  // CLOSETTA Ops Web へ一本化した。Backend（admin_users / RBAC / 監査ログ /
+  // 通知基盤 / Edge Functions）は Ops の土台として残す。
+  group('Flutter 管理画面を撤去している', () {
+    test('管理画面 Widget と専用 Repository が存在しない', () {
       for (final path in [
-        'lib/features/admin/screens/admin_dashboard_screen.dart',
-        'lib/features/admin/screens/admin_test_notification_screen.dart',
+        'lib/features/admin',
         'lib/features/settings/screens/ai_provider_admin_screen.dart',
+        'lib/features/settings/models/ai_provider_status.dart',
+        'lib/features/settings/widgets/ai_provider_status_card.dart',
+        'lib/data/repositories/ai_provider_repository.dart',
+      ]) {
+        expect(FileSystemEntity.typeSync(path), FileSystemEntityType.notFound,
+            reason: path);
+      }
+    });
+
+    test('管理者ルート定数が RouteNames に無い', () {
+      final routes = readSourceSync('lib/core/router/route_names.dart');
+      expect(routes.contains('adminDashboard'), isFalse);
+      expect(routes.contains('aiProviderAdmin'), isFalse);
+      expect(routes.contains('adminTestPush'), isFalse);
+    });
+
+    test('旧管理者パスは設定へ戻す互換 Redirect だけ残す', () {
+      final router = readSourceSync('lib/core/router/app_router.dart');
+      expect(router.contains('_legacyFlutterAdminPaths'), isTrue);
+      expect(
+          router.contains(
+              '_legacyFlutterAdminPaths.contains(loc)) return RouteNames.settings'),
+          isTrue);
+      // 管理画面 Widget を import・生成しない。
+      expect(router.contains('AdminDashboardScreen'), isFalse);
+      expect(router.contains('AdminTestNotificationScreen'), isFalse);
+      expect(router.contains('AiProviderAdminScreen'), isFalse);
+    });
+
+    test('Flutter から is_admin() を呼ばない', () {
+      for (final entry in dartSources('lib')) {
+        expect(entry.source.contains("rpc('is_admin')"), isFalse,
+            reason: entry.path);
+        expect(entry.source.contains('rpc("is_admin")'), isFalse,
+            reason: entry.path);
+      }
+    });
+
+    test('Ops 用 Backend 資産は残っている', () {
+      for (final path in [
+        'supabase/migrations/0016_admin_dashboard.sql',
+        'supabase/migrations/0028_ops_admin_rbac_audit.sql',
+        'supabase/migrations/0029_ops_notification_center.sql',
+        'supabase/functions/admin-dashboard-summary/index.ts',
+        'supabase/functions/ai-provider-health/index.ts',
+        'supabase/functions/send-admin-test-notification/index.ts',
+        'supabase/functions/enqueue-admin-broadcast-notification/index.ts',
+        'supabase/functions/cancel-admin-broadcast-notification/index.ts',
+        'supabase/functions/send-notification-jobs/index.ts',
       ]) {
         expect(readSourceSync(path).isNotEmpty, isTrue, reason: path);
       }
     });
+  });
 
-    test('管理者ルートが router に残っている', () {
-      final routes = readSourceSync('lib/core/router/route_names.dart');
-      expect(routes.contains("adminDashboard = '/settings/admin'"), isTrue);
-      expect(routes.contains("aiProviderAdmin = '/settings/admin/ai-provider'"),
-          isTrue);
-      expect(routes.contains("adminTestPush = '/settings/admin/test-push'"),
-          isTrue);
+  group('Push type allowlist（OPS-MIGRATE-ADMIN）', () {
+    test('admin_broadcast を許可し、遷移先 allowlist は広げない', () {
+      final validator =
+          readSourceSync('lib/domain/services/push/push_route_validator.dart');
+      expect(validator.contains("'admin_broadcast'"), isTrue);
+      expect(validator.contains("'admin_test'"), isTrue);
+      // route allowlist は Home / WearLog / Closet / Settings のまま。
+      expect(validator.contains('RouteNames.home'), isTrue);
+      expect(validator.contains('RouteNames.wearLog'), isTrue);
+      expect(validator.contains('RouteNames.closet'), isTrue);
+      expect(validator.contains('RouteNames.settings'), isTrue);
+      expect(validator.contains('http'), isFalse);
     });
   });
 

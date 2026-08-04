@@ -87,7 +87,7 @@ Role: `owner` / `operations_admin` / `support` / `billing` / `readonly`
 
 | 関数 | 用途 | AAL2 必須 |
 | --- | --- | --- |
-| `is_admin()` | 既存互換（Flutter 管理画面 / 既存 RLS） | いいえ |
+| `is_admin()` | 既存互換（既存 RLS 用・0025 が参照） | いいえ |
 | `current_admin_aal()` | 現在の AAL 表示 | いいえ |
 | `has_admin_permission(key)` | Ops の全権限判定 | **はい** |
 | `get_current_admin_context()` | ログイン直後のコンテキスト | いいえ（権限は空で返す） |
@@ -121,15 +121,23 @@ Role: `owner` / `operations_admin` / `support` / `billing` / `readonly`
 
 ---
 
-## 6. 既存 Flutter 管理画面との関係
+## 6. Flutter アプリとの関係
 
-`lib/features/admin/` と `lib/features/settings/screens/ai_provider_admin_screen.dart`
-は **削除しない**。Ops の移行が完了するまで読み取り専用のフォールバックとして残す。
+**Flutter アプリには管理者画面・管理者導線を持たない。**
+Phase OPS-MIGRATE-ADMIN で `lib/features/admin/` と
+`ai_provider_admin_screen.dart`、設定画面の管理者メニュー、管理者専用 Route を
+すべて撤去した。アプリは起動中に `is_admin()` を呼ばない。
 
-両者は同じ `admin_users` / `is_admin()` を参照するため、管理者の追加・無効化は
-1 か所（Supabase 側）で完結する。
+管理操作は Cloudflare Access + Supabase Auth + TOTP AAL2 + RBAC で保護された
+**CLOSETTA Ops Web からのみ**行う。
 
----
+旧パス（`/settings/admin`・`/settings/admin/ai-provider`・
+`/settings/admin/test-push`）は、旧アプリの復元 state や古い内部リンクで
+画面エラーを起こさないための**互換 Redirect のみ**を 1 リリース残しており、
+到達すると設定画面へ戻る。管理画面 Widget は存在しない。
+
+Backend（`admin_users` / `is_admin()` / RBAC / 監査ログ / 通知基盤 /
+Edge Functions）は Ops の土台として維持している。
 
 ## 7. 今回作らなかったもの
 

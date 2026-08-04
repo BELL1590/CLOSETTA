@@ -1,3 +1,17 @@
+> **【Phase OPS-MIGRATE-ADMIN で撤去済み】**
+> この文書が説明する Flutter アプリ内の AI プロバイダー状態画面
+> （`AiProviderAdminScreen` / `/settings/admin/ai-provider`）は **削除された**。
+> 管理操作は **CLOSETTA Ops Web からのみ**行う（AI 画面は後続 Phase）。
+>
+> Edge Function `ai-provider-health` は残っており、
+> `has_admin_permission('ai.read')`（AAL2 必須）を要求する。
+> Supabase Secrets の運用ルール（キーを Flutter・ログ・レスポンスへ出さない）は
+> 現在も有効。
+>
+> 以下は当時の経緯を残す**履歴文書**であり、現在の UI 仕様ではない。
+
+---
+
 # AIプロバイダー設定・管理画面ステータス（Phase 5.31.3）
 
 Gemini のモデル/APIバージョンを **Secret で切り替え可能**にし、管理画面から

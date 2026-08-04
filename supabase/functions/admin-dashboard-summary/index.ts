@@ -8,6 +8,8 @@
 //  - Platform 側で Verify JWT を ON にする
 //  - Authorization ヘッダの JWT から現在ユーザーを特定する
 //  - admin_users に存在しなければ 403（クライアント判定は信用しない）
+//  - さらに has_admin_permission('dashboard.read') で Permission と AAL2 を強制
+//    （Phase OPS-MIGRATE-ADMIN・管理画面は CLOSETTA Ops のみ）
 //  - 集計は service_role で行う（Flutter に service_role は置かない）
 //  - 個別ユーザーのメール一覧・詳細行動履歴は返さない（集計のみ）
 //  - 存在しないテーブルの集計はスキップして 0/null にする（全体を落とさない）
@@ -86,6 +88,18 @@ Deno.serve(async (req) => {
     return json({ error: "管理者確認に失敗しました" }, 500);
   }
   if (!adminRow) return json({ error: "権限がありません" }, 403);
+
+  // 2b) Permission / AAL2 をサーバー側で強制（Phase OPS-MIGRATE-ADMIN）。
+  // has_admin_permission は「管理者である / is_active / Role に権限がある /
+  // AAL2（TOTP MFA 済み）」をまとめて確認する（0028）。
+  // Flutter 管理画面を撤去したため、この Endpoint は Ops 専用になる。
+  const { data: allowed, error: permError } = await authClient.rpc(
+    "has_admin_permission",
+    { p_permission_key: "dashboard.read" },
+  );
+  if (permError || allowed !== true) {
+    return json({ error: "権限がありません", code: "FORBIDDEN" }, 403);
+  }
 
   // 3) 集計（service_role・個人情報は返さない）
   const now = new Date();

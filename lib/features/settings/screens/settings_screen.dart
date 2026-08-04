@@ -14,7 +14,6 @@ import '../../../core/theme/design_tokens.dart';
 import '../../../data/models/subscription_state.dart';
 import '../../../data/models/user_profile.dart';
 import '../../../domain/services/analytics_service.dart';
-import '../../admin/providers/admin_providers.dart';
 import '../../home/widgets/home_header.dart' show HomeHeader;
 import '../../item_form/widgets/item_form_parts.dart';
 import '../../legal/legal_content.dart';
@@ -35,7 +34,6 @@ class SettingsScreenKeys {
   static const weatherEntry = Key('settingsWeatherEntry');
   static const signOutButton = Key('settingsSignOut');
   static const deleteAccountEntry = Key('settingsDeleteAccount');
-  static const adminSection = Key('settingsAdminSection');
   static const debugSection = Key('settingsDebugSection');
 }
 
@@ -415,16 +413,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ],
                   ),
 
-                  // 開発用（本番ビルドでは表示しない）。管理者項目とは明確に分ける。
+                  // 開発用（本番ビルドでは表示しない）。
                   ..._debugSection(userAsync, gap),
-
-                  // 管理者メニュー（Phase 5.29）。一般ユーザーは完全非表示。
-                  // 判定は DB の is_admin() RPC（クライアントから付与不可）。
-                  ...ref.watch(adminStatusProvider).maybeWhen(
-                        data: (isAdmin) =>
-                            isAdmin ? _adminSection(gap) : const <Widget>[],
-                        orElse: () => const <Widget>[],
-                      ),
 
                   SizedBox(height: gap),
                   // アカウント（ログアウトは危険色にしない・§26）
@@ -524,34 +514,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     ];
   }
-
-  List<Widget> _adminSection(double gap) => [
-        SizedBox(height: gap),
-        SettingsSection(
-          key: SettingsScreenKeys.adminSection,
-          title: '管理者',
-          children: [
-            SettingsTile(
-              icon: Icons.admin_panel_settings_outlined,
-              title: '管理ダッシュボード',
-              description: '閲覧のみ',
-              onTap: () => context.push(RouteNames.adminDashboard),
-            ),
-            SettingsTile(
-              icon: Icons.smart_toy_outlined,
-              title: 'AIプロバイダー状態',
-              description: '設定・モデル対応・疎通テスト',
-              onTap: () => context.push(RouteNames.aiProviderAdmin),
-            ),
-            SettingsTile(
-              icon: Icons.notifications_active_outlined,
-              title: '通知配信',
-              description: '本人テスト / 全ユーザー一斉配信',
-              onTap: () => context.push(RouteNames.adminTestPush),
-            ),
-          ],
-        ),
-      ];
 }
 
 /// プラン状態の1行（アップグレードCTAはこの下のタイルで出し分ける）。

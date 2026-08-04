@@ -62,7 +62,7 @@ select exists (
 ```
 
 `is_active` の既定は `true` のため既存の管理者行は挙動が変わらない（互換）。
-無効化した管理者が Flutter 管理画面や既存 RLS を通り抜けないようにするための
+無効化した管理者が既存 RLS を通り抜けないようにするための
 **強化**であり、権限を緩める変更ではない。
 
 シグネチャ・grant（`authenticated` / `service_role`）は変更しない。
@@ -145,10 +145,14 @@ Edge Function 経由の実装として検討する。
 
 ## 影響
 
-- 既存の Flutter 管理画面は動作を変えない（`is_admin()` 互換）。
+- `is_admin()` のシグネチャと grant は変更しない（互換）。
 - 既存の Push Broadcast RLS（`auth.uid() = created_by and public.is_admin()`）は
   そのまま維持される。
-- 管理者を無効化すると Flutter 管理画面からも締め出される（意図した変更）。
+- 管理者を無効化すると、`is_admin()` に依存する既存 RLS からも締め出される
+  （意図した変更）。
+- Phase OPS-MIGRATE-ADMIN で Flutter アプリ内の管理画面・管理者導線は撤去した。
+  管理操作は Cloudflare Access + Supabase Auth + TOTP AAL2 + RBAC で保護された
+  CLOSETTA Ops Web からのみ行う。
 
 ---
 

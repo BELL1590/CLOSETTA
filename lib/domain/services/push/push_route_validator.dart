@@ -14,11 +14,19 @@ const Set<String> kPushRouteAllowlist = {
 };
 
 /// 配信する通知種類。未知の type は表示・遷移とも無視する。
-/// admin_test は管理者テスト通知（本番FCM経路の疎通確認）。
+///
+/// - `admin_test` は CLOSETTA Ops のテスト送信（本番FCM経路の疎通確認）。
+/// - `admin_broadcast` は CLOSETTA Ops からの運営お知らせ一斉配信
+///   （Phase OPS-MIGRATE-ADMIN で追加）。これが無いと Foreground 受信と
+///   cold start のタップで一斉配信が無視されていた。
+///
+/// **type を増やしても遷移先は広がらない。** route は必ず
+/// [kPushRouteAllowlist] で別途検証する。
 const Set<String> kPushTypeAllowlist = {
   'daily_outfit_reminder',
   'wear_log_reminder',
   'admin_test',
+  'admin_broadcast',
 };
 
 /// payload の route を検証し、許可 route のみ返す（それ以外は null）。

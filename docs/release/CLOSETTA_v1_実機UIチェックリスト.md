@@ -128,7 +128,8 @@ Windows 開発環境のため、iOS は Codemagic → TestFlight で確認する
 - v1 禁止文言（無制限・固定価格等）のソースガード: `test/v1_wording_guardrail_test.dart`
 - 各 Rose 画面の表示・操作・多重実行防止: `test/rose_*_test.dart`
 - 共有カードの個人情報・URL・QR 非掲載: `test/share_card_flow_test.dart`
-- 管理者メニューの表示制御: `test/rose_settings_test.dart` ほか
+- 管理者メニューは Phase OPS-MIGRATE-ADMIN で撤去済み
+  （設定画面に管理者向け項目は存在しない。管理操作は CLOSETTA Ops Web のみ）
 
 ---
 

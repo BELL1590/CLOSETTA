@@ -19,7 +19,7 @@
 | Package Manager | 既存なし。`.gitignore` に `*.lock` があり `yarn.lock` が無視されるため **npm**（`package-lock.json`）を選択 |
 | `.github/` | **存在しない**（CI は `codemagic.yaml` のみ） |
 | Edge Functions | 24 個（`_shared` を除く） |
-| Flutter 管理画面 | `lib/features/admin/screens/*.dart` 2 画面 + `ai_provider_admin_screen.dart` |
+| Flutter 管理画面 | 監査時点では `lib/features/admin/screens/*.dart` 2 画面 + `ai_provider_admin_screen.dart`。**Phase OPS-MIGRATE-ADMIN で全撤去済み** |
 | 管理者系テスト | `admin_broadcast_guardrail_test.dart` / `admin_dashboard_test.dart` / `admin_test_push_guardrail_test.dart` / `ai_provider_admin_test.dart` |
 | Supabase MFA | **未使用**（`lib/` に `auth.mfa` の参照なし） |
 | Error ID 実装 | **存在しない**（`errorId` / `error_id` の参照なし） |
@@ -33,14 +33,14 @@
 | 項目 | 現在のファイル | Schema / API | 再利用方法 | 変更要否 | リスク | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
 | `admin_users` | `supabase/migrations/0016_admin_dashboard.sql` | `user_id` PK / `role`(owner,support,readonly) / `created_at` / `created_by`。RLS 有効、SELECT self のみ、書き込みポリシーなし | Ops の Role 基盤としてそのまま使う | **existing_needs_extension**：`is_active` / `display_name` / `updated_at` 追加、role の CHECK 拡張 | 低（既定値で既存行は無変更） | OPS-1 |
-| `is_admin()` | 同上 | security definer / `search_path=public` / authenticated に grant | 既存 RLS（0025・0026）と Flutter 管理画面が依存。互換維持必須 | **existing_needs_extension**：`is_active` を見るよう強化（既定 true のため互換） | 低 | OPS-1 |
+| `is_admin()` | 同上 | security definer / `search_path=public` / authenticated に grant | 既存 RLS（0025・0026）が依存。互換維持必須 | **existing_needs_extension**：`is_active` を見るよう強化（既定 true のため互換） | 低 | OPS-1 |
 | Permission カタログ | — | — | — | **missing** | 中 | OPS-1 |
 | AAL / MFA 強制 | — | Supabase Auth の MFA を未使用 | — | **missing** | 高（パスワード窃取だけで管理操作が通る） | OPS-1 |
 | 監査ログ | — | 監査テーブルなし | — | **missing** | 高（管理操作が追跡不能） | OPS-1 |
 | 管理者一覧の取得 | — | `admin_users` は self SELECT のみ | 集計は security definer で行う | **missing** → `get_ops_dashboard_summary()` | 低 | OPS-1 |
-| Flutter 管理ダッシュボード | `lib/features/admin/screens/admin_dashboard_screen.dart` | `admin-dashboard-summary` Edge Function を呼ぶ | 読み取り専用フォールバックとして残す | 変更なし | 低 | — |
-| Flutter テスト Push 画面 | `lib/features/admin/screens/admin_test_notification_screen.dart` | `send-admin-test-notification` | 同上 | 変更なし | 低 | — |
-| 管理画面の重複 | Flutter 管理画面 と Ops Dashboard | 同じ `admin_users` / `is_admin()` を参照 | **duplicate**（意図的）。Ops 移行完了までの並行運用 | 削除しない | 低 | OPS-2 以降で整理 |
+| Flutter 管理ダッシュボード | ~~`lib/features/admin/screens/admin_dashboard_screen.dart`~~ | `admin-dashboard-summary` Edge Function を呼んでいた | **OPS-MIGRATE-ADMIN で削除**。Edge Function は Ops 用に残し `dashboard.read` + AAL2 必須へ | 削除済み | — | OPS-MIGRATE-ADMIN |
+| Flutter テスト Push 画面 | ~~`lib/features/admin/screens/admin_test_notification_screen.dart`~~ | `send-admin-test-notification` | **OPS-MIGRATE-ADMIN で削除**。Ops の `/notifications` が正本 | 削除済み | — | OPS-MIGRATE-ADMIN |
+| 管理画面の重複 | ~~Flutter 管理画面~~ と Ops Dashboard | 同じ `admin_users` を参照していた | **duplicate（解消済み）**。OPS-MIGRATE-ADMIN で Flutter 側を撤去し Ops へ一本化 | 解消済み | — | OPS-MIGRATE-ADMIN |
 
 ### `admin-dashboard-summary` の管理者確認パターン（再利用）
 
@@ -94,7 +94,7 @@ Limit・allowlist・dryRun）はコード変更なしで維持されている。
 | --- | --- | --- | --- | --- |
 | Provider 設定 | Supabase Secrets（`GEMINI_API_KEY` / `GEMINI_MODEL` / `GEMINI_API_VERSION`） | **DB テーブルではない** | **existing_reusable** | — |
 | `ai-provider-health` | `supabase/functions/ai-provider-health/index.ts` | 状態のみ返す。キー値は返さない | **existing_reusable** | — |
-| `ai_provider_admin_screen.dart` | `lib/features/settings/screens/` | 状態表示のみ | **existing_reusable**（削除しない） | — |
+| ~~`ai_provider_admin_screen.dart`~~ | `lib/features/settings/screens/` | 状態表示のみだった | **OPS-MIGRATE-ADMIN で削除**。`ai-provider-health` は残し `ai.read` + AAL2 必須へ | 削除済み |
 | Ops からの Provider 変更 | — | — | **future_phase**。`ai.read` / `ai.route.write` のみ定義 | 後続 |
 | AI キーのブラウザ露出 | — | Ops は Secrets を読まない | 対策済み | — |
 

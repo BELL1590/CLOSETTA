@@ -24,7 +24,6 @@ import '../../features/diagnosis/screens/diagnosis_screen.dart';
 import '../../features/diagnosis/screens/diagnosis_result_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_screen.dart';
 import '../../features/purchase_memo/screens/purchase_memo_form_screen.dart';
-import '../../features/admin/screens/admin_dashboard_screen.dart';
 import '../../features/billing/screens/paywall_screen.dart';
 import '../../features/billing/screens/premium_success_screen.dart';
 import '../../features/legal/legal_content.dart';
@@ -32,8 +31,6 @@ import '../../features/legal/screens/ai_data_usage_screen.dart';
 import '../../features/legal/screens/legal_consent_screen.dart';
 import '../../features/legal/screens/contact_screen.dart';
 import '../../features/legal/screens/legal_document_screen.dart';
-import '../../features/admin/screens/admin_test_notification_screen.dart';
-import '../../features/settings/screens/ai_provider_admin_screen.dart';
 import '../../features/settings/screens/notification_settings_screen.dart';
 import '../../features/settings/screens/profile_settings_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
@@ -59,6 +56,19 @@ const _alwaysAccessiblePaths = {
   RouteNames.legal,
   RouteNames.contact,
   RouteNames.aiDataUsage,
+};
+
+/// 旧 Flutter 管理者画面のパス（Phase OPS-MIGRATE-ADMIN で撤去済み）。
+///
+/// 管理機能は CLOSETTA Ops Web へ一本化した。ここに残しているのは、
+/// 旧アプリの復元 state や古い内部リンクで画面エラーを起こさないための
+/// **互換 Redirect のみ**で、管理画面 Widget は存在しない。
+/// `RouteNames` へは戻さない（アプリ内から参照させない）。
+/// 次の一般公開リリース後に、この Redirect 自体を削除候補とする。
+const _legacyFlutterAdminPaths = {
+  '/settings/admin',
+  '/settings/admin/ai-provider',
+  '/settings/admin/test-push',
 };
 
 /// 認証状態に応じて起動導線を制御する Router（Provider 化）。
@@ -100,6 +110,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       // オンボーディング完了済み：公開ルートに居たら Home へ
       if (_publicPaths.contains(loc)) return RouteNames.home;
+      // 旧 Flutter 管理者画面は撤去済み。管理画面を出さず設定へ戻す。
+      if (_legacyFlutterAdminPaths.contains(loc)) return RouteNames.settings;
       // 診断・金額分析は v1 で一般ユーザー非表示（UI-7D 補正3）。
       // UI 非表示に加え、直接遷移・Deep Link・復元 state も Home へ安全に戻す。
       if (!FeatureFlags.diagnosis &&
@@ -153,8 +165,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // 設定とその子画面（UI-7 §2）。
       // ShellRoute の外＝下部ナビを出さないフルスクリーン。ホーム右上の歯車から
-      // push し、戻る操作でホームへ戻る。管理者ルート（/settings/admin...）とは
-      // 別々の GoRoute として完全一致で解決されるため競合しない。
+      // push し、戻る操作でホームへ戻る。
       GoRoute(
         path: RouteNames.settings,
         parentNavigatorKey: _rootKey,
@@ -268,23 +279,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           source: (state.extra as PremiumSuccessSource?) ??
               PremiumSuccessSource.purchase,
         ),
-      ),
-      // 管理者専用（Phase 5.29）。画面側で adminStatusProvider を確認し、
-      // 非管理者には集計を出さず設定へ戻す（本防御は Edge Function の 403）。
-      GoRoute(
-        path: RouteNames.adminDashboard,
-        parentNavigatorKey: _rootKey,
-        builder: (_, __) => const AdminDashboardScreen(),
-      ),
-      GoRoute(
-        path: RouteNames.aiProviderAdmin,
-        parentNavigatorKey: _rootKey,
-        builder: (_, __) => const AiProviderAdminScreen(),
-      ),
-      GoRoute(
-        path: RouteNames.adminTestPush,
-        parentNavigatorKey: _rootKey,
-        builder: (_, __) => const AdminTestNotificationScreen(),
       ),
     ],
   );

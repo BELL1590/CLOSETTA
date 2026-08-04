@@ -9,6 +9,8 @@
 //  - Models API でモデルの存在と generateContent 対応を確認
 //  - runSmokeTest=true のときだけ軽量 generateContent を実行（ボタン押下時のみ）
 //  - 管理者（admin_users）以外は 403
+//  - さらに has_admin_permission('ai.read') で Permission と AAL2 を強制
+//    （Phase OPS-MIGRATE-ADMIN・管理画面は CLOSETTA Ops のみ）
 //  - API キーの実値はログ・レスポンスへ絶対に出さない
 // =============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -78,6 +80,18 @@ Deno.serve(async (req) => {
     .maybeSingle();
   if (adminError) return json({ error: "管理者確認に失敗しました" }, 500);
   if (!adminRow) return json({ error: "権限がありません" }, 403);
+
+  // Permission / AAL2 をサーバー側で強制（Phase OPS-MIGRATE-ADMIN）。
+  // has_admin_permission は「管理者である / is_active / Role に権限がある /
+  // AAL2（TOTP MFA 済み）」をまとめて確認する（0028）。
+  // Flutter の AI プロバイダー画面は撤去済みで、この Endpoint は Ops 専用。
+  const { data: allowed, error: permError } = await authClient.rpc(
+    "has_admin_permission",
+    { p_permission_key: "ai.read" },
+  );
+  if (permError || allowed !== true) {
+    return json({ error: "権限がありません", code: "FORBIDDEN" }, 403);
+  }
 
   // 入力
   let body: { runSmokeTest?: boolean } = {};

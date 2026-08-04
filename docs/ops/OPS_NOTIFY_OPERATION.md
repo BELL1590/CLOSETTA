@@ -12,7 +12,7 @@ Cron Token / 実ユーザーのメールや Push Token）を書かないこと�
 
 | 前提 | 状態 |
 | --- | --- |
-| `0029_ops_notification_center.sql` の本番適用 | **未実施** |
+| `0029_ops_notification_center.sql` / `0030_remove_flutter_admin_fallback.sql` の本番適用 | **未実施** |
 | Edge Function 3 種の本番デプロイ | **未実施** |
 | FCM / APNs の本番設定 | **未確認** |
 | `send-notification-jobs` の Cron 稼働 | **未確認** |

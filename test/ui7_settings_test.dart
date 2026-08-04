@@ -72,7 +72,6 @@ Future<void> _scrollTo(WidgetTester tester, Finder target) async {
 
 void main() {
   tearDown(() {
-    MockData.instance.isAdmin = false;
     MockData.instance.user =
         MockData.instance.user.copyWith(plan: 'free', weatherEnabled: true);
   });
@@ -122,17 +121,22 @@ void main() {
       }
     });
 
-    testWidgets('管理者ルート（/settings/admin）と競合しない', (tester) async {
-      MockData.instance.isAdmin = true;
+    testWidgets('旧管理者ルート（/settings/admin）は設定へ戻す', (tester) async {
+      // Phase OPS-MIGRATE-ADMIN で Flutter 管理画面は撤去した。
+      // 旧 state / 旧リンクで開いても管理画面は表示せず、設定へ戻す。
       final container = await _boot(tester);
       final router = container.read(routerProvider);
 
-      router.push(RouteNames.adminDashboard);
-      await tester.pumpAndSettle(const Duration(milliseconds: 300));
-      // 設定トップへ吸われず、管理ダッシュボードが開く
-      expect(find.byType(SettingsScreen), findsNothing);
-      expect(find.text('権限がありません'), findsNothing);
-      expect(tester.takeException(), isNull);
+      for (final legacy in const [
+        '/settings/admin',
+        '/settings/admin/ai-provider',
+        '/settings/admin/test-push',
+      ]) {
+        router.push(legacy);
+        await tester.pumpAndSettle(const Duration(milliseconds: 300));
+        expect(find.byType(SettingsScreen), findsOneWidget, reason: legacy);
+        expect(tester.takeException(), isNull, reason: legacy);
+      }
     });
 
     testWidgets('未認証では保護設定画面へ入れない', (tester) async {

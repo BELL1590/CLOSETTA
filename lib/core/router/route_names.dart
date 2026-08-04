@@ -39,6 +39,12 @@ class RouteNames {
   static const String faq = '/faq';
   static const String faqDetail = '/faq/detail';
 
+  // アプリ内問い合わせ（Phase OPS-3）。
+  // 詳細は extra で publicId（文字列）を渡す。Guest Token は URL に載せない。
+  static const String supportTickets = '/support/tickets';
+  static const String supportTicketNew = '/support/tickets/new';
+  static const String supportTicketDetail = '/support/ticket-detail';
+
   // 法務・問い合わせ（Phase PROD-5）
   static const String legal = '/legal'; // extra: LegalDoc
   static const String contact = '/contact';

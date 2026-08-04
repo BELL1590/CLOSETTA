@@ -29,6 +29,9 @@ import '../../features/billing/screens/premium_success_screen.dart';
 import '../../data/models/faq.dart';
 import '../../features/faq/screens/faq_detail_screen.dart';
 import '../../features/faq/screens/faq_list_screen.dart';
+import '../../features/support/screens/support_ticket_detail_screen.dart';
+import '../../features/support/screens/support_ticket_form_screen.dart';
+import '../../features/support/screens/support_ticket_list_screen.dart';
 import '../../features/legal/legal_content.dart';
 import '../../features/legal/screens/ai_data_usage_screen.dart';
 import '../../features/legal/screens/legal_consent_screen.dart';
@@ -59,6 +62,10 @@ const _alwaysAccessiblePaths = {
   RouteNames.legal,
   RouteNames.contact,
   RouteNames.aiDataUsage,
+  // ログイン前でも問い合わせを作成・確認できる（Phase OPS-3 §1）。
+  RouteNames.supportTickets,
+  RouteNames.supportTicketNew,
+  RouteNames.supportTicketDetail,
 };
 
 /// 旧 Flutter 管理者画面のパス（Phase OPS-MIGRATE-ADMIN で撤去済み）。
@@ -205,6 +212,36 @@ final routerProvider = Provider<GoRouter>((ref) {
           // extra が無い場合（復元 state・不正遷移）は一覧へ戻す。
           if (extra is! FaqArticle) return const FaqListScreen();
           return FaqDetailScreen(article: extra);
+        },
+      ),
+
+      // アプリ内問い合わせ（Phase OPS-3）。
+      // 未ログインでも作成できるようにするため、認証前後どちらからも開ける。
+      // 既存の ContactScreen（メール導線）は削除せず併存させる。
+      GoRoute(
+        path: RouteNames.supportTicketNew,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) {
+          final auth = ref.read(authControllerProvider);
+          return SupportTicketFormScreen(
+              isAuthenticated: auth is Authenticated);
+        },
+      ),
+      GoRoute(
+        path: RouteNames.supportTickets,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const SupportTicketListScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.supportTicketDetail,
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) {
+          final extra = state.extra;
+          // extra（publicId）が無い場合は一覧へ戻す。
+          if (extra is! String || extra.isEmpty) {
+            return const SupportTicketListScreen();
+          }
+          return SupportTicketDetailScreen(publicId: extra);
         },
       ),
 

@@ -49,7 +49,7 @@ describe('appMeta とリポジトリの一致', () => {
 });
 
 describe('後続 Phase の扱い', () => {
-  it('実装済み画面（OPS-1 の3画面 + 通知センター + FAQ管理）だけが available', () => {
+  it('実装済み画面（OPS-1 の3画面 + 通知センター + FAQ管理 + 問い合わせ）だけが available', () => {
     const available = OPS_FEATURES.filter((f) => f.status === 'available').map(
       (f) => f.key,
     );
@@ -59,11 +59,12 @@ describe('後続 Phase の扱い', () => {
       'faq',
       'notifications',
       'system',
+      'tickets',
     ]);
   });
 
-  it('Ticket / Incident は未実装として扱う', () => {
-    for (const key of ['tickets', 'incidents']) {
+  it('Incident は未実装として扱う', () => {
+    for (const key of ['incidents']) {
       const feature = OPS_FEATURES.find((f) => f.key === key);
       expect(feature?.status).toBe('not_implemented');
     }

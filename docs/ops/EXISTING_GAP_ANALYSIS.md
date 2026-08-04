@@ -143,6 +143,10 @@ Ops はいずれにも書き込まない。
 | E4 | 管理者アカウントへの TOTP 登録 | **未確認** |
 | E5 | `admin_users` への本番管理者行の投入・Role 割当 | **未確認**（SQL / Dashboard から実施） |
 | E6 | Break-glass アカウントの運用 | **未確認** |
+| E7 | Supabase 本番への `0031` / `0032` migration 適用 | **未実施** |
+| E8 | 問い合わせ Edge Function 5 種のデプロイ | **未実施** |
+| E9 | 返信通知のメール Provider 設定 | **未実施** |
+| E10 | `support_reply` Push の実配信 | **未実施** |
 
 ---
 
@@ -151,7 +155,7 @@ Ops はいずれにも書き込まない。
 | 機能 | 先に確保したもの |
 | --- | --- |
 | ~~FAQ CMS（OPS-2）~~ | **実装済み**。`0031_ops_faq_cms.sql` + Ops `/faq` + Flutter FAQ + 同梱 FAQ。**本番適用は未実施** |
-| Ticket（OPS-3） | Route `/tickets`、`ticket.read` / `ticket.reply` |
+| ~~Ticket（OPS-3）~~ | **実装済み**。`0032_ops_support_tickets.sql` + Edge Function 5 種 + Ops `/tickets` + Flutter サポート導線。**Supabase 本番適用・Edge Function Deploy・メール通知・Push 実配信は未実施** |
 | 通知センター（OPS-NOTIFY） | Route `/notifications`、`notification.read` / `preview` / `send` |
 | Incident | Route `/incidents`、`incident.read` / `incident.write` |
 | 課金・返金 | Route `/billing`、`billing.read` / `refund.approve` |
@@ -159,4 +163,7 @@ Ops はいずれにも書き込まない。
 | リリース管理 | Route `/releases`、`release.read` / `release.write` |
 | 管理者管理 UI | Route `/settings`、`admin.manage` |
 
-いずれも今回は「未実装」表示のみで、ダミーデータも実処理も置いていない。
+残りは今回も「未実装」表示のみで、ダミーデータも実処理も置いていない。
+
+> **Supabase 本番適用・Edge Function Deploy・メール通知・Push 実配信は未実施。**
+> コード実装完了と本番利用可能を混同しないこと。

@@ -172,7 +172,49 @@ faq_publication_snapshots ──▶ get-public-faq-snapshot（Verify JWT OFF）
 
 ---
 
-## 8. まだ作っていないもの
+## 8. 問い合わせチケット（OPS-3）
 
-Ticket / Incident / 返金実行 / AI Gateway 本体 / リリース管理 / 管理者設定 UI。
+問い合わせは Ops で管理し、**アプリは Edge Function 経由でしか触らない**。
+
+```text
+[Flutter /contact → /support/tickets]
+   │  create / list / thread / message / close
+   ▼
+Edge Functions（service_role）
+   │  security definer RPC のみ
+   ▼
+support_tickets ─┬─ support_ticket_messages（利用者に見える会話）
+                 ├─ support_ticket_internal_notes（利用者へ返さない）
+                 ├─ support_ticket_events（履歴）
+                 └─ support_ticket_labels / label_links / macros / rate_limits
+   ▲
+   │  RLS（ticket.read + AAL2）+ security definer RPC
+[Ops /tickets]  一覧 / 詳細 / 返信 / 内部メモ / 担当 / 優先度 / ラベル / Macro
+```
+
+- **アプリは Ticket 管理テーブルへ直接アクセスしない**（Edge Function のみ）
+- Guest は 256bit のアクセス用トークンで識別する。DB には **sha-256 hash のみ**、
+  平文は作成レスポンスで 1 回だけ返し、`x-ticket-access-token` ヘッダでのみ送る
+- `public_id` だけでは閲覧できない（CHECK 制約で hash を必須にしている）
+- `user_id` はクライアント入力から受け取らず、Edge Function が JWT から解決する
+- 内部メモは利用者 API へ返さない。SELECT も `ticket.reply` を要求する
+- メールは Ops へ常にマスクして返す（全文を返す API は無い）
+- 本文は `plain_text` のみ。Ops も Flutter も HTML を描画せず自動リンク化もしない
+- 更新は `expected_updated_at` の Optimistic Lock（不一致は `40001`）
+- `billing` ロールは `ticket_category_scope()` により `premium_billing` のみ
+- 監査ログには public_id / 状態 / 件数 / 文字数だけを残す（本文・メール・Token は残さない）
+
+詳細は `OPS_TICKET_DATA_MODEL.md` / `OPS_TICKET_SECURITY.md` /
+`OPS_TICKET_OPERATION.md` / `../support/USER_SUPPORT_FLOW.md`。
+
+**Supabase 本番適用・Edge Function Deploy・メール通知・Push 実配信は未実施。**
+コード実装完了と本番利用可能を混同しないこと。
+
+---
+
+## 9. まだ作っていないもの
+
+Incident / 返金実行 / AI Gateway 本体 / リリース管理 / 管理者設定 UI。
 Route と Permission だけを先に確保し、画面は「未実装」表示のみとした。
+
+Ticket の添付ファイル・メール取り込み・自動返信・AI 分類は OPS-3.1 以降。

@@ -8,10 +8,10 @@
 export const FLUTTER_APP_VERSION = '1.0.0';
 
 /// 適用済み migration の最新番号（`supabase/migrations/` の最大連番）。
-export const LATEST_MIGRATION_NUMBER = '0031';
+export const LATEST_MIGRATION_NUMBER = '0032';
 
 /// 最新 migration のファイル名。
-export const LATEST_MIGRATION_FILE = '0031_ops_faq_cms.sql';
+export const LATEST_MIGRATION_FILE = '0032_ops_support_tickets.sql';
 
 /// Ops のビルドバージョン（package.json と揃える）。
 export const OPS_VERSION = '0.1.0';
@@ -31,7 +31,7 @@ export const OPS_FEATURES: readonly OpsFeature[] = [
   { key: 'audit', label: '監査ログ', status: 'available', phase: 'OPS-1' },
   { key: 'system', label: 'システム状態', status: 'available', phase: 'OPS-1' },
   { key: 'faq', label: 'FAQ管理', status: 'available', phase: 'OPS-2' },
-  { key: 'tickets', label: '問い合わせ管理', status: 'not_implemented', phase: 'OPS-3' },
+  { key: 'tickets', label: '問い合わせ管理', status: 'available', phase: 'OPS-3' },
   {
     key: 'notifications',
     label: '通知センター',
@@ -50,11 +50,11 @@ export const OPS_FEATURES: readonly OpsFeature[] = [
 export const EXTERNAL_SETUP_ITEMS: readonly string[] = [
   'Cloudflare Access（Ops ドメインの保護）',
   'Ops のホスティング先と CSP / セキュリティヘッダ',
-  '本番 Supabase への migration 0028 / 0029 / 0030 / 0031 適用',
+  '本番 Supabase への migration 0028〜0032 適用',
   '管理者アカウントへの TOTP 登録',
   'admin_users への本番管理者行の投入と Role 割当',
   'Break-glass アカウントの運用開始',
-  'Edge Function の本番デプロイ（通知系3関数 + 管理API 2関数 + FAQ系3関数）',
+  'Edge Function の本番デプロイ（通知系3 + 管理API2 + FAQ系3 + 問い合わせ系5関数）',
   'FCM / APNs 本番設定と Cron（send-notification-jobs / publish-scheduled-faq）の稼働',
   '実端末での Push 受信確認',
 ] as const;

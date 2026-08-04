@@ -82,13 +82,16 @@ npm run dev
 | `/notifications` | `notification.read` | 通知センター（概要・配信履歴） |
 | `/notifications/new` | `notification.send` | 新規配信（dryRun → テスト送信 → 確認 → 配信） |
 | `/notifications/:id` | `notification.read` | 配信詳細・キャンセル（`notification.send`） |
+| `/tickets` | `ticket.read` | 問い合わせ一覧（概要・絞り込み・SLA） |
+| `/tickets/macros` | `ticket.macro.manage` | 返信 Macro の管理 |
+| `/tickets/:id` | `ticket.read` | 問い合わせ詳細・会話・内部メモ・状態・担当・ラベル |
 | `/unauthorized` | - | 権限なし |
 
 Route は Lazy Load で分割している（メイン Bundle を肥大化させない）。
 
 後続 Phase 用（安全な「未実装」表示のみ・ダミーデータなし）:
 
-`/tickets` `/incidents` `/billing` `/ai` `/releases` `/settings`
+`/incidents` `/billing` `/ai` `/releases` `/settings`
 
 ---
 
@@ -128,15 +131,21 @@ npm test
 | `tests/dashboard.test.tsx` | 実データ表示、モック数値を出さないこと |
 | `tests/supabaseGuardrail.test.ts` | migration 0028 の権限設定を SQL から検査 |
 | `tests/faqContent.test.ts` | FAQ の Markdown 検証・差分・エラー変換 |
+| `tests/ticketContent.test.ts` | 問い合わせの状態遷移・SLA・Macro 差し込み |
 
-**Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）のテストは未実施。**
-実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md` と
-`../docs/ops/OPS_FAQ_TEST_PLAN.md` に列挙してある。
+**Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）・OPS-3（問い合わせ）の
+テストは未実施。** 実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md`・
+`../docs/ops/OPS_FAQ_TEST_PLAN.md`・`../docs/ops/OPS_TICKET_TEST_PLAN.md`
+に列挙してある。
 
 運用手順:
 
 - 通知センター: `../docs/ops/OPS_NOTIFY_OPERATION.md`
 - FAQ CMS: `../docs/ops/OPS_FAQ_OPERATION.md` / `../docs/ops/OPS_FAQ_DATA_MODEL.md`
+- 問い合わせ: `../docs/ops/OPS_TICKET_OPERATION.md` /
+  `../docs/ops/OPS_TICKET_DATA_MODEL.md` / `../docs/ops/OPS_TICKET_SECURITY.md`
+- 利用者側の導線: `../docs/support/USER_SUPPORT_FLOW.md`
 
-**Supabase 本番適用・Edge Function デプロイ・Cron 設定は未実施。**
+**Supabase 本番適用・Edge Function Deploy・Cron 設定・メール通知・
+Push 実配信は未実施。**
 コード実装完了と本番利用可能を混同しないこと。

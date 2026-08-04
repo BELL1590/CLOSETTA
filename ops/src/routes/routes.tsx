@@ -64,6 +64,21 @@ const FaqFeedbackPage = lazy(() =>
     default: m.FaqFeedbackPage,
   })),
 );
+const TicketListPage = lazy(() =>
+  import('../features/tickets/TicketListPage').then((m) => ({
+    default: m.TicketListPage,
+  })),
+);
+const TicketDetailPage = lazy(() =>
+  import('../features/tickets/TicketDetailPage').then((m) => ({
+    default: m.TicketDetailPage,
+  })),
+);
+const TicketMacrosPage = lazy(() =>
+  import('../features/tickets/TicketMacrosPage').then((m) => ({
+    default: m.TicketMacrosPage,
+  })),
+);
 
 function Lazy({ children }: { children: React.ReactNode }) {
   return (
@@ -90,13 +105,6 @@ type FuturePage = {
 /// 後続 Phase 用 Route。Permission は既に定義済みだが、Role へ割り当てて
 /// いない権限もあるため、権限が無ければ /unauthorized になる。
 const FUTURE_PAGES: readonly FuturePage[] = [
-  {
-    path: '/tickets',
-    title: '問い合わせ管理',
-    phase: 'OPS-3',
-    permission: 'ticket.read',
-    description: '問い合わせの受付・割当・返信を扱う予定です。',
-  },
   {
     path: '/incidents',
     title: 'インシデント',
@@ -275,6 +283,42 @@ export function AppRoutes() {
             <RouteGuard permission="faq.read">
               <Lazy>
                 <FaqVersionsPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+
+        {/* 問い合わせ管理（OPS-3）。
+            閲覧は ticket.read、返信・内部メモは ticket.reply、
+            担当割当は ticket.assign、priority/spam/close は ticket.manage。
+            UI Guard は補助で、最終判定は RLS / security definer RPC が行う。
+            静的パス（/tickets/macros）を動的パスより先に置く。 */}
+        <Route
+          path="/tickets"
+          element={
+            <RouteGuard permission="ticket.read">
+              <Lazy>
+                <TicketListPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/tickets/macros"
+          element={
+            <RouteGuard permission="ticket.reply">
+              <Lazy>
+                <TicketMacrosPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/tickets/:ticketId"
+          element={
+            <RouteGuard permission="ticket.read">
+              <Lazy>
+                <TicketDetailPage />
               </Lazy>
             </RouteGuard>
           }

@@ -35,6 +35,8 @@
 - 法務（利用規約・プライバシー・特商法）、お問い合わせ、必須同意。
 - よくある質問（FAQ 一覧・検索・詳細・評価）。同梱 FAQ 18 記事で
   オフラインでも表示できる。お問い合わせ画面は FAQ の最終導線として維持。
+- アプリ内問い合わせ（作成 / 履歴 / 詳細・返信・クローズ）。
+  メール問い合わせ fallback は削除せず維持している。
 - Paywall、課金完了画面、リワード広告、ホームのバナー広告枠。
 
 ### 安全側の実装
@@ -47,6 +49,13 @@
 - Push Deep Link は allowlist（home / wear-log / closet / settings）のみ。
 - FAQ 本文は HTML・画像・外部リンクを描画しない（許可した Markdown のみ）。
   Remote 取得に失敗しても同梱 FAQ を表示し、問い合わせ導線を必ず残す。
+- 問い合わせは Edge Function 経由のみ。Ticket 管理テーブルへ直接アクセスしない。
+  本文は plain text として `Text` で描画し、HTML を解釈しない。
+  未ログイン（Guest）のアクセス用トークンは端末内にのみ保存し、
+  画面・ログ・URL へ出さない。サーバーは sha-256 hash しか持たない。
+  問い合わせと一緒に Push Token / JWT / 服の画像 / 位置情報 /
+  登録アイテム一覧を送らない。
+  Backend が失敗してもメール問い合わせ導線は必ず使える。
 - 管理機能は Flutter から撤去し、CLOSETTA Ops Web へ一本化
   （Phase OPS-MIGRATE-ADMIN）。
 
@@ -139,10 +148,15 @@
 - 本番プロジェクトの Edge Functions デプロイと環境変数。
 - RLS ポリシーの本番反映確認。
 - RevenueCat Webhook の接続。
-- **migration 0028 / 0029 / 0030 / 0031 の本番適用（未実施）。**
+- **migration 0028 / 0029 / 0030 / 0031 / 0032 の本番適用（未実施）。**
 - **FAQ 系 Edge Function（`get-public-faq-snapshot` /
   `submit-faq-feedback` / `publish-scheduled-faq`）のデプロイ（未実施）。**
 - **`FAQ_CRON_TOKEN` の設定と予約公開 Cron の稼働（未実施）。**
+- **問い合わせ系 Edge Function（`create-support-ticket` /
+  `list-my-support-tickets` / `get-support-ticket-thread` /
+  `post-support-ticket-message` / `submit-ticket-close`）の
+  デプロイ（未実施）。**
+- **問い合わせ返信通知のメール Provider 設定（未実施）。**
 - CLOSETTA Ops（`ops/`）のホスティングと Cloudflare Access（未実施）。
 
 ---
@@ -210,7 +224,13 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 10 | Google / Apple / メールOTP の実ログインが未確認 | 実機 |
 | 11 | 実機のカメラ・写真選択が未確認 | 実機 |
 | 12 | アカウント削除の実環境往復が未確認 | 実機 |
-| 13 | migration 0028〜0031 の本番適用が未実施 | 外部コンソール |
+| 13 | migration 0028〜0032 の本番適用が未実施 | 外部コンソール |
 | 14 | FAQ 系 Edge Function のデプロイと Remote FAQ の実機確認が未実施 | 外部コンソール / 実機 |
+| 15 | 問い合わせ系 Edge Function 5 種のデプロイが未実施 | 外部コンソール |
+| 16 | 実端末での問い合わせ作成・返信・クローズが未確認 | 実機 |
+| 17 | 問い合わせ返信のメール通知 Provider が未設定 | 外部コンソール |
 
 **現時点の判定：BLOCKED**（上記が解消されるまでストア提出しない）
+
+> **Supabase 本番適用・Edge Function Deploy・メール通知・Push 実配信は未実施。**
+> コード実装完了と本番利用可能を混同しないこと。

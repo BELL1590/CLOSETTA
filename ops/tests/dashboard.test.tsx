@@ -14,6 +14,7 @@ const { DashboardPage } = await import('../src/features/dashboard/DashboardPage'
 const { SystemPage } = await import('../src/features/system/SystemPage');
 const { AppLayout } = await import('../src/components/AppLayout');
 const { Harness, makeContext, makeSession } = await import('./testHarness');
+const { LATEST_MIGRATION_NUMBER } = await import('../src/lib/appMeta');
 
 /// <dt>ラベル</dt><dd>値</dd> の組から値だけを取り出す。
 function valueOf(label: string): string {
@@ -68,7 +69,7 @@ describe('DashboardPage', () => {
       </Harness>,
     );
     expect(screen.getByText('1.0.0')).toBeTruthy();
-    expect(screen.getByText('0028')).toBeTruthy();
+    expect(screen.getByText(LATEST_MIGRATION_NUMBER)).toBeTruthy();
   });
 
   it('後続 Phase を未実装として表示する', async () => {
@@ -80,8 +81,7 @@ describe('DashboardPage', () => {
     );
     expect(screen.getByText('未実装（OPS-2）')).toBeTruthy();
     expect(screen.getByText('未実装（OPS-3）')).toBeTruthy();
-    expect(screen.getByText('未実装（OPS-NOTIFY）')).toBeTruthy();
-  });
+      });
 
   it('外部設定を未確認として表示する', async () => {
     fetchDashboardSummary.mockResolvedValue(summary);

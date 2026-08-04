@@ -7,6 +7,9 @@
 //
 // 方針:
 //  - claim_notification_jobs RPC で queued/retry を原子的に確保（sending ロック）
+//    0029 で `scheduled_for <= now()` を追加したため、予約配信 Job は
+//    予定時刻まで claim されない。cancelled Job も claim されない
+//  - 一斉配信 Job は route_params の安全な配信対象条件で端末を絞る（OPS-NOTIFY）
 //  - 送信直前に設定を再確認（master/種別 OFF なら skip）
 //  - FCM HTTP v1（Legacy API は使わない）。OAuth 2.0 は Service Account の
 //    JWT（RS256）で取得しモジュール内キャッシュ（±5分マージン）
@@ -302,12 +305,26 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    // 有効な Token（複数端末は全端末へ・§8）
-    const { data: tokens } = await admin
+    // 有効な Token（複数端末は全端末へ・§8）。
+    // 一斉配信（admin_broadcast）だけは、enqueue 時に route_params へ保存した
+    // 安全な配信対象条件（platform / app_version）で端末を絞る。
+    // 任意 SQL は保存されておらず、allowlist 済みの値だけを等値比較する。
+    let tokenQuery = admin
       .from("device_push_tokens")
       .select("id, token")
       .eq("user_id", job.user_id)
       .is("invalidated_at", null);
+    if (job.notification_type === "admin_broadcast") {
+      const targetPlatform = job.route_params?.target_platform;
+      const targetAppVersion = job.route_params?.target_app_version;
+      if (targetPlatform === "android" || targetPlatform === "ios") {
+        tokenQuery = tokenQuery.eq("platform", targetPlatform);
+      }
+      if (typeof targetAppVersion === "string" && targetAppVersion.length > 0) {
+        tokenQuery = tokenQuery.eq("app_version", targetAppVersion);
+      }
+    }
+    const { data: tokens } = await tokenQuery;
     if (!tokens || tokens.length === 0) {
       skippedCount++;
       await recordBroadcast(job, "skipped");

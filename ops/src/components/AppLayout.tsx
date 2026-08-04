@@ -19,7 +19,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { to: '/system', label: 'システム状態', permission: 'system.read', implemented: true },
   { to: '/faq', label: 'FAQ管理', permission: 'faq.read', implemented: false },
   { to: '/tickets', label: '問い合わせ', permission: 'ticket.read', implemented: false },
-  { to: '/notifications', label: '通知センター', permission: 'notification.read', implemented: false },
+  { to: '/notifications', label: '通知センター', permission: 'notification.read', implemented: true },
   { to: '/incidents', label: 'インシデント', permission: 'incident.read', implemented: false },
   { to: '/billing', label: '課金・返金', permission: 'billing.read', implemented: false },
   { to: '/ai', label: 'AI Gateway', permission: 'ai.read', implemented: false },

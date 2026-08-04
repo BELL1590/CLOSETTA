@@ -498,3 +498,119 @@ a:focus-visible {
   margin-top: 12px;
   font-size: 13px;
 }
+
+/* 横に長い表は 1024px でも本文をはみ出させず、表の中だけスクロールさせる */
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* ---------- フォーム ---------- */
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  margin-bottom: 12px;
+}
+
+textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+input[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.field-error {
+  margin: 4px 0 0;
+  color: #7a1a15;
+  font-size: 12px;
+}
+
+.btn-inline {
+  margin-top: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.checklist {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 13px;
+}
+
+.checklist li {
+  padding: 3px 0;
+}
+
+/* ---------- Dialog ---------- */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(31, 35, 40, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 10;
+}
+
+.dialog {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 24px;
+  width: 100%;
+  max-width: 640px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.dialog h2 {
+  font-size: 17px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+/* 配信状態バッジ（色だけに頼らず必ず文字を添える） */
+.badge-queued,
+.badge-processing {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.badge-completed {
+  background: #eef6f1;
+  border-color: #2f6b46;
+  color: #24543a;
+}
+
+.badge-partially_failed,
+.badge-cancelled {
+  background: #fdf6e8;
+  border-color: #c08a1e;
+  color: var(--warn);
+}
+
+.badge-failed {
+  background: #fdf0ef;
+  border-color: var(--danger);
+  color: #7a1a15;
+}

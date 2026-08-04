@@ -1,15 +1,58 @@
+import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 
 import { AppLayout } from '../components/AppLayout';
 import { NotImplementedPage } from '../components/NotImplementedPage';
 import { RouteGuard } from '../components/RouteGuard';
-import { AuditPage } from '../features/audit/AuditPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { MfaPage } from '../features/auth/MfaPage';
 import { UnauthorizedPage } from '../features/auth/UnauthorizedPage';
-import { DashboardPage } from '../features/dashboard/DashboardPage';
-import { SystemPage } from '../features/system/SystemPage';
 import type { PermissionKey } from '../types/admin';
+
+// Route 単位の Lazy Load（OPS-NOTIFY §9.2）。
+// 画面追加でメイン Bundle を肥大化させない。
+const DashboardPage = lazy(() =>
+  import('../features/dashboard/DashboardPage').then((m) => ({
+    default: m.DashboardPage,
+  })),
+);
+const AuditPage = lazy(() =>
+  import('../features/audit/AuditPage').then((m) => ({ default: m.AuditPage })),
+);
+const SystemPage = lazy(() =>
+  import('../features/system/SystemPage').then((m) => ({
+    default: m.SystemPage,
+  })),
+);
+const NotificationsOverviewPage = lazy(() =>
+  import('../features/notifications/NotificationsOverviewPage').then((m) => ({
+    default: m.NotificationsOverviewPage,
+  })),
+);
+const NewBroadcastPage = lazy(() =>
+  import('../features/notifications/NewBroadcastPage').then((m) => ({
+    default: m.NewBroadcastPage,
+  })),
+);
+const BroadcastDetailPage = lazy(() =>
+  import('../features/notifications/BroadcastDetailPage').then((m) => ({
+    default: m.BroadcastDetailPage,
+  })),
+);
+
+function Lazy({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="page-loading" role="status">
+          読み込み中…
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
 
 type FuturePage = {
   path: string;
@@ -20,7 +63,7 @@ type FuturePage = {
 };
 
 /// 後続 Phase 用 Route。Permission は既に定義済みだが、Role へ割り当てて
-/// いない権限もあるため、権限が無ければ /unauthorized になる（§6 / §8.3）。
+/// いない権限もあるため、権限が無ければ /unauthorized になる。
 const FUTURE_PAGES: readonly FuturePage[] = [
   {
     path: '/faq',
@@ -35,14 +78,6 @@ const FUTURE_PAGES: readonly FuturePage[] = [
     phase: 'OPS-3',
     permission: 'ticket.read',
     description: '問い合わせの受付・割当・返信を扱う予定です。',
-  },
-  {
-    path: '/notifications',
-    title: '通知センター',
-    phase: 'OPS-NOTIFY',
-    permission: 'notification.read',
-    description:
-      '既存の一斉配信基盤（冪等・Rate Limit・Deep Link allowlist）を UI から扱う予定です。',
   },
   {
     path: '/incidents',
@@ -100,7 +135,9 @@ export function AppRoutes() {
           path="/dashboard"
           element={
             <RouteGuard permission="dashboard.read">
-              <DashboardPage />
+              <Lazy>
+                <DashboardPage />
+              </Lazy>
             </RouteGuard>
           }
         />
@@ -108,7 +145,9 @@ export function AppRoutes() {
           path="/audit"
           element={
             <RouteGuard permission="audit.read">
-              <AuditPage />
+              <Lazy>
+                <AuditPage />
+              </Lazy>
             </RouteGuard>
           }
         />
@@ -116,7 +155,43 @@ export function AppRoutes() {
           path="/system"
           element={
             <RouteGuard permission="system.read">
-              <SystemPage />
+              <Lazy>
+                <SystemPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+
+        {/* 通知センター（OPS-NOTIFY）。
+            閲覧は notification.read、新規配信は notification.send。
+            UI Guard は補助であり、最終判定は Edge Function / RLS が行う。 */}
+        <Route
+          path="/notifications"
+          element={
+            <RouteGuard permission="notification.read">
+              <Lazy>
+                <NotificationsOverviewPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/notifications/new"
+          element={
+            <RouteGuard permission="notification.send">
+              <Lazy>
+                <NewBroadcastPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/notifications/:broadcastId"
+          element={
+            <RouteGuard permission="notification.read">
+              <Lazy>
+                <BroadcastDetailPage />
+              </Lazy>
             </RouteGuard>
           }
         />

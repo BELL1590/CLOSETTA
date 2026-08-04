@@ -67,12 +67,16 @@ npm run dev
 | `/dashboard` | `dashboard.read` | 実データの最低限表示 |
 | `/audit` | `audit.read` | 監査ログ（閲覧のみ・ページネーション・絞り込み） |
 | `/system` | `system.read` | 接続・ビルド・migration・実装状態 |
+| `/notifications` | `notification.read` | 通知センター（概要・配信履歴） |
+| `/notifications/new` | `notification.send` | 新規配信（dryRun → テスト送信 → 確認 → 配信） |
+| `/notifications/:id` | `notification.read` | 配信詳細・キャンセル（`notification.send`） |
 | `/unauthorized` | - | 権限なし |
+
+Route は Lazy Load で分割している（メイン Bundle を肥大化させない）。
 
 後続 Phase 用（安全な「未実装」表示のみ・ダミーデータなし）:
 
-`/faq` `/tickets` `/notifications` `/incidents` `/billing` `/ai` `/releases`
-`/settings`
+`/faq` `/tickets` `/incidents` `/billing` `/ai` `/releases` `/settings`
 
 ---
 
@@ -111,3 +115,7 @@ npm test
 | `tests/routeGuard.test.tsx` | 未ログイン / 非管理者 / AAL1 / 権限なしの遷移 |
 | `tests/dashboard.test.tsx` | 実データ表示、モック数値を出さないこと |
 | `tests/supabaseGuardrail.test.ts` | migration 0028 の権限設定を SQL から検査 |
+
+**Phase OPS-NOTIFY（通知センター）のテストは未実施。**
+実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md` に列挙してある。
+運用手順は `../docs/ops/OPS_NOTIFY_OPERATION.md`。

@@ -4,13 +4,15 @@
 // ※ Web Dashboard で単一ファイルとして Deploy。Verify JWT は Platform 側で ON。
 //
 // 方針:
-//  - JWT から本人を特定し、admin_users で管理者権限を再確認（非adminは403）
+//  - JWT から本人を特定し、has_admin_permission('notification.preview') で
+//    サーバー側判定（管理者である / is_active / Role に権限 / AAL2 を一括で強制）
 //  - 送信対象は「ログイン中の管理者本人の有効 device_push_tokens」のみ
 //    （全ユーザー一斉・任意 user_id・任意 token 指定は不可）
 //  - FCM HTTP v1（Legacy 不使用）。OAuth は Service Account の JWT（RS256）
-//  - deep link は allowlist の route（/home /closet /settings /wear-log）のみ
+//  - deep link は allowlist の route（none /home /closet /settings /wear-log）のみ
 //  - レート制限（10秒に1回・1時間30回）を admin_test_notification_logs で判定
 //  - Token / OAuth Token / 本文 / メールはログ・レスポンスに出さない
+//  - 管理操作を admin_audit_logs へ記録（notification.test_send・本文は入れない）
 // =============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -28,19 +30,22 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-// deep link プリセット → 実 route（アプリの RouteNames と一致）。
+// deep link プリセット → 実 route（アプリの RouteNames / kPushRouteAllowlist と一致）。
 // notification_settings は設定画面（/settings）に集約されているため /settings。
+// none は「遷移しない」＝ route 空文字。任意URLは受け取らない。
 const DEEP_LINK_ROUTES: Record<string, string> = {
+  none: "",
   home: "/home",
   closet: "/closet",
-  notification_settings: "/settings",
   wear_log: "/wear-log",
+  notification_settings: "/settings",
 };
 
 const RATE_WINDOW_MS = 10 * 1000; // 10秒に1回
 const HOURLY_CAP = 30;
 const MAX_TITLE = 60;
-const MAX_BODY = 160;
+// 本文上限は一斉配信（enqueue-admin-broadcast-notification）と合わせる。
+const MAX_BODY = 200;
 
 // ---- OAuth 2.0 access token（Service Account・モジュール内キャッシュ）----
 let cachedAccessToken: { token: string; expiresAt: number } | null = null;
@@ -200,7 +205,7 @@ Deno.serve(async (req) => {
     { auth: { persistSession: false } },
   );
 
-  // --- 管理者権限をサーバー側で再確認（DB が唯一の真実）---
+  // --- 管理者権限をサーバー側で再確認（DB が唯一の真実・既存の防御を維持）---
   const { data: adminRow } = await admin
     .from("admin_users")
     .select("user_id")
@@ -211,7 +216,22 @@ Deno.serve(async (req) => {
       requestId,
       outcome: "forbidden",
     }));
-    return json({ error: "権限がありません" }, 403);
+    return json({ error: "権限がありません", code: "FORBIDDEN" }, 403);
+  }
+
+  // --- Permission / AAL2 をサーバー側で強制（OPS-NOTIFY §6.1）---
+  // has_admin_permission は「管理者である / is_active / Role に権限がある /
+  // AAL2（TOTP MFA 済み）」をまとめて確認する（0028）。UI 判定には依存しない。
+  const { data: allowed, error: permError } = await authClient.rpc(
+    "has_admin_permission",
+    { p_permission_key: "notification.preview" },
+  );
+  if (permError || allowed !== true) {
+    console.warn("[admin-test-push]", JSON.stringify({
+      requestId,
+      outcome: "forbidden_permission",
+    }));
+    return json({ error: "権限がありません", code: "FORBIDDEN" }, 403);
   }
 
   // --- レート制限（10秒に1回・1時間30回）---
@@ -246,8 +266,11 @@ Deno.serve(async (req) => {
   if (!title || !bodyText) {
     return json({ error: "タイトルと本文を入力してください" }, 400);
   }
-  // deep link は allowlist のプリセットのみ（任意URL不可）。none は route 空。
-  const route = DEEP_LINK_ROUTES[preset] ?? "";
+  // deep link は allowlist のプリセットのみ（任意URL・http(s)・任意IDは不可）。
+  if (!Object.hasOwn(DEEP_LINK_ROUTES, preset)) {
+    return json({ error: "不正な遷移先です" }, 400);
+  }
+  const route = DEEP_LINK_ROUTES[preset];
 
   // --- 本人の有効 device_push_tokens を取得 ---
   const { data: tokens } = await admin
@@ -306,6 +329,29 @@ Deno.serve(async (req) => {
     failed_count: failedCount,
     deep_link: route || null,
   });
+
+  // --- Ops 監査ログ（0028・actor と aal は DB 側が auth.uid()/JWT から決める）---
+  // title / body / Push Token は入れない。件数と遷移先プリセットのみ。
+  try {
+    await authClient.rpc("log_admin_audit", {
+      p_action: "notification.test_send",
+      p_result: sentCount > 0 ? "success" : "failure",
+      p_target_type: "device_push_tokens",
+      p_target_id: null,
+      p_reason: null,
+      p_before_summary: null,
+      p_after_summary: {
+        deepLink: preset,
+        targetCount,
+        sentCount,
+        failedCount,
+      },
+      p_request_id: requestId,
+      p_user_agent_summary: null,
+    });
+  } catch (_) {
+    // 監査ログの失敗は送信結果を変えない（詳細はログへ出さない）。
+  }
 
   console.info("[admin-test-push]", JSON.stringify({
     requestId,

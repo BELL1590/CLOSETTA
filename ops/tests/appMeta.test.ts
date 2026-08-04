@@ -49,15 +49,20 @@ describe('appMeta とリポジトリの一致', () => {
 });
 
 describe('後続 Phase の扱い', () => {
-  it('今回実装した3画面だけが available', () => {
+  it('実装済み画面（OPS-1 の3画面 + OPS-NOTIFY の通知センター）だけが available', () => {
     const available = OPS_FEATURES.filter((f) => f.status === 'available').map(
       (f) => f.key,
     );
-    expect(available.sort()).toEqual(['audit', 'dashboard', 'system']);
+    expect(available.sort()).toEqual([
+      'audit',
+      'dashboard',
+      'notifications',
+      'system',
+    ]);
   });
 
-  it('FAQ / Ticket / 通知 / Incident は未実装として扱う', () => {
-    for (const key of ['faq', 'tickets', 'notifications', 'incidents']) {
+  it('FAQ / Ticket / Incident は未実装として扱う', () => {
+    for (const key of ['faq', 'tickets', 'incidents']) {
       const feature = OPS_FEATURES.find((f) => f.key === key);
       expect(feature?.status).toBe('not_implemented');
     }

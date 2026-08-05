@@ -564,6 +564,37 @@ export function TicketDetailPage() {
             </p>
           </div>
 
+          {/* Phase OPS-5: 課金カテゴリの問い合わせから返金・課金確認へ。
+              User ID は画面から渡さず、サーバー側で解決する。
+              Ticket 本文はコピーしない。Ticket の状態も自動変更しない。 */}
+          {ticket.category === 'premium_billing' && (
+            <PermissionGate permission="billing.read">
+              <div className="card">
+                <h2>課金・返金</h2>
+                <p className="hint">
+                  この問い合わせは課金カテゴリです。契約状態の確認や返金申請は
+                  課金・契約の画面から行います。
+                  返金の承認はストア返金の実行ではありません。
+                </p>
+                <Link className="btn btn-secondary btn-inline" to="/billing">
+                  課金状態を確認
+                </Link>
+                <PermissionGate permission="refund.request">
+                  <Link
+                    className="btn btn-secondary btn-inline"
+                    to={`/billing/refunds?ticket=${ticket.publicId}`}
+                  >
+                    返金申請を確認・作成
+                  </Link>
+                </PermissionGate>
+                <p className="muted">
+                  受付番号 <span className="mono">{ticket.publicId}</span> を
+                  返金申請の「関連する問い合わせ番号」に入力すると紐づきます。
+                </p>
+              </div>
+            </PermissionGate>
+          )}
+
           <div className="card">
             <h2>未読・通知</h2>
             {notification.isPending && <p role="status">読み込み中…</p>}

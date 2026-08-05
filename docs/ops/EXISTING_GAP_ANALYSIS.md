@@ -154,6 +154,11 @@ Ops はいずれにも書き込まない。
 | E15 | `INCIDENT_CRON_TOKEN` の設定と予定メンテナンス Cron 稼働 | **未実施** |
 | E16 | 実端末でのサービス状況（Remote Status）確認 | **未確認** |
 | E17 | 外部監視サービス連携・自動障害検知 | **未実装**（後続 Phase） |
+| E18 | `0035` の適用と `revenuecat-webhook` の再デプロイ | **未実施** |
+| E19 | `ops-reconcile-revenuecat-subscription` のデプロイ | **未実施** |
+| E20 | RevenueCat Dashboard の Webhook / Entitlement 設定 | **未確認** |
+| E21 | Sandbox 購入・復元の実機確認 | **未確認** |
+| E22 | 実ストア返金の運用開始 | **未実施**（自動返金は**未実装**） |
 
 ---
 
@@ -166,7 +171,7 @@ Ops はいずれにも書き込まない。
 | ~~Ticket（OPS-3）~~ | **実装済み**。`0032_ops_support_tickets.sql` + Edge Function 5 種 + Ops `/tickets` + Flutter サポート導線。**Supabase 本番適用・Edge Function Deploy・メール通知・Push 実配信は未実施** |
 | 通知センター（OPS-NOTIFY） | Route `/notifications`、`notification.read` / `preview` / `send` |
 | ~~Incident（OPS-4）~~ | **実装済み**。`0034_ops_incident_status.sql` + Ops `/incidents` + 公開 Snapshot + Flutter サービス状況・告知バナー。**本番適用・Edge Deploy・Cron・実端末確認は未実施** |
-| 課金・返金 | Route `/billing`、`billing.read` / `refund.approve` |
+| ~~課金・返金（OPS-5）~~ | **実装済み**。`0035_ops_billing_revenuecat.sql` + Ops `/billing` + Webhook 再処理修正 + 返金申請ワークフロー。**本番適用・Edge Deploy・Sandbox 購入・実返金は未実施。返金実行は未実装** |
 | AI Gateway | Route `/ai`、`ai.read` / `ai.route.write` |
 | リリース管理 | Route `/releases`、`release.read` / `release.write` |
 | 管理者管理 UI | Route `/settings`、`admin.manage` |

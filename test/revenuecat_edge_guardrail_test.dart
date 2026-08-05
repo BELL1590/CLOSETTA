@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/cross_platform.dart';
+
 /// PROD-2：RevenueCat Edge Function のセキュリティ・冪等性をソース検査で担保する
 /// （deno 実行環境が無いためソースレベルの回帰防止）。
 void main() {
@@ -81,6 +83,67 @@ void main() {
     test('webhook events 冪等テーブル（event_id primary key）', () {
       expect(sql.contains('revenuecat_webhook_events'), isTrue);
       expect(sql.contains('event_id text primary key'), isTrue);
+    });
+  });
+
+  // ----------------------------------------------------------
+  // Phase OPS-5 §1: 失敗した Webhook の再処理
+  // ----------------------------------------------------------
+  group('Phase OPS-5: Webhook の再処理', () {
+    final webhookSource =
+        readSourceSync('supabase/functions/revenuecat-webhook/index.ts');
+    final billingSql =
+        readSourceSync('supabase/migrations/0035_ops_billing_revenuecat.sql');
+
+    test('claim RPC で状態を判定する（insert の unique 違反で判定しない）', () {
+      expect(webhookSource.contains('claim_revenuecat_webhook_event'), isTrue);
+      expect(webhookSource.contains('outcome: "duplicate"'), isFalse);
+    });
+
+    test('processed は再処理しない', () {
+      expect(webhookSource.contains('already_processed'), isTrue);
+      expect(
+        webhookSource
+            .contains('return json({ received: true, duplicate: true })'),
+        isTrue,
+      );
+    });
+
+    test('retry / stale processing は再 claim できる', () {
+      expect(billingSql.contains("'retry'"), isTrue);
+      expect(billingSql.contains('processing_started_at'), isTrue);
+      expect(billingSql.contains("'in_progress'"), isTrue);
+    });
+
+    test('旧 failed を retry へ移行する', () {
+      final flat = billingSql.replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+        flat.contains(
+            "update public.revenuecat_webhook_events set status = 'retry' "
+            "where status = 'failed'"),
+        isTrue,
+      );
+    });
+
+    test('attempt_count / next_attempt_at を持つ', () {
+      expect(billingSql.contains('attempt_count'), isTrue);
+      expect(billingSql.contains('next_attempt_at'), isTrue);
+    });
+
+    test('raw body / Receipt を保存しない', () {
+      final alter =
+          RegExp(r'alter table public\.revenuecat_webhook_events[\s\S]*?;')
+              .allMatches(billingSql)
+              .map((m) => m.group(0)!)
+              .join('\n');
+      expect(alter.contains('raw_body'), isFalse);
+      expect(alter.contains('receipt'), isFalse);
+      expect(alter.contains('order_id'), isFalse);
+    });
+
+    test('一時失敗で 502 / 503 を返す（200 で握りつぶさない）', () {
+      expect(webhookSource.contains('503'), isTrue);
+      expect(webhookSource.contains('502'), isTrue);
     });
   });
 }

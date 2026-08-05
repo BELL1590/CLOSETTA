@@ -10,11 +10,23 @@
 //    どちらか設定されている方式を必ず検証。両方未設定なら 500（誤設定）。
 //
 // 方針:
-//  - event.id を unique に冪等化（同一 event 再送は 200・二重更新しない）
+//  - event.id で冪等化する。**processed は再処理しない**（200 duplicate）
+//  - Phase OPS-5 §1 の修正:
+//    以前は event 行を先に INSERT し、unique 違反をすべて duplicate 扱いして
+//    いたため、**一時失敗（旧 failed）した event が再送されても再処理されな
+//    かった**。claim_revenuecat_webhook_event() で状態を見て、
+//    retry / stale processing のときだけ安全に再 claim する。
 //  - CANCELLATION でも即 Free にしない。Server API で現在の active entitlement を
 //    取得して正規化 → apply_revenuecat_subscription RPC で反映
-//  - body / Secret / Authorization はログに出さない
+//  - body / Secret / Authorization / Receipt / 注文 ID はログにも DB にも出さない
 //  - REVENUECAT_SECRET_API_KEY / REVENUECAT_PREMIUM_ENTITLEMENT_ID は Edge Secret
+//
+// HTTP 応答:
+//   processed / already_processed        : 200
+//   一時失敗 / retry_later / in_progress : 502 または 503（RevenueCat の再送に委ねる）
+//   認証失敗                              : 401
+//   恒久的な入力不正                       : 400
+//   Secret 未設定                          : 500
 // =============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -143,24 +155,76 @@ Deno.serve(async (req) => {
     { auth: { persistSession: false } },
   );
 
-  // --- 冪等性（event.id を unique に記録。再送は処理済みとして 200）---
-  const { error: insErr } = await admin
-    .from("revenuecat_webhook_events")
-    .insert({
-      event_id: eventId,
-      event_type: eventType,
-      app_user_id: appUserId,
-      environment,
-      status: "received",
+  /// 処理結果を確定する（raw body・Receipt・注文 ID は渡さない）。
+  async function finish(
+    outcome: "processed" | "transient" | "terminal",
+    errorCode: string | null,
+  ): Promise<void> {
+    const { error } = await admin.rpc("complete_revenuecat_webhook_event", {
+      p_event_id: eventId,
+      p_outcome: outcome,
+      p_error_code: errorCode,
     });
-  if (insErr) {
-    // unique 制約違反（再送）は二重処理しない。
+    if (error) {
+      // 確定に失敗しても本体の応答は変えない（次回の再送で復帰する）。
+      console.error("[rc-webhook]", JSON.stringify({
+        requestId,
+        outcome: "complete_failed",
+      }));
+    }
+  }
+
+  // --- 冪等性 + 再処理（Phase OPS-5 §1）---
+  //
+  // processed は二重処理しない。retry / stale processing だけ再 claim する。
+  const { data: claim, error: claimErr } = await admin.rpc(
+    "claim_revenuecat_webhook_event",
+    {
+      p_event_id: eventId,
+      p_event_type: eventType,
+      p_app_user_id: appUserId,
+      p_environment: environment,
+    },
+  );
+  if (claimErr) {
+    console.error("[rc-webhook]", JSON.stringify({
+      requestId,
+      outcome: "claim_failed",
+    }));
+    // 一時的な DB 障害として再送に委ねる。
+    return json({ error: "temporary failure" }, 503);
+  }
+
+  const claimOutcome = String(claim?.outcome ?? "");
+
+  if (claimOutcome === "already_processed") {
     console.info("[rc-webhook]", JSON.stringify({
       requestId,
-      outcome: "duplicate",
+      outcome: "already_processed",
       event_type: eventType,
     }));
     return json({ received: true, duplicate: true });
+  }
+  if (claimOutcome === "terminal") {
+    // 打ち切り済み。再送を止めるため 200 を返す（再処理はしない）。
+    console.warn("[rc-webhook]", JSON.stringify({
+      requestId,
+      outcome: "terminal",
+      event_type: eventType,
+    }));
+    return json({ received: true, terminal: true });
+  }
+  if (claimOutcome === "in_progress" || claimOutcome === "retry_later") {
+    // 別インスタンスが処理中 / 次回試行時刻前。RevenueCat の再送に委ねる。
+    console.info("[rc-webhook]", JSON.stringify({
+      requestId,
+      outcome: claimOutcome,
+      event_type: eventType,
+    }));
+    return json({ error: "retry later" }, 503);
+  }
+  if (claimOutcome !== "claimed") {
+    return json({ error: "temporary failure" }, 503);
   }
 
   const secretKey = Deno.env.get("REVENUECAT_SECRET_API_KEY") ?? "";
@@ -183,12 +247,15 @@ Deno.serve(async (req) => {
       },
     );
     if (!resp.ok) {
-      // 一時失敗は非2xxで RevenueCat 再送に委ねる（event 行は failed で残す）。
-      await admin.from("revenuecat_webhook_events").update({
-        status: "failed",
-        error_code: `provider_${resp.status}`,
-      }).eq("event_id", eventId);
-      return json({ error: "provider error" }, 502);
+      // 4xx（Subscriber 不在など）は再送しても直らないため打ち切る。
+      // 5xx / 429 は一時失敗として retry にする（再送で再処理される）。
+      const terminal = resp.status === 400 || resp.status === 401 ||
+        resp.status === 403 || resp.status === 404;
+      await finish(
+        terminal ? "terminal" : "transient",
+        `provider_${resp.status}`,
+      );
+      return json({ error: "provider error" }, terminal ? 200 : 502);
     }
     const data = await resp.json();
     const norm = normalizeFromSubscriber(data.subscriber, entitlementId);
@@ -213,32 +280,25 @@ Deno.serve(async (req) => {
       },
     );
     if (rpcError) {
-      await admin.from("revenuecat_webhook_events").update({
-        status: "failed",
-        error_code: "db_error",
-      }).eq("event_id", eventId);
-      return json({ error: "db error" }, 500);
+      // DB 側の一時失敗。retry にして再送で再処理させる。
+      await finish("transient", "db_error");
+      return json({ error: "db error" }, 503);
     }
 
-    await admin.from("revenuecat_webhook_events").update({
-      status: "processed",
-      processed_at: new Date().toISOString(),
-    }).eq("event_id", eventId);
+    await finish("processed", null);
 
     console.info("[rc-webhook]", JSON.stringify({
       requestId,
       outcome: "processed",
       event_type: eventType,
+      attempt_count: Number(claim?.attemptCount ?? 0),
       has_active_premium: norm.isActive,
       environment: norm.environment,
     }));
     return json({ received: true });
   } catch (_e) {
-    await admin.from("revenuecat_webhook_events").update({
-      status: "failed",
-      error_code: "exception",
-    }).eq("event_id", eventId);
-    // 一時例外は再送に委ねる。
+    // 一時例外は retry にして再送に委ねる（例外の中身はログにも DB にも出さない）。
+    await finish("transient", "exception");
     return json({ error: "temporary failure" }, 502);
   }
 });

@@ -99,6 +99,31 @@ const IncidentComponentsPage = lazy(() =>
     default: m.IncidentComponentsPage,
   })),
 );
+const BillingOverviewPage = lazy(() =>
+  import('../features/billing/BillingOverviewPage').then((m) => ({
+    default: m.BillingOverviewPage,
+  })),
+);
+const BillingCustomerPage = lazy(() =>
+  import('../features/billing/BillingCustomerPage').then((m) => ({
+    default: m.BillingCustomerPage,
+  })),
+);
+const BillingWebhooksPage = lazy(() =>
+  import('../features/billing/BillingWebhooksPage').then((m) => ({
+    default: m.BillingWebhooksPage,
+  })),
+);
+const RefundListPage = lazy(() =>
+  import('../features/billing/RefundListPage').then((m) => ({
+    default: m.RefundListPage,
+  })),
+);
+const RefundDetailPage = lazy(() =>
+  import('../features/billing/RefundDetailPage').then((m) => ({
+    default: m.RefundDetailPage,
+  })),
+);
 
 function Lazy({ children }: { children: React.ReactNode }) {
   return (
@@ -125,13 +150,6 @@ type FuturePage = {
 /// 後続 Phase 用 Route。Permission は既に定義済みだが、Role へ割り当てて
 /// いない権限もあるため、権限が無ければ /unauthorized になる。
 const FUTURE_PAGES: readonly FuturePage[] = [
-  {
-    path: '/billing',
-    title: '課金・返金',
-    phase: '後続 Phase',
-    permission: 'billing.read',
-    description: '課金状況の確認と返金の承認フローを扱う予定です。',
-  },
   {
     path: '/ai',
     title: 'AI Gateway',
@@ -378,6 +396,64 @@ export function AppRoutes() {
             <RouteGuard permission="incident.read">
               <Lazy>
                 <IncidentDetailPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+
+        {/* 課金・返金（OPS-5）。
+            閲覧は billing.read、再同期は billing.reconcile、
+            申請は refund.request、承認は refund.approve、
+            完了記録は refund.complete。
+            UI Guard は補助で、最終判定は RLS / security definer RPC が行う。
+            静的パスを動的パスより先に置く。
+            **plan を直接変更する Route は用意しない。** */}
+        <Route
+          path="/billing"
+          element={
+            <RouteGuard permission="billing.read">
+              <Lazy>
+                <BillingOverviewPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/billing/webhooks"
+          element={
+            <RouteGuard permission="billing.read">
+              <Lazy>
+                <BillingWebhooksPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/billing/refunds"
+          element={
+            <RouteGuard permission="billing.read">
+              <Lazy>
+                <RefundListPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/billing/refunds/:refundId"
+          element={
+            <RouteGuard permission="billing.read">
+              <Lazy>
+                <RefundDetailPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/billing/customers/:customerRef"
+          element={
+            <RouteGuard permission="billing.read">
+              <Lazy>
+                <BillingCustomerPage />
               </Lazy>
             </RouteGuard>
           }

@@ -49,12 +49,13 @@ describe('appMeta とリポジトリの一致', () => {
 });
 
 describe('後続 Phase の扱い', () => {
-  it('実装済み画面（OPS-1 の3画面 + 通知 + FAQ + 問い合わせ + 障害）だけが available', () => {
+  it('実装済み画面（OPS-1 の3画面 + 通知 + FAQ + 問い合わせ + 障害 + 課金）だけが available', () => {
     const available = OPS_FEATURES.filter((f) => f.status === 'available').map(
       (f) => f.key,
     );
     expect(available.sort()).toEqual([
       'audit',
+      'billing',
       'dashboard',
       'faq',
       'incidents',
@@ -64,8 +65,8 @@ describe('後続 Phase の扱い', () => {
     ]);
   });
 
-  it('課金・AI・リリース・管理者設定は未実装として扱う', () => {
-    for (const key of ['billing', 'ai', 'releases', 'settings']) {
+  it('AI・リリース・管理者設定は未実装として扱う', () => {
+    for (const key of ['ai', 'releases', 'settings']) {
       const feature = OPS_FEATURES.find((f) => f.key === key);
       expect(feature?.status).toBe('not_implemented');
     }
@@ -82,6 +83,14 @@ describe('外部設定の未確認項目', () => {
 
   it('空にしていない（未確認を消して完了扱いにしない）', () => {
     expect(EXTERNAL_SETUP_ITEMS.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('Phase OPS-5 の未実施項目を持つ', () => {
+    const joined = EXTERNAL_SETUP_ITEMS.join('\n');
+    expect(joined).toContain('RevenueCat');
+    expect(joined).toContain('Sandbox');
+    // 自動返金は実装しないことを消さない。
+    expect(joined).toContain('自動返金は未実装');
   });
 
   it('Phase OPS-4 の未実施項目を持つ', () => {

@@ -1038,3 +1038,35 @@ textarea[aria-invalid='true'] {
   border-color: #2f6b46;
   color: #24543a;
 }
+
+/* 返金申請（OPS-5）。色だけで意味を表さず、必ずラベル文字を添えて使う。 */
+.badge-rf-draft,
+.badge-rf-cancelled {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.badge-rf-pending_review,
+.badge-rf-external_action_required {
+  background: #fdf6e8;
+  border-color: #c08a1e;
+  color: var(--warn);
+}
+
+.badge-rf-approved {
+  background: #eef2f8;
+  border-color: #3a5a86;
+  color: #2b4467;
+}
+
+.badge-rf-completed {
+  background: #eef6f1;
+  border-color: #2f6b46;
+  color: #24543a;
+}
+
+.badge-rf-rejected {
+  background: #fdf0ef;
+  border-color: var(--danger);
+  color: #7a1a15;
+}

@@ -89,13 +89,18 @@ npm run dev
 | `/incidents/new` | `incident.write` | 障害情報の新規作成 |
 | `/incidents/components` | `incident.read` | 構成要素の管理（編集は `incident.write`） |
 | `/incidents/:id` | `incident.read` | 詳細・時系列・公開更新・内部メモ・状態・バナー |
+| `/billing` | `billing.read` | 課金概要・契約一覧・不整合検知 |
+| `/billing/customers/:ref` | `billing.read` | 契約詳細・Webhook 履歴・再同期（`billing.reconcile`） |
+| `/billing/webhooks` | `billing.read` | RevenueCat Webhook の受信状況 |
+| `/billing/refunds` | `billing.read` | 返金申請の一覧 |
+| `/billing/refunds/:id` | `billing.read` | 申請詳細・承認（`refund.approve`）・完了記録（`refund.complete`） |
 | `/unauthorized` | - | 権限なし |
 
 Route は Lazy Load で分割している（メイン Bundle を肥大化させない）。
 
 後続 Phase 用（安全な「未実装」表示のみ・ダミーデータなし）:
 
-`/billing` `/ai` `/releases` `/settings`
+`/ai` `/releases` `/settings`
 
 ---
 
@@ -114,6 +119,12 @@ Route は Lazy Load で分割している（メイン Bundle を肥大化させ�
    障害情報の公開 Snapshot にも内部メモ・管理者 ID を含めない。
 8. 障害情報の作成・更新から Push を自動送信しない。告知は通知センターの
    dryRun → テスト送信 → 二段階確認を必ず経由する。
+9. **Ops から `users.plan` を直接変更しない。** plan を引数に取る RPC も、
+   plan 変更の UI も作らない。反映は RevenueCat 再同期で行う。
+10. **返金を自動実行しない。** Ops の承認はストア返金の実行ではない。
+   申請者本人は自分の申請を承認・却下できない。
+11. Webhook raw body・Receipt・注文 ID 全文・メール・RevenueCat Secret を
+   保存・表示・ログ出力しない（列そのものが無い）。
 6. エラー表示は固定文言 + 短いコードのみ。例外本文・SQL・スタックトレースを
    画面へ出さない。
 7. 管理者の追加・Role 変更・無効化は Supabase 側で行う。Ops からは行わない。
@@ -143,13 +154,16 @@ npm test
 | `tests/ticketContent.test.ts` | 問い合わせの状態遷移・SLA・Macro 差し込み |
 | `tests/ticketNotification.test.ts` | 未読・通知状態の表示、Outbox の非表示項目 |
 | `tests/incidentContent.test.ts` | 障害の状態遷移・内容検証・公開文と内部メモの分離 |
+| `tests/billingContent.test.ts` | 返金の状態遷移・自己承認拒否・非表示項目 |
 
 **Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）・OPS-3（問い合わせ）・
-OPS-3.1（未読・返信通知）・OPS-4（障害管理）のテストは未実施。**
+OPS-3.1（未読・返信通知）・OPS-4（障害管理）・OPS-5（課金・返金）の
+テストは未実施。**
 実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md`・
 `../docs/ops/OPS_FAQ_TEST_PLAN.md`・`../docs/ops/OPS_TICKET_TEST_PLAN.md`・
 `../docs/ops/OPS_TICKET_NOTIFICATION_TEST_PLAN.md`・
-`../docs/ops/OPS_INCIDENT_TEST_PLAN.md` に列挙してある。
+`../docs/ops/OPS_INCIDENT_TEST_PLAN.md`・
+`../docs/ops/OPS_BILLING_TEST_PLAN.md` に列挙してある。
 
 運用手順:
 
@@ -162,6 +176,10 @@ OPS-3.1（未読・返信通知）・OPS-4（障害管理）のテストは未�
 - 障害管理: `../docs/ops/OPS_INCIDENT_OPERATION.md` /
   `../docs/ops/OPS_INCIDENT_DATA_MODEL.md` /
   `../docs/ops/OPS_INCIDENT_SECURITY.md`
+- 課金運用: `../docs/ops/OPS_BILLING_OPERATION.md` /
+  `../docs/ops/OPS_BILLING_DATA_MODEL.md` /
+  `../docs/ops/OPS_BILLING_SECURITY.md`
+- 返金申請: `../docs/ops/OPS_REFUND_OPERATION.md`
 - 利用者側の導線: `../docs/support/USER_SUPPORT_FLOW.md` /
   `../docs/status/USER_STATUS_FLOW.md`
 
@@ -169,4 +187,6 @@ OPS-3.1（未読・返信通知）・OPS-4（障害管理）のテストは未�
 未実施。**
 **Guest へのメール通知は未実装。Push はコード実装のみで実配信未確認。**
 **障害情報から Push は自動送信しない。実端末での Remote Status も未確認。**
+**Ops の返金承認はストア返金実行ではない。外部手続き後も plan を手動変更せず
+RevenueCat 再同期で確認する。返金実行機能は実装しない。**
 コード実装完了と本番利用可能を混同しないこと。

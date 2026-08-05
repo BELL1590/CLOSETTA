@@ -49,6 +49,8 @@
 - 画像は再エンコードして保存（EXIF の位置情報は残らない）。
 - リワード報酬はサーバー（SSV）確定＝残高増加を確認してから「追加しました」と表示。
 - 課金は RevenueCat 成功だけで完了とせず、Supabase の `plan` 反映を確認してから完了画面へ。
+  アプリから `plan` を変更する経路は無い（Ops にも plan 変更機能は作っていない）。
+  レシート・注文 ID は表示しない。返金は「各ストアが判断する」旨のみ案内する。
 - 退会は2段階確認 → Edge Function（クライアントから user ID を渡さない）。
 - Push Deep Link は allowlist（home / wear-log / closet / settings /
   support/tickets）のみ。`support_reply` の遷移先は固定 1 件で、
@@ -164,7 +166,7 @@
 - 本番プロジェクトの Edge Functions デプロイと環境変数。
 - RLS ポリシーの本番反映確認。
 - RevenueCat Webhook の接続。
-- **migration 0028 / 0029 / 0030 / 0031 / 0032 / 0033 / 0034 の本番適用（未実施）。**
+- **migration 0028〜0035 の本番適用（未実施）。**
 - **FAQ 系 Edge Function（`get-public-faq-snapshot` /
   `submit-faq-feedback` / `publish-scheduled-faq`）のデプロイ（未実施）。**
 - **`FAQ_CRON_TOKEN` の設定と予約公開 Cron の稼働（未実施）。**
@@ -181,6 +183,8 @@
 - **障害系 Edge Function（`get-public-service-status` /
   `process-scheduled-incidents`）のデプロイ（未実施）。**
 - **`INCIDENT_CRON_TOKEN` の設定と予定メンテナンス Cron の稼働（未実施）。**
+- **`revenuecat-webhook` の再デプロイ（Webhook 再処理の修正を反映・未実施）。**
+- **`ops-reconcile-revenuecat-subscription` のデプロイ（未実施）。**
 - CLOSETTA Ops（`ops/`）のホスティングと Cloudflare Access（未実施）。
 
 ---
@@ -248,7 +252,7 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 10 | Google / Apple / メールOTP の実ログインが未確認 | 実機 |
 | 11 | 実機のカメラ・写真選択が未確認 | 実機 |
 | 12 | アカウント削除の実環境往復が未確認 | 実機 |
-| 13 | migration 0028〜0034 の本番適用が未実施 | 外部コンソール |
+| 13 | migration 0028〜0035 の本番適用が未実施 | 外部コンソール |
 | 14 | FAQ 系 Edge Function のデプロイと Remote FAQ の実機確認が未実施 | 外部コンソール / 実機 |
 | 15 | 問い合わせ系 Edge Function 5 種のデプロイが未実施 | 外部コンソール |
 | 16 | 実端末での問い合わせ作成・返信・クローズが未確認 | 実機 |
@@ -257,10 +261,15 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 19 | `support_reply` Push の実端末受信が未確認 | 実機 |
 | 20 | 障害系 Edge Function のデプロイと Cron が未設定 | 外部コンソール |
 | 21 | 実端末でのサービス状況（Remote Status）取得が未確認 | 実機 |
+| 22 | `revenuecat-webhook` の再デプロイ（再処理修正）が未実施 | 外部コンソール |
+| 23 | 課金再同期 Edge Function のデプロイが未実施 | 外部コンソール |
+| 24 | Sandbox 購入・復元と Webhook 再処理の実確認が未確認 | 実機 / 外部コンソール |
 
 **現時点の判定：BLOCKED**（上記が解消されるまでストア提出しない）
 
 > **Supabase 本番適用・Edge Function Deploy・Cron 設定・Cloudflare Access・
 > メール通知・Push 実配信は未実施。Guest へのメール通知は未実装。**
 > **実端末での Remote Status も未確認。障害情報から Push は自動送信しない。**
+> **Ops の返金承認はストア返金実行ではない。返金の自動実行は実装しない。**
+> **外部手続き後も plan を手動変更せず RevenueCat 再同期で確認する。**
 > コード実装完了と本番利用可能を混同しないこと。

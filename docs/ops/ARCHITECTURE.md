@@ -299,9 +299,66 @@ public_status_snapshots ──▶ get-public-service-status（Verify JWT OFF）
 
 ---
 
-## 11. まだ作っていないもの
+## 11. 課金運用・返金申請（OPS-5）
 
-返金実行 / AI Gateway 本体 / リリース管理 / 管理者設定 UI。
+既存の RevenueCat 購入・復元・Webhook・Supabase 同期を作り直さず、
+Ops から **確認・再同期・返金申請の記録**だけを行えるようにした。
+
+```text
+[RevenueCat] ──Webhook──▶ revenuecat-webhook
+                            │ claim_revenuecat_webhook_event()
+                            │   processed → 200 duplicate（再処理しない）
+                            │   retry / stale processing → **再 claim**
+                            ▼
+                          Server API で現在状態を取得 → 正規化
+                            ▼
+                          apply_revenuecat_subscription()（plan_source 尊重）
+
+[Ops /billing] ──▶ ops-reconcile-revenuecat-subscription
+                     │ billing.reconcile + AAL2（DB が強制）
+                     │ customer_ref → user をサーバー側で解決
+                     ▼  previewOnly なら DB を書き換えない
+                   RevenueCat 現在状態を正本として再同期
+
+[Ops /billing/refunds] 申請 → **別管理者**が承認 → ストア手続き
+                     → 完了記録 → 再同期で確認（**plan は変更しない**）
+```
+
+### Phase OPS-5 §1 で直したこと
+
+以前は Webhook の event 行を先に INSERT し、**unique 違反をすべて
+duplicate 扱い**して 200 を返していたため、一時失敗した event が再送されても
+**再処理されなかった**。状態を
+`received / processing / retry / processed / failed_terminal` に拡張し、
+`claim_revenuecat_webhook_event()` が `retry` と stale な `processing` だけを
+安全に再 claim するようにした。`processed` の二重処理防止は維持している。
+
+### 守っていること
+
+- **Ops から plan を直接変更する機能を作らない**（plan を引数に取る RPC も無い）
+- **自動返金を作らない。** 承認は社内判断で、ストア返金の実行ではない
+- **申請者本人は承認・却下できない**（CHECK 制約 + RPC の両方）
+- **完了記録でも plan を変更しない。** RevenueCat 再同期で確認する
+- `plan_source = admin / promo` を尊重する（Override として表示）
+- Webhook raw body / Receipt / 注文 ID 全文 / メール / Secret を
+  保存・表示・ログ出力しない（**列そのものを作らない**）
+- 顧客は `customer_ref`（`CUS-…`）で表し、User UUID を主表示しない
+- **メール検索を作らない**
+- 価格・通貨を保存していないため **MRR / LTV / 売上額を扱わない**
+- 再同期は Edge Function 経由（**ブラウザに RevenueCat Secret を置かない**）
+- Rate Limit・冪等・Optimistic Lock・AAL2・監査ログ
+
+詳細は `OPS_BILLING_DATA_MODEL.md` / `OPS_BILLING_SECURITY.md` /
+`OPS_BILLING_OPERATION.md` / `OPS_REFUND_OPERATION.md`。
+
+**Supabase 本番適用・Edge Deploy・RevenueCat Dashboard 設定・Sandbox 購入・
+実ストア返金は未実施。返金実行機能は実装しない。**
+
+---
+
+## 12. まだ作っていないもの
+
+AI Gateway 本体 / リリース管理 / 管理者設定 UI。
 Route と Permission だけを先に確保し、画面は「未実装」表示のみとした。
 
 Ticket の添付ファイル・メール取り込み・自動返信・AI 分類・
@@ -309,3 +366,7 @@ Guest へのメール通知・手動再通知は後続 Phase。
 
 外部監視サービス連携・自動障害検知・Uptime 監視・公開 Web ステータスページ・
 Feature Flag Kill Switch も後続 Phase（今回は実装しない）。
+
+**返金の自動実行（Store API 返金）・Chargeback 自動処理・売上/MRR 集計・
+Promo 付与 UI・plan override UI・税務帳票・請求書・CSV Export は
+意図的に実装しない。**

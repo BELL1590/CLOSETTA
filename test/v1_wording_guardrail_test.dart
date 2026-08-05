@@ -28,4 +28,42 @@ void main() {
     expect(violations, isEmpty,
         reason: 'v1 禁止文言が文字列リテラルに含まれています:\n${violations.join('\n')}');
   });
+
+  // ----------------------------------------------------------
+  // Phase OPS-5: 返金についての断定表現を禁止する
+  // ----------------------------------------------------------
+  group('返金について断定しない', () {
+    const banned = <String>[
+      '必ず返金されます',
+      '必ず返金',
+      'CLOSETTAが直接返金',
+      'CLOSETTA が直接返金',
+      '即時にPremiumが解除',
+      '即時に Premium が解除',
+      '返金を保証',
+    ];
+
+    test('同梱 FAQ に断定表現が無い', () {
+      final faq = File('assets/faq/faq_snapshot_ja.json').readAsStringSync();
+      for (final phrase in banned) {
+        expect(faq.contains(phrase), isFalse, reason: phrase);
+      }
+    });
+
+    test('lib 配下に断定表現が無い', () {
+      for (final entity in Directory('lib').listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final source = entity.readAsStringSync();
+        for (final phrase in banned) {
+          expect(source.contains(phrase), isFalse,
+              reason: '${entity.path} / $phrase');
+        }
+      }
+    });
+
+    test('FAQ は「各ストアが判断する」旨を保っている', () {
+      final faq = File('assets/faq/faq_snapshot_ja.json').readAsStringSync();
+      expect(faq.contains('返金可否をお約束できません'), isTrue);
+    });
+  });
 }

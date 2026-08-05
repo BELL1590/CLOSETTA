@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 
@@ -14,6 +14,8 @@ import {
   fetchTicketMacros,
   fetchTicketMessages,
   fetchTicketNotes,
+  fetchTicketNotificationDetail,
+  markOpsTicketRead,
   postTicketReply,
   setTicketLabels,
   ticketErrorMessage,
@@ -33,6 +35,8 @@ import {
   TICKET_SOURCE_LABELS,
   TICKET_STATUS_LABELS,
   applyMacroTemplate,
+  notificationStatusLabel,
+  outboxErrorLabel,
   slaState,
   type TicketPriority,
   type TicketStatus,
@@ -54,6 +58,11 @@ const EVENT_LABELS: Record<string, string> = {
   reopened: '再オープン',
   resolved: '解決',
   closed: 'クローズ',
+  // Phase OPS-3.1
+  notification_queued: '通知を作成',
+  notification_sent: '通知を送信',
+  notification_failed: '通知に失敗',
+  notification_skipped: '通知対象外',
 };
 
 type Tab = 'notes' | 'events';
@@ -115,6 +124,25 @@ export function TicketDetailPage() {
     queryFn: fetchTicketMacros,
     retry: false,
   });
+
+  // Phase OPS-3.1: 未読件数・通知状態（Outbox は直接読めないため RPC）。
+  const notification = useQuery({
+    queryKey: ['ops', 'tickets', 'notification', ticketId],
+    queryFn: () => fetchTicketNotificationDetail(ticketId),
+    retry: false,
+    enabled: ticketId.length > 0,
+  });
+
+  // 会話の表示に成功した後にだけ既読化する（開く前に既読にしない）。
+  const markedReadFor = useRef<string | null>(null);
+  const messagesLoaded = messages.isSuccess && detail.isSuccess;
+  useEffect(() => {
+    if (!messagesLoaded) return;
+    if (markedReadFor.current === ticketId) return;
+    markedReadFor.current = ticketId;
+    // 既読化の失敗は閲覧を妨げない（画面へは出さない）。
+    void markOpsTicketRead(ticketId).catch(() => {});
+  }, [messagesLoaded, ticketId]);
 
   const expectedUpdatedAt = detail.data?.updatedAt ?? '';
 
@@ -521,6 +549,70 @@ export function TicketDetailPage() {
             </dl>
             <p className="muted">
               メールアドレスは一部を伏せて表示しています（全文は取得していません）。
+            </p>
+          </div>
+
+          <div className="card">
+            <h2>未読・通知</h2>
+            {notification.isPending && <p role="status">読み込み中…</p>}
+            {notification.isError && (
+              <p className="alert alert-error" role="alert">
+                {ticketErrorMessage(toTicketErrorCode(notification.error))}（
+                {toTicketErrorCode(notification.error)}）
+              </p>
+            )}
+            {notification.isSuccess && (
+              <>
+                <dl className="kv kv-narrow">
+                  <div>
+                    <dt>利用者の未読</dt>
+                    <dd>{notification.data.userUnreadCount}</dd>
+                  </div>
+                  <div>
+                    <dt>運営の未読</dt>
+                    <dd>{notification.data.adminUnreadCount}</dd>
+                  </div>
+                  <div>
+                    <dt>最新の通知</dt>
+                    <dd>
+                      {notificationStatusLabel(
+                        notification.data.notificationStatus,
+                        notification.data.hasUser,
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>通知待ち</dt>
+                    <dd>{notification.data.pendingCount}</dd>
+                  </div>
+                  <div>
+                    <dt>通知失敗</dt>
+                    <dd>{notification.data.failedCount}</dd>
+                  </div>
+                  <div>
+                    <dt>最終更新</dt>
+                    <dd>
+                      {formatLocalDateTime(
+                        notification.data.notificationUpdatedAt,
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                {outboxErrorLabel(notification.data.notificationErrorCode) !==
+                  null && (
+                  <p className="muted">
+                    {outboxErrorLabel(notification.data.notificationErrorCode)}
+                  </p>
+                )}
+                {!notification.data.hasUser && (
+                  <p className="muted">
+                    未ログインの問い合わせには通知できません。メール通知は未実装です。
+                  </p>
+                )}
+              </>
+            )}
+            <p className="muted">
+              通知の宛先（Push Token・メールアドレス）は保存も表示もしていません。
             </p>
           </div>
 

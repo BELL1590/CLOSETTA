@@ -24,6 +24,8 @@ class SupportTicketRepository {
   static const String threadFunction = 'get-support-ticket-thread';
   static const String postFunction = 'post-support-ticket-message';
   static const String closeFunction = 'submit-ticket-close';
+  static const String markReadFunction = 'mark-support-ticket-read';
+  static const String unreadSummaryFunction = 'get-support-unread-summary';
   static const Duration timeout = Duration(seconds: 15);
 
   static const int maxSubjectLength = 120;
@@ -185,6 +187,62 @@ class SupportTicketRepository {
     } catch (e) {
       debugPrint('[support] close ticket failed: ${e.runtimeType}');
       return false;
+    }
+  }
+
+  /// 既読化（Phase OPS-3.1 §9）。
+  ///
+  /// **Thread の表示に成功した後にだけ**呼ぶ。画面を開く前に既読にしない。
+  /// 失敗しても閲覧を妨げないため、例外を投げず false を返す。
+  Future<bool> markRead({
+    required String publicId,
+    String? lastReadMessageId,
+    String? installationId,
+  }) async {
+    if (Env.useMock) return false;
+    try {
+      final headers = await _accessHeaders(publicId);
+      final res = await SupabaseClientProvider.client.functions
+          .invoke(
+            markReadFunction,
+            body: {
+              'publicId': publicId,
+              if (lastReadMessageId != null)
+                'lastReadMessageId': lastReadMessageId,
+              if (installationId != null) 'installationId': installationId,
+            },
+            headers: headers,
+          )
+          .timeout(timeout);
+      final data = res.data;
+      if (data is! Map) return false;
+      return data['success'] == true;
+    } catch (e) {
+      debugPrint('[support] mark read failed: ${e.runtimeType}');
+      return false;
+    }
+  }
+
+  /// 未読件数のサマリ（Phase OPS-3.1 §10）。
+  ///
+  /// 取得に失敗したときは **0 と断定せず null** を返す（Badge を出さない）。
+  Future<SupportUnreadSummary?> fetchUnreadSummary() async {
+    if (Env.useMock) return null;
+    try {
+      final guests = await _guestStore.readAll();
+      final res = await SupabaseClientProvider.client.functions
+          .invoke(unreadSummaryFunction, body: {
+        'tickets': guests
+            .map((g) => {
+                  'publicId': g.publicId,
+                  'accessToken': g.accessToken,
+                })
+            .toList(),
+      }).timeout(timeout);
+      return SupportUnreadSummary.tryParse(res.data);
+    } catch (e) {
+      debugPrint('[support] unread summary failed: ${e.runtimeType}');
+      return null;
     }
   }
 

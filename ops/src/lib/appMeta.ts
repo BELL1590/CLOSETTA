@@ -8,10 +8,11 @@
 export const FLUTTER_APP_VERSION = '1.0.0';
 
 /// 適用済み migration の最新番号（`supabase/migrations/` の最大連番）。
-export const LATEST_MIGRATION_NUMBER = '0032';
+export const LATEST_MIGRATION_NUMBER = '0033';
 
 /// 最新 migration のファイル名。
-export const LATEST_MIGRATION_FILE = '0032_ops_support_tickets.sql';
+export const LATEST_MIGRATION_FILE =
+  '0033_support_ticket_notifications.sql';
 
 /// Ops のビルドバージョン（package.json と揃える）。
 export const OPS_VERSION = '0.1.0';
@@ -50,11 +51,14 @@ export const OPS_FEATURES: readonly OpsFeature[] = [
 export const EXTERNAL_SETUP_ITEMS: readonly string[] = [
   'Cloudflare Access（Ops ドメインの保護）',
   'Ops のホスティング先と CSP / セキュリティヘッダ',
-  '本番 Supabase への migration 0028〜0032 適用',
+  '本番 Supabase への migration 0028〜0033 適用',
   '管理者アカウントへの TOTP 登録',
   'admin_users への本番管理者行の投入と Role 割当',
   'Break-glass アカウントの運用開始',
-  'Edge Function の本番デプロイ（通知系3 + 管理API2 + FAQ系3 + 問い合わせ系5関数）',
-  'FCM / APNs 本番設定と Cron（send-notification-jobs / publish-scheduled-faq）の稼働',
-  '実端末での Push 受信確認',
+  'Edge Function の本番デプロイ（通知系3 + 管理API2 + FAQ系3 + 問い合わせ系8関数）',
+  'FCM / APNs 本番設定と Cron（send-notification-jobs / publish-scheduled-faq / '
+    + 'process-support-ticket-notifications）の稼働',
+  'SUPPORT_NOTIFICATION_CRON_TOKEN の設定',
+  '実端末での Push 受信確認（support_reply を含む）',
+  'Guest 問い合わせへのメール通知（未実装・後続 Phase）',
 ] as const;

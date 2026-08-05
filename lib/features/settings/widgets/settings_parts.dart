@@ -112,11 +112,16 @@ class SettingsTile extends StatelessWidget {
     this.enabled = true,
     this.semanticsLabel,
     this.danger = false,
+    this.badgeLabel,
   });
 
   final IconData icon;
   final String title;
   final String? description;
+
+  /// 未読などの件数バッジ（Phase OPS-3.1）。
+  /// 0 件・取得失敗のときは null を渡して**表示しない**。
+  final String? badgeLabel;
 
   /// 右側の状態ラベル（例: 「オン」「未設定」）。
   final String? trailingLabel;
@@ -144,7 +149,13 @@ class SettingsTile extends StatelessWidget {
       button: onTap != null,
       enabled: tappable,
       label: semanticsLabel ??
-          [title, if (trailingLabel != null) trailingLabel!].join('、'),
+          [
+            title,
+            // 色や丸バッジだけに頼らず、読み上げにも件数を出す。
+            if (badgeLabel != null && badgeLabel!.isNotEmpty)
+              '未読 $badgeLabel 件',
+            if (trailingLabel != null) trailingLabel!,
+          ].join('、'),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -199,6 +210,27 @@ class SettingsTile extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (badgeLabel != null && badgeLabel!.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 20),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: ClosettaBrand.primary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        badgeLabel!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (trailingLabel != null && !loading) ...[
                     const SizedBox(width: 8),
                     ConstrainedBox(

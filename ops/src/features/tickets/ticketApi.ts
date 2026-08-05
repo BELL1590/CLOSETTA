@@ -13,14 +13,20 @@ import {
   ticketMacroSchema,
   ticketMessageSchema,
   ticketNoteSchema,
+  ticketNotificationDetailSchema,
+  ticketNotificationStateSchema,
+  notificationOutboxSummarySchema,
   ticketRowSchema,
   ticketSummarySchema,
+  type NotificationOutboxSummary,
   type TicketDetail,
   type TicketEvent,
   type TicketLabel,
   type TicketMacro,
   type TicketMessage,
   type TicketNote,
+  type TicketNotificationDetail,
+  type TicketNotificationState,
   type TicketRow,
   type TicketSummary,
 } from './ticketSchemas';
@@ -291,9 +297,66 @@ export async function fetchTicketMacros(): Promise<TicketMacro[]> {
   return parsed.data;
 }
 
+/// 一覧行に添える未読・通知状態（Phase OPS-3.1）。
+///
+/// Outbox テーブルはブラウザから SELECT できない。集計 RPC だけを使う。
+export async function fetchTicketNotificationStates(
+  ticketIds: string[],
+): Promise<Map<string, TicketNotificationState>> {
+  if (ticketIds.length === 0) return new Map();
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc(
+    'get_ops_ticket_notification_states',
+    { p_ticket_ids: ticketIds },
+  );
+  if (error) throw new TicketError(toTicketErrorCode(error));
+  const parsed = z.array(ticketNotificationStateSchema).safeParse(data ?? []);
+  if (!parsed.success) throw new TicketError('OPS_TICKET_UNEXPECTED');
+  return new Map(parsed.data.map((row) => [row.ticketId, row]));
+}
+
+/// 詳細画面の未読・通知状態（Phase OPS-3.1）。
+export async function fetchTicketNotificationDetail(
+  ticketId: string,
+): Promise<TicketNotificationDetail> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc(
+    'get_ops_ticket_notification_detail',
+    { p_ticket_id: ticketId },
+  );
+  if (error) throw new TicketError(toTicketErrorCode(error));
+  const parsed = ticketNotificationDetailSchema.safeParse(data);
+  if (!parsed.success) throw new TicketError('OPS_TICKET_UNEXPECTED');
+  return parsed.data;
+}
+
+/// 通知 Outbox の全体状況（Phase OPS-3.1）。
+export async function fetchNotificationOutboxSummary(): Promise<
+  NotificationOutboxSummary
+> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc(
+    'get_ops_notification_outbox_summary',
+  );
+  if (error) throw new TicketError(toTicketErrorCode(error));
+  const parsed = notificationOutboxSummarySchema.safeParse(data);
+  if (!parsed.success) throw new TicketError('OPS_TICKET_UNEXPECTED');
+  return parsed.data;
+}
+
 // ------------------------------------------------------------
 // 書き込み（security definer RPC・Optimistic Lock）
 // ------------------------------------------------------------
+
+/// 運営側の既読化（Phase OPS-3.1）。
+/// 監査ログには入れない（閲覧は日常操作のため）。
+export async function markOpsTicketRead(ticketId: string): Promise<void> {
+  const supabase = requireClient();
+  const { error } = await supabase.rpc('mark_ops_ticket_read', {
+    p_ticket_id: ticketId,
+  });
+  if (error) throw new TicketError(toTicketErrorCode(error));
+}
 
 export async function postTicketReply(params: {
   ticketId: string;

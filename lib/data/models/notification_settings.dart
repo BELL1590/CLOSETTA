@@ -17,6 +17,7 @@ class NotificationSettings {
     this.quietHoursEnd = '07:00',
     this.timezone = 'Asia/Tokyo',
     this.announcementEnabled = true,
+    this.supportReplyEnabled = true,
   });
 
   final bool masterEnabled;
@@ -32,6 +33,9 @@ class NotificationSettings {
   /// 運営からのお知らせ（一斉配信）の受信可否。既定 true。
   final bool announcementEnabled;
 
+  /// お問い合わせへの運営返信の受信可否（Phase OPS-3.1）。既定 true。
+  final bool supportReplyEnabled;
+
   NotificationSettings copyWith({
     bool? masterEnabled,
     bool? dailyOutfitEnabled,
@@ -43,6 +47,7 @@ class NotificationSettings {
     String? quietHoursEnd,
     String? timezone,
     bool? announcementEnabled,
+    bool? supportReplyEnabled,
   }) {
     return NotificationSettings(
       masterEnabled: masterEnabled ?? this.masterEnabled,
@@ -55,6 +60,7 @@ class NotificationSettings {
       quietHoursEnd: quietHoursEnd ?? this.quietHoursEnd,
       timezone: timezone ?? this.timezone,
       announcementEnabled: announcementEnabled ?? this.announcementEnabled,
+      supportReplyEnabled: supportReplyEnabled ?? this.supportReplyEnabled,
     );
   }
 
@@ -87,6 +93,8 @@ class NotificationSettings {
           : d.timezone,
       announcementEnabled:
           (map['announcement_enabled'] as bool?) ?? d.announcementEnabled,
+      supportReplyEnabled:
+          (map['support_reply_enabled'] as bool?) ?? d.supportReplyEnabled,
     );
   }
 
@@ -101,5 +109,6 @@ class NotificationSettings {
         'quiet_hours_end': quietHoursEnd,
         'timezone': timezone,
         'announcement_enabled': announcementEnabled,
+        'support_reply_enabled': supportReplyEnabled,
       };
 }

@@ -9,6 +9,9 @@
 //    全件検索は許可しない（public_id だけでは開けない）
 //  - 個人情報（メール・admin ID・内部メモ・spam score）を返さない
 //  - Token をログにも応答にも出さない
+//
+// Phase OPS-3.1: 各チケットに `unreadCount`（運営からの未読返信数）を足す。
+//   内部メモは未読件数に含まれない（別テーブルのため元から入らない）。
 // =============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -112,6 +115,7 @@ Deno.serve(async (req) => {
     // 不一致・存在しないものは黙って落とす（存在の有無を漏らさない）。
     if (error || !data) continue;
 
+    const unreadCount = Number(data.unreadCount ?? 0);
     tickets.push({
       publicId: data.publicId,
       subject: data.subject,
@@ -119,7 +123,8 @@ Deno.serve(async (req) => {
       category: data.category,
       lastMessageAt: data.lastMessageAt,
       createdAt: data.createdAt,
-      unread: false,
+      unread: unreadCount > 0,
+      unreadCount: Number.isFinite(unreadCount) ? unreadCount : 0,
     });
   }
 

@@ -7,6 +7,7 @@ import '../../../core/theme/closetta_brand.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../data/models/support_ticket.dart';
 import '../../../data/repositories/support_ticket_repository.dart';
+import '../../../domain/services/push/installation_id_store.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/closetta_components.dart';
 import '../../item_form/widgets/item_form_parts.dart'
@@ -40,10 +41,35 @@ class _SupportTicketDetailScreenState
   bool _closing = false;
   String? _message;
 
+  /// 既読化済みの Message ID（同じ内容で何度も送らないための目印）。
+  String? _markedReadMessageId;
+
   @override
   void dispose() {
     _replyController.dispose();
     super.dispose();
+  }
+
+  /// 既読化（Phase OPS-3.1 §9）。
+  ///
+  /// **Thread の取得と表示に成功した後にだけ**呼ぶ。
+  /// 失敗しても閲覧を妨げない（画面には出さない）。
+  Future<void> _markReadAfterDisplay(SupportTicketThread thread) async {
+    final latestId = thread.latestMessageId;
+    if (latestId == null) return;
+    if (_markedReadMessageId == latestId) return;
+    _markedReadMessageId = latestId;
+    if (thread.unreadCount <= 0) return;
+
+    final installationId = await const InstallationIdStore().getOrCreate();
+    final ok = await ref.read(supportTicketRepositoryProvider).markRead(
+          publicId: thread.publicId,
+          lastReadMessageId: latestId,
+          installationId: installationId,
+        );
+    if (!ok || !mounted) return;
+    ref.invalidate(myTicketsProvider);
+    ref.invalidate(supportUnreadSummaryProvider);
   }
 
   Future<void> _send() async {
@@ -62,8 +88,10 @@ class _SupportTicketDetailScreenState
       if (ok) {
         // 成功したときだけ入力を空にする（失敗時は本文を保持）。
         _replyController.clear();
+        _markedReadMessageId = null;
         ref.invalidate(ticketThreadProvider(widget.publicId));
         ref.invalidate(myTicketsProvider);
+        ref.invalidate(supportUnreadSummaryProvider);
         setState(() => _message = '送信しました。');
       } else {
         setState(() => _message = '送信できませんでした。時間をおいてお試しください。');
@@ -137,6 +165,10 @@ class _SupportTicketDetailScreenState
                   if (thread == null) {
                     return _ErrorBody(publicId: widget.publicId);
                   }
+                  // 描画が確定してから既読化する（開く前に既読にしない）。
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _markReadAfterDisplay(thread);
+                  });
                   return _ThreadBody(
                     thread: thread,
                     replyController: _replyController,

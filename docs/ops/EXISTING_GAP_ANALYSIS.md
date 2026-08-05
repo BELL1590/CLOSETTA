@@ -147,6 +147,9 @@ Ops はいずれにも書き込まない。
 | E8 | 問い合わせ Edge Function 5 種のデプロイ | **未実施** |
 | E9 | 返信通知のメール Provider 設定 | **未実施** |
 | E10 | `support_reply` Push の実配信 | **未実施** |
+| E11 | `0033` の適用と問い合わせ通知 Worker のデプロイ | **未実施** |
+| E12 | `SUPPORT_NOTIFICATION_CRON_TOKEN` の設定と Cron 稼働 | **未実施** |
+| E13 | Guest 問い合わせへのメール通知 | **未実装**（後続 Phase） |
 
 ---
 
@@ -155,6 +158,7 @@ Ops はいずれにも書き込まない。
 | 機能 | 先に確保したもの |
 | --- | --- |
 | ~~FAQ CMS（OPS-2）~~ | **実装済み**。`0031_ops_faq_cms.sql` + Ops `/faq` + Flutter FAQ + 同梱 FAQ。**本番適用は未実施** |
+| ~~問い合わせ通知（OPS-3.1）~~ | **実装済み**。`0033_support_ticket_notifications.sql` + 通知 Outbox + Worker + 未読 UI。**Push 実配信未確認・Guest メール通知は未実装** |
 | ~~Ticket（OPS-3）~~ | **実装済み**。`0032_ops_support_tickets.sql` + Edge Function 5 種 + Ops `/tickets` + Flutter サポート導線。**Supabase 本番適用・Edge Function Deploy・メール通知・Push 実配信は未実施** |
 | 通知センター（OPS-NOTIFY） | Route `/notifications`、`notification.read` / `preview` / `send` |
 | Incident | Route `/incidents`、`incident.read` / `incident.write` |

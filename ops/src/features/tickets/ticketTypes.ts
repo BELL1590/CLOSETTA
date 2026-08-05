@@ -135,3 +135,63 @@ export function applyMacroTemplate(
     .replaceAll('{{public_id}}', vars.publicId)
     .replaceAll('{{app_name}}', vars.appName ?? 'CLOSETTA');
 }
+
+// ------------------------------------------------------------
+// 通知 Outbox（Phase OPS-3.1）
+//
+// Outbox には返信本文・Push Token・Guest Token・メールを保存していない。
+// 画面に出せるのは「状態・経路・試行回数・固定エラーコード」だけ。
+// ------------------------------------------------------------
+
+export const OUTBOX_STATUSES = [
+  'pending',
+  'processing',
+  'sent',
+  'retry',
+  'failed',
+  'skipped',
+  'cancelled',
+] as const;
+
+export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
+
+export const OUTBOX_STATUS_LABELS: Record<OutboxStatus, string> = {
+  pending: '通知待ち',
+  processing: '処理中',
+  sent: '通知済み',
+  retry: '再試行待ち',
+  failed: '通知失敗',
+  skipped: '通知対象外',
+  cancelled: '取消',
+};
+
+export const OUTBOX_CHANNELS = ['push', 'email_pending', 'none'] as const;
+export type OutboxChannel = (typeof OUTBOX_CHANNELS)[number];
+
+export const OUTBOX_CHANNEL_LABELS: Record<OutboxChannel, string> = {
+  push: 'アプリ通知',
+  email_pending: 'メール（未実装）',
+  none: 'なし',
+};
+
+/// Outbox のエラーコードは短い固定値のみ（例外全文は保存していない）。
+export const OUTBOX_ERROR_LABELS: Record<string, string> = {
+  GUEST_NOTIFICATION_UNAVAILABLE: '未ログインのため通知できません',
+  ENQUEUE_FAILED: '通知の登録に失敗しました',
+  NOT_PUSHABLE: '通知先がありません',
+};
+
+export function outboxErrorLabel(code: string | null): string | null {
+  if (code === null || code.length === 0) return null;
+  return OUTBOX_ERROR_LABELS[code] ?? code;
+}
+
+/// 一覧・詳細の通知欄に出す文字列。**色だけに頼らない。**
+export function notificationStatusLabel(
+  status: string | null,
+  hasUser: boolean,
+): string {
+  if (!hasUser) return 'Guest（通知不可）';
+  if (status === null || status.length === 0) return '-';
+  return (OUTBOX_STATUS_LABELS as Record<string, string>)[status] ?? status;
+}

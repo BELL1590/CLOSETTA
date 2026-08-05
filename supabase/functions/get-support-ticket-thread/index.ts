@@ -11,6 +11,10 @@
 //  - 返さない: 内部メモ / admin ID / Audit / spam score / Email 全文 /
 //    Guest Token hash
 //  - Token を URL Query に入れない（Header で受け取る）
+//
+// Phase OPS-3.1: RPC が `unreadCount` と `latestMessageId` も返す。
+//   既読化はこの応答の表示に成功した後、mark-support-ticket-read で行う
+//   （画面を開く前に既読にしない）。
 // =============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 

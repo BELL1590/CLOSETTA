@@ -297,12 +297,17 @@ void main() {
         RouteNames.wearLog,
         RouteNames.closet,
         RouteNames.settings,
+        // Phase OPS-3.1: 固定の問い合わせ履歴のみ（Ticket ID 付きは不可）。
+        RouteNames.supportTickets,
       });
       // 課金完了・設定子画面は外部から開かせない
       expect(validatePushRoute(RouteNames.premiumSuccess), isNull);
       expect(validatePushRoute(RouteNames.profileSettings), isNull);
       expect(validatePushRoute('/settings/admin'), isNull);
       expect(validatePushRoute('https://example.com'), isNull);
+      // Ticket ID 付きの Deep Link は追加していない（OPS-3.1）。
+      expect(validatePushRoute(RouteNames.supportTicketDetail), isNull);
+      expect(validatePushRoute(RouteNames.supportTicketNew), isNull);
       expect(validatePushRoute(null), isNull);
     });
 

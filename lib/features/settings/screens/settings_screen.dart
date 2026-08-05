@@ -17,6 +17,7 @@ import '../../../domain/services/analytics_service.dart';
 import '../../home/widgets/home_header.dart' show HomeHeader;
 import '../../item_form/widgets/item_form_parts.dart';
 import '../../legal/legal_content.dart';
+import '../../support/providers/support_providers.dart';
 import '../widgets/settings_parts.dart';
 import '../widgets/usage_summary_card.dart';
 
@@ -36,6 +37,7 @@ class SettingsScreenKeys {
   static const signOutButton = Key('settingsSignOut');
   static const deleteAccountEntry = Key('settingsDeleteAccount');
   static const debugSection = Key('settingsDebugSection');
+  static const contactTile = Key('settingsContactTile');
 }
 
 /// 設定トップ（Phase UI-7 §3）。
@@ -49,7 +51,33 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen>
+    with WidgetsBindingObserver {
+  /// 未読件数を最後に取り直した時刻（Phase OPS-3.1 §9）。
+  DateTime? _unreadFetchedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _unreadFetchedAt = DateTime.now();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Foreground 復帰時、前回取得から60秒以上経っていれば未読を更新する。
+    if (state != AppLifecycleState.resumed) return;
+    if (!shouldRefreshSupportUnread(_unreadFetchedAt)) return;
+    _unreadFetchedAt = DateTime.now();
+    ref.invalidate(supportUnreadSummaryProvider);
+  }
+
   bool _deletingAccount = false; // 退会処理中（二重押し防止）
   bool _restoring = false; // 購入復元中（二重押し防止・PROD-2）
   bool _grantingReward = false; // リワード付与テスト中（二重押し防止）
@@ -407,9 +435,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () => context.push(RouteNames.faq),
                       ),
                       SettingsTile(
+                        key: SettingsScreenKeys.contactTile,
                         icon: Icons.mail_outline,
                         title: 'お問い合わせ',
                         description: 'FAQで解決しない場合はこちら',
+                        // 取得失敗・0件のときは Badge を出さない
+                        // （0 と断定しない）。
+                        badgeLabel:
+                            ref.watch(supportUnreadSummaryProvider).maybeWhen(
+                                  data: (summary) =>
+                                      summary != null && summary.totalUnread > 0
+                                          ? summary.badgeLabel
+                                          : null,
+                                  orElse: () => null,
+                                ),
                         onTap: () => context.push(RouteNames.contact),
                       ),
                       const SettingsTile(

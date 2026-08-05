@@ -5,8 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// PROD-4 §21：通知 Deep Link の allowlist 検証。
 void main() {
   group('validatePushRoute（allowlist）', () {
-    test('Home / WearLog / Closet / Settings を許可（実際の RouteNames と一致）', () {
+    test('Home / WearLog / Closet / Settings / 問い合わせ履歴を許可', () {
       expect(validatePushRoute('/home'), RouteNames.home);
+      expect(validatePushRoute('/support/tickets'), RouteNames.supportTickets);
       expect(validatePushRoute('/wear-log'), RouteNames.wearLog);
       expect(validatePushRoute('/closet'), RouteNames.closet);
       expect(validatePushRoute('/settings'), RouteNames.settings);
@@ -15,6 +16,8 @@ void main() {
         RouteNames.wearLog,
         RouteNames.closet,
         RouteNames.settings,
+        // Phase OPS-3.1: 固定の問い合わせ履歴のみ（Ticket ID 付きは不可）。
+        RouteNames.supportTickets,
       });
     });
 
@@ -29,6 +32,13 @@ void main() {
       expect(validatePushRoute(RouteNames.paywall), isNull);
       expect(validatePushRoute('/settings/admin'), isNull);
       expect(validatePushRoute('closetta://auth-callback'), isNull);
+      // Phase OPS-3.1: Ticket ID 付き Route は許可しない。
+      expect(validatePushRoute('/support/ticket-detail'), isNull);
+      expect(
+          validatePushRoute('/support/tickets/CLST-20260110-AB12CD'), isNull);
+      expect(validatePushRoute('/support/tickets?id=CLST-20260110-AB12CD'),
+          isNull);
+      expect(validatePushRoute('/support/tickets/new'), isNull);
     });
 
     test('不正payload（null・非文字列・空・パラメータ付き）は拒否', () {
@@ -53,6 +63,8 @@ void main() {
       // Ops 一斉配信（OPS-MIGRATE-ADMIN で追加）。Foreground / cold start で
       // 無視されないようにする。
       expect(isAllowedPushType('admin_broadcast'), isTrue);
+      // Phase OPS-3.1: 問い合わせへの運営返信。
+      expect(isAllowedPushType('support_reply'), isTrue);
     });
 
     test('type を増やしても遷移先 allowlist は広がらない', () {
@@ -61,6 +73,8 @@ void main() {
         RouteNames.wearLog,
         RouteNames.closet,
         RouteNames.settings,
+        // Phase OPS-3.1: 固定の問い合わせ履歴のみ（Ticket ID 付きは不可）。
+        RouteNames.supportTickets,
       });
     });
 

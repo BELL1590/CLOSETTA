@@ -283,7 +283,8 @@ Deno.serve(async (req) => {
     const { data: settings } = await admin
       .from("notification_settings")
       .select(
-        "master_enabled, daily_outfit_enabled, wear_log_enabled, announcement_enabled",
+        "master_enabled, daily_outfit_enabled, wear_log_enabled, " +
+          "announcement_enabled, support_reply_enabled",
       )
       .eq("user_id", job.user_id)
       .maybeSingle();
@@ -293,6 +294,9 @@ Deno.serve(async (req) => {
       ? settings?.wear_log_enabled === true
       : job.notification_type === "admin_broadcast"
       ? settings?.announcement_enabled === true
+      // Phase OPS-3.1: 問い合わせ返信通知（既定 ON）。
+      : job.notification_type === "support_reply"
+      ? settings?.support_reply_enabled === true
       : false;
     if (!settings || settings.master_enabled !== true || !typeEnabled) {
       skippedCount++;

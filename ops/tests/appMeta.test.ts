@@ -82,4 +82,12 @@ describe('外部設定の未確認項目', () => {
   it('空にしていない（未確認を消して完了扱いにしない）', () => {
     expect(EXTERNAL_SETUP_ITEMS.length).toBeGreaterThanOrEqual(4);
   });
+
+  it('Phase OPS-3.1 の未実施項目を持つ', () => {
+    const joined = EXTERNAL_SETUP_ITEMS.join('\n');
+    expect(joined).toContain('SUPPORT_NOTIFICATION_CRON_TOKEN');
+    expect(joined).toContain('process-support-ticket-notifications');
+    // Guest へのメール通知は未実装であることを消さない。
+    expect(joined).toContain('未実装');
+  });
 });

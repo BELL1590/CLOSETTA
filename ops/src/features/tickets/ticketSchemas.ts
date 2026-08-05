@@ -146,3 +146,52 @@ export const assignResultSchema = z.object({
 export const labelsResultSchema = z.object({
   count: z.number(),
 });
+
+// ------------------------------------------------------------
+// 通知・未読（Phase OPS-3.1）
+//
+// Push Token・Guest Token・メール全文は **そもそも返ってこない**。
+// ------------------------------------------------------------
+
+export const ticketNotificationStateSchema = z.object({
+  ticketId: z.string(),
+  adminUnreadCount: z.number().catch(0),
+  hasUser: z.boolean().catch(false),
+  notificationStatus: z.string().nullable().catch(null),
+  lastFailureCode: z.string().nullable().catch(null),
+});
+
+export type TicketNotificationState = z.infer<
+  typeof ticketNotificationStateSchema
+>;
+
+export const ticketNotificationDetailSchema = z.object({
+  ticketId: z.string(),
+  hasUser: z.boolean().catch(false),
+  adminUnreadCount: z.number().catch(0),
+  userUnreadCount: z.number().catch(0),
+  notificationStatus: z.string().nullable().catch(null),
+  notificationChannel: z.string().nullable().catch(null),
+  notificationAttemptCount: z.number().nullable().catch(null),
+  notificationErrorCode: z.string().nullable().catch(null),
+  notificationUpdatedAt: z.string().nullable().catch(null),
+  pendingCount: z.number().catch(0),
+  failedCount: z.number().catch(0),
+});
+
+export type TicketNotificationDetail = z.infer<
+  typeof ticketNotificationDetailSchema
+>;
+
+export const notificationOutboxSummarySchema = z.object({
+  pending: z.number().catch(0),
+  processing: z.number().catch(0),
+  sent: z.number().catch(0),
+  failed: z.number().catch(0),
+  skipped: z.number().catch(0),
+  generatedAt: z.string(),
+});
+
+export type NotificationOutboxSummary = z.infer<
+  typeof notificationOutboxSummarySchema
+>;

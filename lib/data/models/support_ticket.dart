@@ -64,6 +64,7 @@ class SupportTicketSummary {
     required this.status,
     required this.category,
     required this.unread,
+    required this.unreadCount,
     required this.lastMessageAt,
     required this.createdAt,
   });
@@ -73,6 +74,10 @@ class SupportTicketSummary {
   final TicketStatus status;
   final TicketCategory? category;
   final bool unread;
+
+  /// 運営からの未読返信数（Phase OPS-3.1）。内部メモは含まれない。
+  final int unreadCount;
+
   final DateTime? lastMessageAt;
   final DateTime? createdAt;
 
@@ -82,12 +87,16 @@ class SupportTicketSummary {
     final subject = raw['subject'];
     if (publicId is! String || publicId.isEmpty) return null;
     if (subject is! String) return null;
+    final rawUnread = raw['unreadCount'];
+    final unreadCount =
+        rawUnread is num && rawUnread > 0 ? rawUnread.toInt() : 0;
     return SupportTicketSummary(
       publicId: publicId,
       subject: subject,
       status: TicketStatus.fromKey(raw['status'] as String?),
       category: TicketCategory.fromKey(raw['category'] as String?),
-      unread: raw['unread'] == true,
+      unread: raw['unread'] == true || unreadCount > 0,
+      unreadCount: unreadCount,
       lastMessageAt: DateTime.tryParse('${raw['lastMessageAt']}'),
       createdAt: DateTime.tryParse('${raw['createdAt']}'),
     );
@@ -139,6 +148,8 @@ class SupportTicketThread {
     required this.status,
     required this.category,
     required this.messages,
+    required this.unreadCount,
+    required this.latestMessageId,
     required this.createdAt,
     required this.lastMessageAt,
   });
@@ -148,6 +159,14 @@ class SupportTicketThread {
   final TicketStatus status;
   final TicketCategory? category;
   final List<SupportTicketMessage> messages;
+
+  /// 運営からの未読返信数（Phase OPS-3.1）。
+  final int unreadCount;
+
+  /// 既読化の基準にする最新 Message の ID。
+  /// **表示に成功した後にだけ**既読化へ渡す。
+  final String? latestMessageId;
+
   final DateTime? createdAt;
   final DateTime? lastMessageAt;
 
@@ -167,12 +186,17 @@ class SupportTicketThread {
       }
     }
 
+    final rawUnread = raw['unreadCount'];
+    final latestId = raw['latestMessageId'];
     return SupportTicketThread(
       publicId: publicId,
       subject: subject,
       status: TicketStatus.fromKey(raw['status'] as String?),
       category: TicketCategory.fromKey(raw['category'] as String?),
       messages: messages,
+      unreadCount: rawUnread is num && rawUnread > 0 ? rawUnread.toInt() : 0,
+      latestMessageId:
+          latestId is String && latestId.isNotEmpty ? latestId : null,
       createdAt: DateTime.tryParse('${raw['createdAt']}'),
       lastMessageAt: DateTime.tryParse('${raw['lastMessageAt']}'),
     );
@@ -183,6 +207,34 @@ class SupportTicketThread {
 ///
 /// [guestAccessToken] は未ログインで作成したときだけ 1 回だけ返る。
 /// **画面にもログにも出さず、端末のローカル保存にのみ入れる。**
+/// 未読件数のサマリ（Phase OPS-3.1）。
+///
+/// 取得に失敗したときは **0 と断定せず** null を返し、Badge を出さない。
+@immutable
+class SupportUnreadSummary {
+  const SupportUnreadSummary({
+    required this.totalUnread,
+    required this.ticketCount,
+  });
+
+  final int totalUnread;
+  final int ticketCount;
+
+  /// Badge の表示文字列（最大 `99+`）。
+  String get badgeLabel => totalUnread > 99 ? '99+' : '$totalUnread';
+
+  static SupportUnreadSummary? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final total = raw['totalUnread'];
+    final tickets = raw['ticketCount'];
+    if (total is! num || total < 0) return null;
+    return SupportUnreadSummary(
+      totalUnread: total.toInt(),
+      ticketCount: tickets is num && tickets > 0 ? tickets.toInt() : 0,
+    );
+  }
+}
+
 @immutable
 class SupportTicketCreated {
   const SupportTicketCreated({

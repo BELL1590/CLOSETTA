@@ -212,9 +212,49 @@ support_tickets ─┬─ support_ticket_messages（利用者に見える会話�
 
 ---
 
-## 9. まだ作っていないもの
+## 9. 問い合わせ未読・返信通知（OPS-3.1）
+
+返信通知は **送信処理を返信 Transaction から切り離し**、Outbox 経由で行う。
+
+```text
+[Ops /tickets/:id] 返信
+   │  post_ops_ticket_reply（1 Transaction）
+   │    Message → Event → Outbox → Ticket 状態 → Audit → COMMIT
+   ▼                （ここでは通知を送らない）
+support_ticket_notification_outbox
+   ▼  claim（for update skip locked）
+process-support-ticket-notifications（Cron・Secret Header）
+   ├─ 認証済み → notification_jobs（support_reply / route = /support/tickets）
+   └─ Guest    → skipped（GUEST_NOTIFICATION_UNAVAILABLE）
+   ▼
+send-notification-jobs（既存）→ FCM → [Flutter]
+```
+
+- 通知の失敗で **返信そのものを Rollback しない**
+- Outbox に **返信本文・Push Token・Guest Token・JWT・メールを保存しない**
+- 冪等: Outbox の `dedupe_key` unique + `notification_jobs.dedupe_key` unique
+- Retry は 1 / 5 / 30 / 120 分。上限 4 回で `failed`
+- **Guest を `sent` にしない**（通知経路が無いことを状態で表す）
+- Push の `route` は固定の `/support/tickets`。
+  Ticket ID 付き Deep Link・外部 URL は allowlist に入れない
+- Push 本文に受付番号・件名・返信本文を載せない
+- 未読は `support_ticket_read_states` で利用者 / Guest / 運営を分離。
+  **内部メモは未読件数に含めない**
+- 既読化は「会話の表示に成功した後」に行う
+- Outbox / read state は **ブラウザから SELECT できない**（集計 RPC のみ）
+
+詳細は `OPS_TICKET_NOTIFICATION_DATA_MODEL.md` /
+`OPS_TICKET_NOTIFICATION_OPERATION.md`。
+
+**Guest へのメール通知は未実装。Push はコード実装のみで実配信未確認。**
+**Supabase 本番反映・Cron 設定は未実施。**
+
+---
+
+## 10. まだ作っていないもの
 
 Incident / 返金実行 / AI Gateway 本体 / リリース管理 / 管理者設定 UI。
 Route と Permission だけを先に確保し、画面は「未実装」表示のみとした。
 
-Ticket の添付ファイル・メール取り込み・自動返信・AI 分類は OPS-3.1 以降。
+Ticket の添付ファイル・メール取り込み・自動返信・AI 分類・
+Guest へのメール通知・手動再通知は後続 Phase。

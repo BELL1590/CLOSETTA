@@ -23,6 +23,7 @@ class NotificationSettingsSection extends ConsumerStatefulWidget {
   static const dailyOutfitKey = Key('notificationDailyOutfitSwitch');
   static const wearLogKey = Key('notificationWearLogSwitch');
   static const announcementKey = Key('notificationAnnouncementSwitch');
+  static const supportReplyKey = Key('notificationSupportReplySwitch');
   static const quietHoursKey = Key('notificationQuietHoursSwitch');
 
   @override
@@ -237,6 +238,18 @@ class _NotificationSettingsSectionState
               onChanged: (enabled && !_isSaving('announcement'))
                   ? (v) => _saveField(
                       'announcement', s.copyWith(announcementEnabled: v))
+                  : null,
+            ),
+            // Phase OPS-3.1: 通知本文に返信内容・受付番号は含めない。
+            SettingsSwitchTile(
+              key: NotificationSettingsSection.supportReplyKey,
+              icon: Icons.support_agent_outlined,
+              title: 'サポートからの返信',
+              description: 'お問い合わせに返信があったときにお知らせします',
+              value: s.supportReplyEnabled,
+              onChanged: (enabled && !_isSaving('supportReply'))
+                  ? (v) => _saveField(
+                      'supportReply', s.copyWith(supportReplyEnabled: v))
                   : null,
             ),
           ],

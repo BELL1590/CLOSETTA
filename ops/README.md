@@ -82,9 +82,9 @@ npm run dev
 | `/notifications` | `notification.read` | 通知センター（概要・配信履歴） |
 | `/notifications/new` | `notification.send` | 新規配信（dryRun → テスト送信 → 確認 → 配信） |
 | `/notifications/:id` | `notification.read` | 配信詳細・キャンセル（`notification.send`） |
-| `/tickets` | `ticket.read` | 問い合わせ一覧（概要・絞り込み・SLA） |
+| `/tickets` | `ticket.read` | 問い合わせ一覧（概要・絞り込み・SLA・未読・通知状態） |
 | `/tickets/macros` | `ticket.macro.manage` | 返信 Macro の管理 |
-| `/tickets/:id` | `ticket.read` | 問い合わせ詳細・会話・内部メモ・状態・担当・ラベル |
+| `/tickets/:id` | `ticket.read` | 問い合わせ詳細・会話・内部メモ・状態・担当・ラベル・未読・通知状態 |
 | `/unauthorized` | - | 権限なし |
 
 Route は Lazy Load で分割している（メイン Bundle を肥大化させない）。
@@ -105,6 +105,8 @@ Route は Lazy Load で分割している（メイン Bundle を肥大化させ�
    UPDATE / DELETE の経路が存在しない。
 5. 監査ログに Token・メール全文・問い合わせ本文を送らない
    （送っても DB の `assert_no_sensitive_text()` が拒否する）。
+   通知 Outbox にも返信本文・Push Token・Guest Token・メールを保存しない
+   （そもそも列が無い）。
 6. エラー表示は固定文言 + 短いコードのみ。例外本文・SQL・スタックトレースを
    画面へ出さない。
 7. 管理者の追加・Role 変更・無効化は Supabase 側で行う。Ops からは行わない。
@@ -132,11 +134,13 @@ npm test
 | `tests/supabaseGuardrail.test.ts` | migration 0028 の権限設定を SQL から検査 |
 | `tests/faqContent.test.ts` | FAQ の Markdown 検証・差分・エラー変換 |
 | `tests/ticketContent.test.ts` | 問い合わせの状態遷移・SLA・Macro 差し込み |
+| `tests/ticketNotification.test.ts` | 未読・通知状態の表示、Outbox の非表示項目 |
 
-**Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）・OPS-3（問い合わせ）の
-テストは未実施。** 実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md`・
-`../docs/ops/OPS_FAQ_TEST_PLAN.md`・`../docs/ops/OPS_TICKET_TEST_PLAN.md`
-に列挙してある。
+**Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）・OPS-3（問い合わせ）・
+OPS-3.1（未読・返信通知）のテストは未実施。**
+実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md`・
+`../docs/ops/OPS_FAQ_TEST_PLAN.md`・`../docs/ops/OPS_TICKET_TEST_PLAN.md`・
+`../docs/ops/OPS_TICKET_NOTIFICATION_TEST_PLAN.md` に列挙してある。
 
 運用手順:
 
@@ -144,8 +148,10 @@ npm test
 - FAQ CMS: `../docs/ops/OPS_FAQ_OPERATION.md` / `../docs/ops/OPS_FAQ_DATA_MODEL.md`
 - 問い合わせ: `../docs/ops/OPS_TICKET_OPERATION.md` /
   `../docs/ops/OPS_TICKET_DATA_MODEL.md` / `../docs/ops/OPS_TICKET_SECURITY.md`
+- 問い合わせ通知: `../docs/ops/OPS_TICKET_NOTIFICATION_OPERATION.md` /
+  `../docs/ops/OPS_TICKET_NOTIFICATION_DATA_MODEL.md`
 - 利用者側の導線: `../docs/support/USER_SUPPORT_FLOW.md`
 
-**Supabase 本番適用・Edge Function Deploy・Cron 設定・メール通知・
-Push 実配信は未実施。**
+**Supabase 本番適用・Edge Function Deploy・Cron 設定は未実施。**
+**Guest へのメール通知は未実装。Push はコード実装のみで実配信未確認。**
 コード実装完了と本番利用可能を混同しないこと。

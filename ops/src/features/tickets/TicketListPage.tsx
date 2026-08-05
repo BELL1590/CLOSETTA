@@ -4,7 +4,9 @@ import { Link } from 'react-router';
 
 import { shortenId } from '../../lib/permissions';
 import {
+  fetchNotificationOutboxSummary,
   fetchTicketLabels,
+  fetchTicketNotificationStates,
   fetchTickets,
   fetchTicketSummary,
   ticketErrorMessage,
@@ -21,6 +23,8 @@ import {
   TICKET_SOURCE_LABELS,
   TICKET_STATUSES,
   TICKET_STATUS_LABELS,
+  notificationStatusLabel,
+  outboxErrorLabel,
   slaState,
   type TicketCategory,
   type TicketPriority,
@@ -45,6 +49,9 @@ export function TicketListPage() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [slaBreachedOnly, setSlaBreachedOnly] = useState(false);
   const [createdFrom, setCreatedFrom] = useState('');
+  // Phase OPS-3.1: 通知失敗・Guest の絞り込み（取得後に交差させる）。
+  const [notifyFailedOnly, setNotifyFailedOnly] = useState(false);
+  const [guestOnly, setGuestOnly] = useState(false);
 
   const summary = useQuery({
     queryKey: ['ops', 'tickets', 'summary'],
@@ -78,6 +85,32 @@ export function TicketListPage() {
     queryKey: ['ops', 'tickets', 'list', query],
     queryFn: () => fetchTickets(query),
     retry: false,
+  });
+
+  const ticketIds = (tickets.data?.rows ?? []).map((row) => row.id);
+  // 未読・通知状態は Outbox 集計 RPC から取る（テーブルは直接読めない）。
+  const notifications = useQuery({
+    queryKey: ['ops', 'tickets', 'notifications', ticketIds],
+    queryFn: () => fetchTicketNotificationStates(ticketIds),
+    enabled: ticketIds.length > 0,
+    retry: false,
+  });
+
+  const outbox = useQuery({
+    queryKey: ['ops', 'tickets', 'outbox-summary'],
+    queryFn: fetchNotificationOutboxSummary,
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  const visibleRows = (tickets.data?.rows ?? []).filter((row) => {
+    const state = notifications.data?.get(row.id);
+    if (guestOnly && row.source !== 'app_guest') return false;
+    if (notifyFailedOnly) {
+      const status = state?.notificationStatus;
+      if (status !== 'failed' && status !== 'skipped') return false;
+    }
+    return true;
   });
 
   function resetPage<T>(setter: (value: T) => void) {
@@ -281,7 +314,63 @@ export function TicketListPage() {
             />
             SLA超過のみ
           </label>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={notifyFailedOnly}
+              onChange={(e) => setNotifyFailedOnly(e.target.checked)}
+            />
+            通知失敗のみ
+          </label>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={guestOnly}
+              onChange={(e) => setGuestOnly(e.target.checked)}
+            />
+            Guestのみ
+          </label>
         </div>
+      </div>
+
+      <div className="card">
+        <h2>返信通知の状況</h2>
+        <p className="hint">
+          通知は返信と同じ処理で「通知待ち」として作られ、別のワーカーが
+          アプリ通知へ渡す。**未ログイン（Guest）の問い合わせには通知できない。**
+          メール通知は未実装。
+        </p>
+        {outbox.isPending && <p role="status">読み込み中…</p>}
+        {outbox.isError && (
+          <p className="alert alert-error" role="alert">
+            {ticketErrorMessage(toTicketErrorCode(outbox.error))}（
+            {toTicketErrorCode(outbox.error)}）
+          </p>
+        )}
+        {outbox.isSuccess && (
+          <dl className="kv">
+            <div>
+              <dt>通知待ち</dt>
+              <dd>{outbox.data.pending}</dd>
+            </div>
+            <div>
+              <dt>処理中</dt>
+              <dd>{outbox.data.processing}</dd>
+            </div>
+            <div>
+              <dt>通知済み</dt>
+              <dd>{outbox.data.sent}</dd>
+            </div>
+            <div>
+              <dt>通知失敗</dt>
+              <dd>{outbox.data.failed}</dd>
+            </div>
+            <div>
+              <dt>通知対象外</dt>
+              <dd>{outbox.data.skipped}</dd>
+            </div>
+          </dl>
+        )}
       </div>
 
       <div className="card">
@@ -293,10 +382,10 @@ export function TicketListPage() {
             {toTicketErrorCode(tickets.error)}）
           </p>
         )}
-        {tickets.isSuccess && tickets.data.rows.length === 0 && (
+        {tickets.isSuccess && visibleRows.length === 0 && (
           <p role="status">該当する問い合わせはありません。</p>
         )}
-        {tickets.isSuccess && tickets.data.rows.length > 0 && (
+        {tickets.isSuccess && visibleRows.length > 0 && (
           <div className="table-scroll">
             <table className="data-table">
               <thead>
@@ -309,18 +398,25 @@ export function TicketListPage() {
                   <th scope="col">経路</th>
                   <th scope="col">担当</th>
                   <th scope="col">未読</th>
+                  <th scope="col">通知</th>
                   <th scope="col">SLA</th>
                   <th scope="col">最終更新</th>
                   <th scope="col">作成日時</th>
                 </tr>
               </thead>
               <tbody>
-                {tickets.data.rows.map((row) => {
+                {visibleRows.map((row) => {
                   const sla = slaState({
                     firstResponseDueAt: row.first_response_due_at,
                     firstRespondedAt: row.first_responded_at,
                     status: row.status,
                   });
+                  const state = notifications.data?.get(row.id);
+                  const hasUser = state?.hasUser ??
+                    row.source !== 'app_guest';
+                  const failure = outboxErrorLabel(
+                    state?.lastFailureCode ?? null,
+                  );
                   return (
                     <tr key={row.id}>
                       <td>
@@ -346,7 +442,27 @@ export function TicketListPage() {
                           ? '未担当'
                           : shortenId(row.assigned_admin_id)}
                       </td>
-                      <td>{row.unread_by_admin ? '未読' : '-'}</td>
+                      <td>
+                        {state !== undefined
+                          ? state.adminUnreadCount > 0
+                            ? `未読 ${state.adminUnreadCount}`
+                            : '-'
+                          : row.unread_by_admin
+                            ? '未読'
+                            : '-'}
+                      </td>
+                      <td>
+                        {notificationStatusLabel(
+                          state?.notificationStatus ?? null,
+                          hasUser,
+                        )}
+                        {failure !== null && (
+                          <>
+                            <br />
+                            <span className="hint">{failure}</span>
+                          </>
+                        )}
+                      </td>
                       <td>
                         <span className={`badge badge-sla-${sla}`}>
                           {SLA_LABELS[sla]}

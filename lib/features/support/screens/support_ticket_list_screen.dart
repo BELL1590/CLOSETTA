@@ -35,7 +35,10 @@ class SupportTicketListScreen extends ConsumerWidget {
             ),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: () async => ref.invalidate(myTicketsProvider),
+                onRefresh: () async {
+                  ref.invalidate(myTicketsProvider);
+                  ref.invalidate(supportUnreadSummaryProvider);
+                },
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(
                     DesignTokens.brand.screenPadding,
@@ -197,12 +200,27 @@ class _TicketTile extends StatelessWidget {
                           ),
                           if (ticket.unread) ...[
                             const SizedBox(width: 6),
-                            const Text(
-                              '新着',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                            // 色だけに頼らず、件数を文字でも示す。
+                            Container(
+                              constraints: const BoxConstraints(minWidth: 18),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1),
+                              decoration: BoxDecoration(
                                 color: ClosettaBrand.primary,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                ticket.unreadCount > 0
+                                    ? (ticket.unreadCount > 99
+                                        ? '新着99+'
+                                        : '新着${ticket.unreadCount}')
+                                    : '新着',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ],

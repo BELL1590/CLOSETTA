@@ -49,7 +49,7 @@ describe('appMeta とリポジトリの一致', () => {
 });
 
 describe('後続 Phase の扱い', () => {
-  it('実装済み画面（OPS-1 の3画面 + 通知センター + FAQ管理 + 問い合わせ）だけが available', () => {
+  it('実装済み画面（OPS-1 の3画面 + 通知 + FAQ + 問い合わせ + 障害）だけが available', () => {
     const available = OPS_FEATURES.filter((f) => f.status === 'available').map(
       (f) => f.key,
     );
@@ -57,14 +57,15 @@ describe('後続 Phase の扱い', () => {
       'audit',
       'dashboard',
       'faq',
+      'incidents',
       'notifications',
       'system',
       'tickets',
     ]);
   });
 
-  it('Incident は未実装として扱う', () => {
-    for (const key of ['incidents']) {
+  it('課金・AI・リリース・管理者設定は未実装として扱う', () => {
+    for (const key of ['billing', 'ai', 'releases', 'settings']) {
       const feature = OPS_FEATURES.find((f) => f.key === key);
       expect(feature?.status).toBe('not_implemented');
     }
@@ -81,6 +82,12 @@ describe('外部設定の未確認項目', () => {
 
   it('空にしていない（未確認を消して完了扱いにしない）', () => {
     expect(EXTERNAL_SETUP_ITEMS.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('Phase OPS-4 の未実施項目を持つ', () => {
+    const joined = EXTERNAL_SETUP_ITEMS.join('\n');
+    expect(joined).toContain('INCIDENT_CRON_TOKEN');
+    expect(joined).toContain('Remote Status');
   });
 
   it('Phase OPS-3.1 の未実施項目を持つ', () => {

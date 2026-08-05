@@ -150,6 +150,10 @@ Ops はいずれにも書き込まない。
 | E11 | `0033` の適用と問い合わせ通知 Worker のデプロイ | **未実施** |
 | E12 | `SUPPORT_NOTIFICATION_CRON_TOKEN` の設定と Cron 稼働 | **未実施** |
 | E13 | Guest 問い合わせへのメール通知 | **未実装**（後続 Phase） |
+| E14 | `0034` の適用と障害系 Edge Function 2 種のデプロイ | **未実施** |
+| E15 | `INCIDENT_CRON_TOKEN` の設定と予定メンテナンス Cron 稼働 | **未実施** |
+| E16 | 実端末でのサービス状況（Remote Status）確認 | **未確認** |
+| E17 | 外部監視サービス連携・自動障害検知 | **未実装**（後続 Phase） |
 
 ---
 
@@ -161,7 +165,7 @@ Ops はいずれにも書き込まない。
 | ~~問い合わせ通知（OPS-3.1）~~ | **実装済み**。`0033_support_ticket_notifications.sql` + 通知 Outbox + Worker + 未読 UI。**Push 実配信未確認・Guest メール通知は未実装** |
 | ~~Ticket（OPS-3）~~ | **実装済み**。`0032_ops_support_tickets.sql` + Edge Function 5 種 + Ops `/tickets` + Flutter サポート導線。**Supabase 本番適用・Edge Function Deploy・メール通知・Push 実配信は未実施** |
 | 通知センター（OPS-NOTIFY） | Route `/notifications`、`notification.read` / `preview` / `send` |
-| Incident | Route `/incidents`、`incident.read` / `incident.write` |
+| ~~Incident（OPS-4）~~ | **実装済み**。`0034_ops_incident_status.sql` + Ops `/incidents` + 公開 Snapshot + Flutter サービス状況・告知バナー。**本番適用・Edge Deploy・Cron・実端末確認は未実施** |
 | 課金・返金 | Route `/billing`、`billing.read` / `refund.approve` |
 | AI Gateway | Route `/ai`、`ai.read` / `ai.route.write` |
 | リリース管理 | Route `/releases`、`release.read` / `release.write` |

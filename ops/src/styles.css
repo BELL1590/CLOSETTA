@@ -987,3 +987,54 @@ textarea[aria-invalid='true'] {
   background: var(--bg);
   color: var(--text-muted);
 }
+
+/* 障害・メンテナンス（OPS-4）。
+   色だけで意味を表さず、必ずラベル文字を添えて使う。 */
+.badge-sev-maintenance,
+.badge-sev-minor {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.badge-sev-major {
+  background: #fdf6e8;
+  border-color: #c08a1e;
+  color: var(--warn);
+}
+
+.badge-sev-critical {
+  background: #fdf0ef;
+  border-color: var(--danger);
+  color: #7a1a15;
+}
+
+.badge-inc-draft,
+.badge-inc-cancelled {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.badge-inc-scheduled {
+  background: #eef2f8;
+  border-color: #3a5a86;
+  color: #2b4467;
+}
+
+.badge-inc-investigating,
+.badge-inc-identified {
+  background: #fdf6e8;
+  border-color: #c08a1e;
+  color: var(--warn);
+}
+
+.badge-inc-monitoring {
+  background: #eef2f8;
+  border-color: #3a5a86;
+  color: #2b4467;
+}
+
+.badge-inc-resolved {
+  background: #eef6f1;
+  border-color: #2f6b46;
+  color: #24543a;
+}

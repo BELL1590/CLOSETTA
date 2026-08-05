@@ -7,14 +7,20 @@ import {
   OUTBOX_CHANNELS,
   OUTBOX_CHANNEL_LABELS,
   OUTBOX_STATUSES,
+  OUTBOX_STATUS_HINTS,
   OUTBOX_STATUS_LABELS,
+  PUSH_DELIVERY_DISCLAIMER,
+  PUSH_JOB_STATUSES,
+  PUSH_JOB_STATUS_LABELS,
   notificationStatusLabel,
   outboxErrorLabel,
+  pushJobStatusLabel,
 } from '../src/features/tickets/ticketTypes';
 import {
   notificationOutboxSummarySchema,
   ticketNotificationDetailSchema,
   ticketNotificationStateSchema,
+  ticketPushJobStateSchema,
 } from '../src/features/tickets/ticketSchemas';
 
 /// Phase OPS-3.1 のテスト。**今回は実行していない**（後続のテスト Phase で実施）。
@@ -56,8 +62,8 @@ describe('通知状態のラベル', () => {
 
   it('認証済みは status のラベルを返す', () => {
     expect(notificationStatusLabel('pending', true)).toBe('通知待ち');
-    expect(notificationStatusLabel('sent', true)).toBe('通知済み');
-    expect(notificationStatusLabel('failed', true)).toBe('通知失敗');
+    expect(notificationStatusLabel('sent', true)).toBe('Pushキュー投入済み');
+    expect(notificationStatusLabel('failed', true)).toBe('Push登録失敗');
     expect(notificationStatusLabel('skipped', true)).toBe('通知対象外');
   });
 
@@ -204,7 +210,8 @@ describe('Ops 画面のガードレール', () => {
   it('詳細に利用者未読・運営未読・通知状態を出す', () => {
     expect(detailPage).toContain('利用者の未読');
     expect(detailPage).toContain('運営の未読');
-    expect(detailPage).toContain('最新の通知');
+    // Phase OPS-4 §1: Outbox と Push Job を分けて表示する。
+    expect(detailPage).toContain('Outboxの状態');
   });
 
   it('詳細に Guest の通知不可を明示する', () => {
@@ -283,5 +290,103 @@ describe('migration 0033 との整合', () => {
     ]) {
       expect(sql).toContain(`create or replace function public.${rpc}`);
     }
+  });
+});
+
+// ------------------------------------------------------------
+// Phase OPS-4 §1: OPS-3.1 の表示補正
+// ------------------------------------------------------------
+
+describe('Outbox の sent を端末到達として表示しない', () => {
+  it('禁止された表現を使わない', () => {
+    const labels = Object.values(OUTBOX_STATUS_LABELS);
+    expect(labels).not.toContain('通知済み');
+    expect(labels).not.toContain('端末送信済み');
+    expect(labels).not.toContain('配信完了');
+  });
+
+  it('sent が「Pushキュー投入済み」になっている', () => {
+    expect(OUTBOX_STATUS_LABELS.sent).toBe('Pushキュー投入済み');
+  });
+
+  it('failed も「通知失敗」ではなく「Push登録失敗」', () => {
+    expect(OUTBOX_STATUS_LABELS.failed).toBe('Push登録失敗');
+  });
+
+  it('各状態に「何を保証するか」の補足がある', () => {
+    for (const status of OUTBOX_STATUSES) {
+      expect(OUTBOX_STATUS_HINTS[status].length).toBeGreaterThan(0);
+    }
+    expect(OUTBOX_STATUS_HINTS.sent).toContain('到達は保証しません');
+  });
+});
+
+describe('Push Job の状態を Outbox と分離する', () => {
+  it('Push Job の状態が定義されている', () => {
+    expect([...PUSH_JOB_STATUSES]).toEqual([
+      'queued',
+      'sending',
+      'sent',
+      'skipped',
+      'failed',
+      'retry',
+      'cancelled',
+    ]);
+  });
+
+  it('Push Job の sent は「FCM受付済み」', () => {
+    expect(PUSH_JOB_STATUS_LABELS.sent).toBe('FCM受付済み');
+    expect(Object.values(PUSH_JOB_STATUS_LABELS)).not.toContain('配信完了');
+  });
+
+  it('未登録・未知の状態を成功扱いしない', () => {
+    expect(pushJobStatusLabel(null)).toBe('未登録');
+    expect(pushJobStatusLabel('')).toBe('未登録');
+    expect(pushJobStatusLabel('unknown_state')).toBe('unknown_state');
+  });
+
+  it('端末到達を保証しない旨の文言がある', () => {
+    expect(PUSH_DELIVERY_DISCLAIMER).toContain('端末に通知が表示されたこと');
+  });
+
+  it('Push Job のスキーマに Token を含めない', () => {
+    const keys = Object.keys(ticketPushJobStateSchema.shape);
+    expect(keys).not.toContain('token');
+    expect(keys).not.toContain('pushToken');
+    expect(keys).not.toContain('userId');
+  });
+
+  it('詳細画面で Outbox と Push Job を分けて表示する', () => {
+    const detailPage = readText(
+      join(opsRoot, 'src/features/tickets/TicketDetailPage.tsx'),
+    );
+    expect(detailPage).toContain('Outboxの状態');
+    expect(detailPage).toContain('Push送信ジョブ');
+    expect(detailPage).toContain('PUSH_DELIVERY_DISCLAIMER');
+  });
+
+  it('一覧にも到達を保証しない旨を出す', () => {
+    const listPage = readText(
+      join(opsRoot, 'src/features/tickets/TicketListPage.tsx'),
+    );
+    expect(listPage).toContain('PUSH_DELIVERY_DISCLAIMER');
+    expect(listPage).toContain('Pushキュー投入済み');
+    expect(listPage).not.toContain('<dt>通知済み</dt>');
+  });
+
+  it('通知処理・冪等・Retry を変更していない', () => {
+    const sql = readText(
+      join(
+        repoRoot,
+        'supabase',
+        'migrations',
+        '0034_ops_incident_status.sql',
+      ),
+    );
+    // 0034 は参照用の集計 RPC を足すだけ。
+    expect(sql).toContain('get_ops_ticket_push_job_state');
+    expect(sql).not.toContain('claim_support_ticket_notification_outbox');
+    expect(sql).not.toContain('complete_support_ticket_notification');
+    expect(sql).not.toContain('enqueue_support_reply_push_job');
   });
 });

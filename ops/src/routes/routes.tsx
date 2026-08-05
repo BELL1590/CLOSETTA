@@ -79,6 +79,26 @@ const TicketMacrosPage = lazy(() =>
     default: m.TicketMacrosPage,
   })),
 );
+const IncidentListPage = lazy(() =>
+  import('../features/incidents/IncidentListPage').then((m) => ({
+    default: m.IncidentListPage,
+  })),
+);
+const IncidentEditorPage = lazy(() =>
+  import('../features/incidents/IncidentEditorPage').then((m) => ({
+    default: m.IncidentEditorPage,
+  })),
+);
+const IncidentDetailPage = lazy(() =>
+  import('../features/incidents/IncidentDetailPage').then((m) => ({
+    default: m.IncidentDetailPage,
+  })),
+);
+const IncidentComponentsPage = lazy(() =>
+  import('../features/incidents/IncidentComponentsPage').then((m) => ({
+    default: m.IncidentComponentsPage,
+  })),
+);
 
 function Lazy({ children }: { children: React.ReactNode }) {
   return (
@@ -105,13 +125,6 @@ type FuturePage = {
 /// 後続 Phase 用 Route。Permission は既に定義済みだが、Role へ割り当てて
 /// いない権限もあるため、権限が無ければ /unauthorized になる。
 const FUTURE_PAGES: readonly FuturePage[] = [
-  {
-    path: '/incidents',
-    title: 'インシデント',
-    phase: '後続 Phase',
-    permission: 'incident.read',
-    description: '障害の記録と対応状況の共有を扱う予定です。',
-  },
   {
     path: '/billing',
     title: '課金・返金',
@@ -319,6 +332,52 @@ export function AppRoutes() {
             <RouteGuard permission="ticket.read">
               <Lazy>
                 <TicketDetailPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+
+        {/* 障害・メンテナンス（OPS-4）。
+            閲覧は incident.read、作成・更新は incident.write。
+            UI Guard は補助で、最終判定は RLS / security definer RPC が行う。
+            静的パス（/incidents/new・/incidents/components）を
+            動的パスより先に置く。 */}
+        <Route
+          path="/incidents"
+          element={
+            <RouteGuard permission="incident.read">
+              <Lazy>
+                <IncidentListPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/incidents/new"
+          element={
+            <RouteGuard permission="incident.write">
+              <Lazy>
+                <IncidentEditorPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/incidents/components"
+          element={
+            <RouteGuard permission="incident.read">
+              <Lazy>
+                <IncidentComponentsPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/incidents/:incidentId"
+          element={
+            <RouteGuard permission="incident.read">
+              <Lazy>
+                <IncidentDetailPage />
               </Lazy>
             </RouteGuard>
           }

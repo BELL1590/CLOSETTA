@@ -15,6 +15,7 @@ import {
   fetchTicketMessages,
   fetchTicketNotes,
   fetchTicketNotificationDetail,
+  fetchTicketPushJobState,
   markOpsTicketRead,
   postTicketReply,
   setTicketLabels,
@@ -37,6 +38,9 @@ import {
   applyMacroTemplate,
   notificationStatusLabel,
   outboxErrorLabel,
+  PUSH_DELIVERY_DISCLAIMER,
+  PUSH_JOB_STATUS_LABELS,
+  pushJobStatusLabel,
   slaState,
   type TicketPriority,
   type TicketStatus,
@@ -129,6 +133,14 @@ export function TicketDetailPage() {
   const notification = useQuery({
     queryKey: ['ops', 'tickets', 'notification', ticketId],
     queryFn: () => fetchTicketNotificationDetail(ticketId),
+    retry: false,
+    enabled: ticketId.length > 0,
+  });
+
+  // Phase OPS-4 §1: Push Job 側の状態は Outbox とは別物として取得する。
+  const pushJob = useQuery({
+    queryKey: ['ops', 'tickets', 'push-job', ticketId],
+    queryFn: () => fetchTicketPushJobState(ticketId),
     retry: false,
     enabled: ticketId.length > 0,
   });
@@ -573,7 +585,7 @@ export function TicketDetailPage() {
                     <dd>{notification.data.adminUnreadCount}</dd>
                   </div>
                   <div>
-                    <dt>最新の通知</dt>
+                    <dt>Outboxの状態</dt>
                     <dd>
                       {notificationStatusLabel(
                         notification.data.notificationStatus,
@@ -611,6 +623,33 @@ export function TicketDetailPage() {
                 )}
               </>
             )}
+
+            {/* Phase OPS-4 §1: Outbox と Push Job を分離して表示する。
+                どちらの sent も端末到達を保証しない。 */}
+            {pushJob.isError && (
+              <p className="muted">Push送信ジョブの状態を取得できませんでした。</p>
+            )}
+            {pushJob.isSuccess && (
+              <dl className="kv kv-narrow">
+                <div>
+                  <dt>Push送信ジョブ</dt>
+                  <dd>{pushJobStatusLabel(pushJob.data.latestStatus)}</dd>
+                </div>
+                <div>
+                  <dt>{PUSH_JOB_STATUS_LABELS.sent}</dt>
+                  <dd>{pushJob.data.sent}</dd>
+                </div>
+                <div>
+                  <dt>{PUSH_JOB_STATUS_LABELS.skipped}</dt>
+                  <dd>{pushJob.data.skipped}</dd>
+                </div>
+                <div>
+                  <dt>{PUSH_JOB_STATUS_LABELS.failed}</dt>
+                  <dd>{pushJob.data.failed}</dd>
+                </div>
+              </dl>
+            )}
+            <p className="muted">{PUSH_DELIVERY_DISCLAIMER}</p>
             <p className="muted">
               通知の宛先（Push Token・メールアドレス）は保存も表示もしていません。
             </p>

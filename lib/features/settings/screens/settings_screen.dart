@@ -38,6 +38,7 @@ class SettingsScreenKeys {
   static const deleteAccountEntry = Key('settingsDeleteAccount');
   static const debugSection = Key('settingsDebugSection');
   static const contactTile = Key('settingsContactTile');
+  static const serviceStatusTile = Key('settingsServiceStatusTile');
 }
 
 /// 設定トップ（Phase UI-7 §3）。
@@ -433,6 +434,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         title: 'よくある質問',
                         description: '使い方・トラブル・課金について',
                         onTap: () => context.push(RouteNames.faq),
+                      ),
+                      // サービス状況（Phase OPS-4 §12.1）。
+                      // 並びは「よくある質問 → サービス状況 → お問い合わせ」。
+                      SettingsTile(
+                        key: SettingsScreenKeys.serviceStatusTile,
+                        icon: Icons.monitor_heart_outlined,
+                        title: 'サービス状況',
+                        description: '障害・メンテナンスのお知らせ',
+                        onTap: () => context.push(RouteNames.serviceStatus),
                       ),
                       SettingsTile(
                         key: SettingsScreenKeys.contactTile,

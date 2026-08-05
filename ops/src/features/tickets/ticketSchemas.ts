@@ -195,3 +195,20 @@ export const notificationOutboxSummarySchema = z.object({
 export type NotificationOutboxSummary = z.infer<
   typeof notificationOutboxSummarySchema
 >;
+
+/// Push Job（notification_jobs）の終端状態（Phase OPS-4 §1）。
+/// Outbox の状態とは別物として分離表示する。
+export const ticketPushJobStateSchema = z.object({
+  ticketId: z.string(),
+  queued: z.number().catch(0),
+  sending: z.number().catch(0),
+  sent: z.number().catch(0),
+  skipped: z.number().catch(0),
+  failed: z.number().catch(0),
+  retry: z.number().catch(0),
+  cancelled: z.number().catch(0),
+  latestStatus: z.string().nullable().catch(null),
+  latestErrorCode: z.string().nullable().catch(null),
+});
+
+export type TicketPushJobState = z.infer<typeof ticketPushJobStateSchema>;

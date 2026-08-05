@@ -251,10 +251,61 @@ send-notification-jobs（既存）→ FCM → [Flutter]
 
 ---
 
-## 10. まだ作っていないもの
+## 10. 障害管理・公開ステータス（OPS-4）
 
-Incident / 返金実行 / AI Gateway 本体 / リリース管理 / 管理者設定 UI。
+障害・メンテナンスは Ops で管理し、**公開 Snapshot だけ**をアプリへ配信する。
+
+```text
+[Ops /incidents]  incident.read / incident.write（AAL2 必須）
+   │  security definer RPC のみ
+   ▼
+service_components ─┬─ incident_components ── service_incidents
+                    ├─ incident_updates（公開文 + 内部メモ）
+                    └─ incident_events（機械的な履歴）
+   │  visibility = 'public' かつ is_public な Update だけ
+   ▼
+public_status_snapshots ──▶ get-public-service-status（Verify JWT OFF）
+                                        │
+                                        ▼
+[Flutter]  Remote → 端末キャッシュ → 「状況を取得できません」
+                                        │
+                          Home のバナー / /service-status
+```
+
+- **アプリは管理テーブルを読まない**（Snapshot のみ。Snapshot テーブルにも
+  SELECT ポリシーを作らない）
+- 公開文（`public_message`）と内部メモ（`internal_note`）を分離し、
+  **利用者向け API で混ぜない**
+- Snapshot に internal な Incident / 内部メモ / `created_by` / `updated_by` /
+  Admin ID / Audit / Secret / Ticket ID / User 情報を **含めない**
+- 本文は HTML・画像・外部 URL を DB の CHECK で拒否。Ops も Flutter も
+  テキストとして描画し、自動リンク化しない
+- 状態遷移は `incident_transition_allowed()` で DB に固定
+- 更新は `expected_version` の Optimistic Lock（不一致は `40001`）
+- バナーの遷移先は固定 Route のみ。**任意 Route・外部 URL を許可しない**
+- **Critical でもアプリを操作不能にしない**（全画面ブロックを実装しない）
+- Remote 取得に失敗してもキャッシュか「取得できません」を表示し、
+  Home・FAQ・問い合わせを壊さない
+- 予定メンテナンスは `process-scheduled-incidents`（Cron 専用 Secret Header）。
+  開始時刻で `investigating` へ進めるが、**自動で `resolved` にはしない**
+- **Incident の作成・更新から Push を自動送信しない。**
+  告知は既存 OPS-NOTIFY の dryRun → テスト送信 → 二段階確認を経由する
+
+詳細は `OPS_INCIDENT_DATA_MODEL.md` / `OPS_INCIDENT_SECURITY.md` /
+`OPS_INCIDENT_OPERATION.md` / `../status/USER_STATUS_FLOW.md`。
+
+**Supabase 本番適用・Edge Deploy・Cron・実端末 Remote 確認は未実施。**
+コード実装完了と本番利用可能を混同しないこと。
+
+---
+
+## 11. まだ作っていないもの
+
+返金実行 / AI Gateway 本体 / リリース管理 / 管理者設定 UI。
 Route と Permission だけを先に確保し、画面は「未実装」表示のみとした。
 
 Ticket の添付ファイル・メール取り込み・自動返信・AI 分類・
 Guest へのメール通知・手動再通知は後続 Phase。
+
+外部監視サービス連携・自動障害検知・Uptime 監視・公開 Web ステータスページ・
+Feature Flag Kill Switch も後続 Phase（今回は実装しない）。

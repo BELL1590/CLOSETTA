@@ -39,6 +39,9 @@ class RouteNames {
   static const String faq = '/faq';
   static const String faqDetail = '/faq/detail';
 
+  /// サービス状況（Phase OPS-4）。未ログインでも開ける。
+  static const String serviceStatus = '/service-status';
+
   // アプリ内問い合わせ（Phase OPS-3）。
   // 詳細は extra で publicId（文字列）を渡す。Guest Token は URL に載せない。
   static const String supportTickets = '/support/tickets';

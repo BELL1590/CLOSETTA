@@ -15,6 +15,7 @@ import {
   ticketNoteSchema,
   ticketNotificationDetailSchema,
   ticketNotificationStateSchema,
+  ticketPushJobStateSchema,
   notificationOutboxSummarySchema,
   ticketRowSchema,
   ticketSummarySchema,
@@ -27,6 +28,7 @@ import {
   type TicketNote,
   type TicketNotificationDetail,
   type TicketNotificationState,
+  type TicketPushJobState,
   type TicketRow,
   type TicketSummary,
 } from './ticketSchemas';
@@ -326,6 +328,23 @@ export async function fetchTicketNotificationDetail(
   );
   if (error) throw new TicketError(toTicketErrorCode(error));
   const parsed = ticketNotificationDetailSchema.safeParse(data);
+  if (!parsed.success) throw new TicketError('OPS_TICKET_UNEXPECTED');
+  return parsed.data;
+}
+
+/// Push Job（notification_jobs）の終端状態（Phase OPS-4 §1）。
+///
+/// Outbox の `sent` は「Job を作れた」まで。ここでは実際の送信ジョブ側の
+/// 状態を **別物として** 取得し、画面で分離表示する。
+export async function fetchTicketPushJobState(
+  ticketId: string,
+): Promise<TicketPushJobState> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc('get_ops_ticket_push_job_state', {
+    p_ticket_id: ticketId,
+  });
+  if (error) throw new TicketError(toTicketErrorCode(error));
+  const parsed = ticketPushJobStateSchema.safeParse(data);
   if (!parsed.success) throw new TicketError('OPS_TICKET_UNEXPECTED');
   return parsed.data;
 }

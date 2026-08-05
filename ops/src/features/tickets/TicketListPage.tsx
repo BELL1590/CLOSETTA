@@ -25,6 +25,7 @@ import {
   TICKET_STATUS_LABELS,
   notificationStatusLabel,
   outboxErrorLabel,
+  PUSH_DELIVERY_DISCLAIMER,
   slaState,
   type TicketCategory,
   type TicketPriority,
@@ -337,9 +338,10 @@ export function TicketListPage() {
         <h2>返信通知の状況</h2>
         <p className="hint">
           通知は返信と同じ処理で「通知待ち」として作られ、別のワーカーが
-          アプリ通知へ渡す。**未ログイン（Guest）の問い合わせには通知できない。**
-          メール通知は未実装。
+          Push送信キューへ渡します。未ログイン（Guest）の問い合わせには
+          通知できません。メール通知は未実装です。
         </p>
+        <p className="hint">{PUSH_DELIVERY_DISCLAIMER}</p>
         {outbox.isPending && <p role="status">読み込み中…</p>}
         {outbox.isError && (
           <p className="alert alert-error" role="alert">
@@ -358,11 +360,11 @@ export function TicketListPage() {
               <dd>{outbox.data.processing}</dd>
             </div>
             <div>
-              <dt>通知済み</dt>
+              <dt>Pushキュー投入済み</dt>
               <dd>{outbox.data.sent}</dd>
             </div>
             <div>
-              <dt>通知失敗</dt>
+              <dt>Push登録失敗</dt>
               <dd>{outbox.data.failed}</dd>
             </div>
             <div>

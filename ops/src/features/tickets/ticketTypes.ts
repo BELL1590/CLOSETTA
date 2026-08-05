@@ -155,14 +155,28 @@ export const OUTBOX_STATUSES = [
 
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 
+/// Outbox の `sent` は「notification_jobs を作れた」までを意味し、
+/// **端末到達を保証しない**（Phase OPS-4 §1 の表示補正）。
+/// 「通知済み」「端末送信済み」「配信完了」とは表示しない。
 export const OUTBOX_STATUS_LABELS: Record<OutboxStatus, string> = {
   pending: '通知待ち',
   processing: '処理中',
-  sent: '通知済み',
+  sent: 'Pushキュー投入済み',
   retry: '再試行待ち',
-  failed: '通知失敗',
+  failed: 'Push登録失敗',
   skipped: '通知対象外',
   cancelled: '取消',
+};
+
+/// Outbox の各状態が何を保証するかの補足。UI のツールチップ・説明に使う。
+export const OUTBOX_STATUS_HINTS: Record<OutboxStatus, string> = {
+  pending: 'まだ送信処理へ渡していません。',
+  processing: '送信処理へ渡している最中です。',
+  sent: 'Push送信キューへ登録できたところまでです。端末への到達は保証しません。',
+  retry: '一時的に失敗したため、時間をおいて自動で再試行します。',
+  failed: 'Push送信キューへ登録できませんでした。',
+  skipped: '通知経路がないため送っていません。',
+  cancelled: '通知を取り消しました。',
 };
 
 export const OUTBOX_CHANNELS = ['push', 'email_pending', 'none'] as const;
@@ -194,4 +208,44 @@ export function notificationStatusLabel(
   if (!hasUser) return 'Guest（通知不可）';
   if (status === null || status.length === 0) return '-';
   return (OUTBOX_STATUS_LABELS as Record<string, string>)[status] ?? status;
+}
+
+// ------------------------------------------------------------
+// Push Job（notification_jobs）の終端状態（Phase OPS-4 §1）
+//
+// Outbox の状態と Push Job の状態は **別物**。
+// Push Job の `sent` も「FCM が受け付けた」までで、
+// 端末に表示されたことまでは保証しない。
+// ------------------------------------------------------------
+
+export const PUSH_JOB_STATUSES = [
+  'queued',
+  'sending',
+  'sent',
+  'skipped',
+  'failed',
+  'retry',
+  'cancelled',
+] as const;
+
+export type PushJobStatus = (typeof PUSH_JOB_STATUSES)[number];
+
+export const PUSH_JOB_STATUS_LABELS: Record<PushJobStatus, string> = {
+  queued: '送信待ち',
+  sending: '送信中',
+  sent: 'FCM受付済み',
+  skipped: '送信対象外',
+  failed: '送信失敗',
+  retry: '再試行待ち',
+  cancelled: '取消',
+};
+
+/// 端末到達を保証しないことを UI に必ず添える文言。
+export const PUSH_DELIVERY_DISCLAIMER =
+  'Push送信キューへの登録・FCMの受付までを表します。'
+  + '端末に通知が表示されたことまでは確認できません。';
+
+export function pushJobStatusLabel(status: string | null): string {
+  if (status === null || status.length === 0) return '未登録';
+  return (PUSH_JOB_STATUS_LABELS as Record<string, string>)[status] ?? status;
 }

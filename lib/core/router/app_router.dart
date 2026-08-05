@@ -40,6 +40,7 @@ import '../../features/legal/screens/legal_document_screen.dart';
 import '../../features/settings/screens/notification_settings_screen.dart';
 import '../../features/settings/screens/profile_settings_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
+import '../../features/status/screens/service_status_screen.dart';
 import '../../shared/widgets/app_bottom_navigation.dart';
 import 'route_names.dart';
 
@@ -66,6 +67,8 @@ const _alwaysAccessiblePaths = {
   RouteNames.supportTickets,
   RouteNames.supportTicketNew,
   RouteNames.supportTicketDetail,
+  // 障害中はログインできないこともあるため、状況は常に開ける（Phase OPS-4）。
+  RouteNames.serviceStatus,
 };
 
 /// 旧 Flutter 管理者画面のパス（Phase OPS-MIGRATE-ADMIN で撤去済み）。
@@ -213,6 +216,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           if (extra is! FaqArticle) return const FaqListScreen();
           return FaqDetailScreen(article: extra);
         },
+      ),
+
+      // サービス状況（Phase OPS-4）。障害でログインできないときにも
+      // 開けるよう、認証前後どちらからも到達できるようにする。
+      GoRoute(
+        path: RouteNames.serviceStatus,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const ServiceStatusScreen(),
       ),
 
       // アプリ内問い合わせ（Phase OPS-3）。

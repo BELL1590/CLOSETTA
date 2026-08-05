@@ -32,13 +32,15 @@
 - ホーム / クローゼット / 提案 / 記録（下部ナビ4項目）。
 - アイテム登録・編集・詳細、AIコーデ、着用記録、購入予定メモ、共有カード。
 - 設定とその子画面（プロフィール / 通知 / AI機能とデータ利用）。
-- 法務（利用規約・プライバシー・特商法）、お問い合わせ、必須同意。
+- 法務（利用規約・プライバシー・特商法）、お問い合わせ、サービス状況、必須同意。
 - よくある質問（FAQ 一覧・検索・詳細・評価）。同梱 FAQ 18 記事で
   オフラインでも表示できる。お問い合わせ画面は FAQ の最終導線として維持。
 - アプリ内問い合わせ（作成 / 履歴 / 詳細・返信・クローズ）。
   メール問い合わせ fallback は削除せず維持している。
 - 問い合わせの未読バッジと運営返信の Push 通知（`support_reply`）。
   **Push はコード実装のみで実配信未確認。未ログインには通知できない。**
+- サービス状況（障害・メンテナンスの公開情報）と、ホーム上部の告知バナー。
+  **Remote 取得は実端末未確認。障害情報から Push は自動送信しない。**
 - Paywall、課金完了画面、リワード広告、ホームのバナー広告枠。
 
 ### 安全側の実装
@@ -64,6 +66,12 @@
   返信通知は返信 Transaction 内で Outbox を作るだけで、送信は別ワーカーが行う。
   Outbox に返信本文・Push Token・Guest Token・メールを保存しない。
   未読件数の取得に失敗したときは 0 と断定せずバッジを出さない。
+- 障害情報の公開文と内部メモを分離し、公開 Snapshot に内部メモ・管理者 ID を
+  含めない。本文は HTML・画像・外部 URL を DB で拒否し、テキストとして描画する。
+  告知バナーの遷移先は固定 Route のみで、任意 Route・外部 URL を許可しない。
+  **Critical でもアプリ全体を操作不能にしない**（全画面ブロックを実装しない）。
+  サービス状況の取得に失敗しても「正常」と断定せず、Home・FAQ・問い合わせは
+  通常どおり使える。
 - 管理機能は Flutter から撤去し、CLOSETTA Ops Web へ一本化
   （Phase OPS-MIGRATE-ADMIN）。
 
@@ -156,7 +164,7 @@
 - 本番プロジェクトの Edge Functions デプロイと環境変数。
 - RLS ポリシーの本番反映確認。
 - RevenueCat Webhook の接続。
-- **migration 0028 / 0029 / 0030 / 0031 / 0032 / 0033 の本番適用（未実施）。**
+- **migration 0028 / 0029 / 0030 / 0031 / 0032 / 0033 / 0034 の本番適用（未実施）。**
 - **FAQ 系 Edge Function（`get-public-faq-snapshot` /
   `submit-faq-feedback` / `publish-scheduled-faq`）のデプロイ（未実施）。**
 - **`FAQ_CRON_TOKEN` の設定と予約公開 Cron の稼働（未実施）。**
@@ -170,6 +178,9 @@
   `process-support-ticket-notifications`）のデプロイ（未実施）。**
 - **`SUPPORT_NOTIFICATION_CRON_TOKEN` の設定と通知ワーカー Cron の稼働（未実施）。**
 - **Guest 問い合わせへのメール通知（未実装・後続 Phase）。**
+- **障害系 Edge Function（`get-public-service-status` /
+  `process-scheduled-incidents`）のデプロイ（未実施）。**
+- **`INCIDENT_CRON_TOKEN` の設定と予定メンテナンス Cron の稼働（未実施）。**
 - CLOSETTA Ops（`ops/`）のホスティングと Cloudflare Access（未実施）。
 
 ---
@@ -237,16 +248,19 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 10 | Google / Apple / メールOTP の実ログインが未確認 | 実機 |
 | 11 | 実機のカメラ・写真選択が未確認 | 実機 |
 | 12 | アカウント削除の実環境往復が未確認 | 実機 |
-| 13 | migration 0028〜0033 の本番適用が未実施 | 外部コンソール |
+| 13 | migration 0028〜0034 の本番適用が未実施 | 外部コンソール |
 | 14 | FAQ 系 Edge Function のデプロイと Remote FAQ の実機確認が未実施 | 外部コンソール / 実機 |
 | 15 | 問い合わせ系 Edge Function 5 種のデプロイが未実施 | 外部コンソール |
 | 16 | 実端末での問い合わせ作成・返信・クローズが未確認 | 実機 |
 | 17 | 問い合わせ返信のメール通知 Provider が未設定 | 外部コンソール |
 | 18 | 問い合わせ通知ワーカーのデプロイと Cron が未設定 | 外部コンソール |
 | 19 | `support_reply` Push の実端末受信が未確認 | 実機 |
+| 20 | 障害系 Edge Function のデプロイと Cron が未設定 | 外部コンソール |
+| 21 | 実端末でのサービス状況（Remote Status）取得が未確認 | 実機 |
 
 **現時点の判定：BLOCKED**（上記が解消されるまでストア提出しない）
 
-> **Supabase 本番適用・Edge Function Deploy・Cron 設定・メール通知・
-> Push 実配信は未実施。Guest へのメール通知は未実装。**
+> **Supabase 本番適用・Edge Function Deploy・Cron 設定・Cloudflare Access・
+> メール通知・Push 実配信は未実施。Guest へのメール通知は未実装。**
+> **実端末での Remote Status も未確認。障害情報から Push は自動送信しない。**
 > コード実装完了と本番利用可能を混同しないこと。

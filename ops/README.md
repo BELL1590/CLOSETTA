@@ -85,13 +85,17 @@ npm run dev
 | `/tickets` | `ticket.read` | 問い合わせ一覧（概要・絞り込み・SLA・未読・通知状態） |
 | `/tickets/macros` | `ticket.macro.manage` | 返信 Macro の管理 |
 | `/tickets/:id` | `ticket.read` | 問い合わせ詳細・会話・内部メモ・状態・担当・ラベル・未読・通知状態 |
+| `/incidents` | `incident.read` | 障害・メンテナンス一覧（概要・絞り込み・予定超過） |
+| `/incidents/new` | `incident.write` | 障害情報の新規作成 |
+| `/incidents/components` | `incident.read` | 構成要素の管理（編集は `incident.write`） |
+| `/incidents/:id` | `incident.read` | 詳細・時系列・公開更新・内部メモ・状態・バナー |
 | `/unauthorized` | - | 権限なし |
 
 Route は Lazy Load で分割している（メイン Bundle を肥大化させない）。
 
 後続 Phase 用（安全な「未実装」表示のみ・ダミーデータなし）:
 
-`/incidents` `/billing` `/ai` `/releases` `/settings`
+`/billing` `/ai` `/releases` `/settings`
 
 ---
 
@@ -107,6 +111,9 @@ Route は Lazy Load で分割している（メイン Bundle を肥大化させ�
    （送っても DB の `assert_no_sensitive_text()` が拒否する）。
    通知 Outbox にも返信本文・Push Token・Guest Token・メールを保存しない
    （そもそも列が無い）。
+   障害情報の公開 Snapshot にも内部メモ・管理者 ID を含めない。
+8. 障害情報の作成・更新から Push を自動送信しない。告知は通知センターの
+   dryRun → テスト送信 → 二段階確認を必ず経由する。
 6. エラー表示は固定文言 + 短いコードのみ。例外本文・SQL・スタックトレースを
    画面へ出さない。
 7. 管理者の追加・Role 変更・無効化は Supabase 側で行う。Ops からは行わない。
@@ -135,12 +142,14 @@ npm test
 | `tests/faqContent.test.ts` | FAQ の Markdown 検証・差分・エラー変換 |
 | `tests/ticketContent.test.ts` | 問い合わせの状態遷移・SLA・Macro 差し込み |
 | `tests/ticketNotification.test.ts` | 未読・通知状態の表示、Outbox の非表示項目 |
+| `tests/incidentContent.test.ts` | 障害の状態遷移・内容検証・公開文と内部メモの分離 |
 
 **Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）・OPS-3（問い合わせ）・
-OPS-3.1（未読・返信通知）のテストは未実施。**
+OPS-3.1（未読・返信通知）・OPS-4（障害管理）のテストは未実施。**
 実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md`・
 `../docs/ops/OPS_FAQ_TEST_PLAN.md`・`../docs/ops/OPS_TICKET_TEST_PLAN.md`・
-`../docs/ops/OPS_TICKET_NOTIFICATION_TEST_PLAN.md` に列挙してある。
+`../docs/ops/OPS_TICKET_NOTIFICATION_TEST_PLAN.md`・
+`../docs/ops/OPS_INCIDENT_TEST_PLAN.md` に列挙してある。
 
 運用手順:
 
@@ -150,8 +159,14 @@ OPS-3.1（未読・返信通知）のテストは未実施。**
   `../docs/ops/OPS_TICKET_DATA_MODEL.md` / `../docs/ops/OPS_TICKET_SECURITY.md`
 - 問い合わせ通知: `../docs/ops/OPS_TICKET_NOTIFICATION_OPERATION.md` /
   `../docs/ops/OPS_TICKET_NOTIFICATION_DATA_MODEL.md`
-- 利用者側の導線: `../docs/support/USER_SUPPORT_FLOW.md`
+- 障害管理: `../docs/ops/OPS_INCIDENT_OPERATION.md` /
+  `../docs/ops/OPS_INCIDENT_DATA_MODEL.md` /
+  `../docs/ops/OPS_INCIDENT_SECURITY.md`
+- 利用者側の導線: `../docs/support/USER_SUPPORT_FLOW.md` /
+  `../docs/status/USER_STATUS_FLOW.md`
 
-**Supabase 本番適用・Edge Function Deploy・Cron 設定は未実施。**
+**Supabase 本番適用・Edge Function Deploy・Cron 設定・Cloudflare Access は
+未実施。**
 **Guest へのメール通知は未実装。Push はコード実装のみで実配信未確認。**
+**障害情報から Push は自動送信しない。実端末での Remote Status も未確認。**
 コード実装完了と本番利用可能を混同しないこと。

@@ -149,6 +149,41 @@ const AiHistoryPage = lazy(() =>
     default: m.AiHistoryPage,
   })),
 );
+const ReleaseListPage = lazy(() =>
+  import('../features/releases/ReleaseListPage').then((m) => ({
+    default: m.ReleaseListPage,
+  })),
+);
+const ReleaseEditorPage = lazy(() =>
+  import('../features/releases/ReleaseEditorPage').then((m) => ({
+    default: m.ReleaseEditorPage,
+  })),
+);
+const ReleaseDetailPage = lazy(() =>
+  import('../features/releases/ReleaseDetailPage').then((m) => ({
+    default: m.ReleaseDetailPage,
+  })),
+);
+const ReleaseChecklistPage = lazy(() =>
+  import('../features/releases/ReleaseChecklistPage').then((m) => ({
+    default: m.ReleaseChecklistPage,
+  })),
+);
+const UpdatePolicyListPage = lazy(() =>
+  import('../features/releases/UpdatePolicyListPage').then((m) => ({
+    default: m.UpdatePolicyListPage,
+  })),
+);
+const UpdatePolicyEditorPage = lazy(() =>
+  import('../features/releases/UpdatePolicyEditorPage').then((m) => ({
+    default: m.UpdatePolicyEditorPage,
+  })),
+);
+const UpdatePolicyDetailPage = lazy(() =>
+  import('../features/releases/UpdatePolicyDetailPage').then((m) => ({
+    default: m.UpdatePolicyDetailPage,
+  })),
+);
 
 function Lazy({ children }: { children: React.ReactNode }) {
   return (
@@ -175,13 +210,6 @@ type FuturePage = {
 /// 後続 Phase 用 Route。Permission は既に定義済みだが、Role へ割り当てて
 /// いない権限もあるため、権限が無ければ /unauthorized になる。
 const FUTURE_PAGES: readonly FuturePage[] = [
-  {
-    path: '/releases',
-    title: 'リリース管理',
-    phase: '後続 Phase',
-    permission: 'release.read',
-    description: 'アプリのリリース情報と配信状況を扱う予定です。',
-  },
   {
     path: '/settings',
     title: '管理者設定',
@@ -530,6 +558,86 @@ export function AppRoutes() {
             <RouteGuard permission="ai.read">
               <Lazy>
                 <AiFeaturePage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+
+        {/* リリース管理（OPS-7）。
+            閲覧は release.read、作成・編集・状態記録は release.write、
+            承認は release.approve、更新ポリシーは release.policy.write、
+            ストア公開確認は release.store.confirm。
+            UI Guard は補助で、最終判定は RLS / security definer RPC が行う。
+            静的パス（/releases/new・/releases/policies）を
+            動的パスより先に置く。
+            **App Store Connect / Google Play / Codemagic の API は
+            呼ばない。ストアへの提出・公開はこの画面からは行わない。** */}
+        <Route
+          path="/releases"
+          element={
+            <RouteGuard permission="release.read">
+              <Lazy>
+                <ReleaseListPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/releases/new"
+          element={
+            <RouteGuard permission="release.write">
+              <Lazy>
+                <ReleaseEditorPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/releases/policies"
+          element={
+            <RouteGuard permission="release.read">
+              <Lazy>
+                <UpdatePolicyListPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/releases/policies/new"
+          element={
+            <RouteGuard permission="release.policy.write">
+              <Lazy>
+                <UpdatePolicyEditorPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/releases/policies/:policyId"
+          element={
+            <RouteGuard permission="release.read">
+              <Lazy>
+                <UpdatePolicyDetailPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/releases/:releaseId"
+          element={
+            <RouteGuard permission="release.read">
+              <Lazy>
+                <ReleaseDetailPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/releases/:releaseId/checklist"
+          element={
+            <RouteGuard permission="release.read">
+              <Lazy>
+                <ReleaseChecklistPage />
               </Lazy>
             </RouteGuard>
           }

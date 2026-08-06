@@ -42,6 +42,13 @@ class RouteNames {
   /// サービス状況（Phase OPS-4）。未ログインでも開ける。
   static const String serviceStatus = '/service-status';
 
+  /// 必須更新の案内（Phase OPS-7）。更新するまでコア機能へ入れない。
+  /// この画面からも FAQ / 問い合わせ / 法務 / サービス状況は開ける。
+  static const String requiredUpdate = '/required-update';
+
+  /// 新機能・更新履歴（Phase OPS-7）。公開 Release Notes だけを表示する。
+  static const String whatsNew = '/whats-new';
+
   // アプリ内問い合わせ（Phase OPS-3）。
   // 詳細は extra で publicId（文字列）を渡す。Guest Token は URL に載せない。
   static const String supportTickets = '/support/tickets';

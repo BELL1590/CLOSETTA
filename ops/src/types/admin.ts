@@ -43,6 +43,9 @@ export const PERMISSION_KEYS = [
   'ai.cost.write',
   'release.read',
   'release.write',
+  'release.approve',
+  'release.policy.write',
+  'release.store.confirm',
   'user.sensitive.read',
   'admin.manage',
 ] as const;

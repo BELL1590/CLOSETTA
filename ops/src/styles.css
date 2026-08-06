@@ -1113,3 +1113,91 @@ textarea[aria-invalid='true'] {
   border-color: var(--danger);
   color: #7a1a15;
 }
+
+/* リリース管理（OPS-7）。色だけで意味を表さず、必ずラベル文字を添えて使う。
+   Ops の状態はストアの状態そのものではない（画面にも常時明記する）。 */
+.badge-rel-draft,
+.badge-rel-cancelled,
+.badge-rel-superseded {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.badge-rel-qa,
+.badge-rel-ready_for_approval,
+.badge-rel-submitted,
+.badge-rel-in_review {
+  background: #fdf6e8;
+  border-color: #c08a1e;
+  color: var(--warn);
+}
+
+.badge-rel-approved,
+.badge-rel-store_approved,
+.badge-rel-rolling_out {
+  background: #eef2f8;
+  border-color: #3a5a86;
+  color: #2b4467;
+}
+
+.badge-rel-live {
+  background: #eef6f1;
+  border-color: #2f6b46;
+  color: #24543a;
+}
+
+.badge-rel-halted,
+.badge-rel-rejected {
+  background: #fdf0ef;
+  border-color: var(--danger);
+  color: #7a1a15;
+}
+
+/* 更新ポリシーの種別 */
+.badge-upd-none {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.badge-upd-recommended {
+  background: #eef2f8;
+  border-color: #3a5a86;
+  color: #2b4467;
+}
+
+.badge-upd-required {
+  background: #fdf0ef;
+  border-color: var(--danger);
+  color: #7a1a15;
+}
+
+/* チェックリストの状態 */
+.badge-ck-pending,
+.badge-ck-not_applicable {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.badge-ck-passed {
+  background: #eef6f1;
+  border-color: #2f6b46;
+  color: #24543a;
+}
+
+.badge-ck-failed {
+  background: #fdf0ef;
+  border-color: var(--danger);
+  color: #7a1a15;
+}
+
+.badge-ck-waived {
+  background: #fdf6e8;
+  border-color: #c08a1e;
+  color: var(--warn);
+}
+
+/* 公開文面・メモの改行を保持して表示する（HTML は描画しない）。 */
+.pre-wrap {
+  white-space: pre-wrap;
+  word-break: break-word;
+}

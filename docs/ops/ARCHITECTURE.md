@@ -418,9 +418,97 @@ Smoke Test・実 AI ルーティング切り替えは未実施。**
 
 ---
 
-## 13. まだ作っていないもの
+## 13. リリース管理・更新ポリシー（OPS-7）
 
-リリース管理 / 管理者設定 UI。
+Android / iOS のリリース台帳、チェックリスト、承認、任意更新、必須更新、
+公開 Release Notes を CLOSETTA Ops から扱えるようにした。
+
+```text
+[Ops /releases] ──▶ get_ops_release_* / create_ops_release / …
+                    すべて security definer RPC（AAL2 + Permission + Lock + Audit）
+                    **App Store Connect / Google Play / Codemagic の API は
+                    1 つも呼ばない**
+
+  Release 台帳 ──(人がストアで確認して記録)──▶ store_available_at
+       │
+       └─▶ Update Policy
+              required = Store 確認 + 別管理者承認 + Build Number + Grace
+              │  activate_ops_update_policy()
+              ▼
+        rebuild_public_release_snapshot()
+              │
+              ▼
+        public_release_snapshots（Internal / Admin ID / Commit / Store URL 無し）
+              │
+[Flutter] ◀── get-public-release-policy（Verify JWT OFF・Store URL を返さない）
+              │
+              ├─ InstalledAppInfoDataSource（package_info_plus）
+              ├─ ReleasePolicyRemoteDataSource / LocalDataSource
+              └─ ReleasePolicyRepository.decide()
+                    **Build Number（整数）で判定。文字列の辞書順比較はしない**
+```
+
+### Ops の状態はストアの状態ではない
+
+```text
+Ops で「公開済み」と記録した ≠ 実際にストアで公開された
+Ops で「承認」した           ≠ ストア審査で承認された
+必須更新ポリシーを作成した   ≠ ストアに更新版が存在する
+```
+
+`submitted` 以降の状態はすべて **人がストアの画面で確認して記録した値**で、
+画面にも「手動で記録した値」と明示している。
+
+### Fail-open（利用者を締め出さない）
+
+| 状況 | 挙動 |
+| --- | --- |
+| 取得成功 | required を適用してよい |
+| Cache 6 時間以内 | required を継続 |
+| Cache 6〜24 時間 | **required → recommended へ降格** |
+| Cache 24 時間超 | **Policy 無しとして通常表示** |
+| Build Number 不明 | **強制更新しない** |
+| Platform 不一致 | 適用しない |
+| 未知の schemaVersion | 保存も適用もしない |
+
+必須更新中でも サービス状況 / FAQ / 問い合わせ / 利用規約 /
+プライバシーポリシー / 特商法 は開ける（Router の allowlist に登録）。
+更新画面自身も allowlist に含めて **無限 Redirect を防いでいる**。
+
+### 守っていること
+
+- **Ops の Release 状態と実ストア状態を混同しない**（画面に常時明記）
+- **Store API / Codemagic API を実装しない**（自動ビルド・自動提出もしない）
+- **Secret / 証明書 / Private Key / Provisioning Profile /
+  Store Credential を保存しない**（列も入力欄も作らない）
+- **Release 作成者と必須更新 Policy 作成者の自己承認を禁止**
+  （CHECK 制約 + RPC の両方）
+- **required には Store 公開確認・別管理者承認・
+  minimum_build_number・Grace を必須**にする
+- **Store URL を DB / Snapshot から受け取らない**
+  （`lib/config/store_links.dart` の固定設定のみ。WebView 不使用）
+- **Version 比較を文字列比較にしない**（Build Number の整数比較）
+- **古い Cache で利用者を永久に締め出さない**
+- **Release から Push / Incident を自動実行しない**（固定リンクのみ）
+- **OPS-6 の Health 先行 Deploy 順序を Checklist に固定**
+  （未検証 Model を新規 Route へ切り替えない）
+- **実行していない確認を passed 扱いしない**（必須項目の免除は owner のみ）
+
+詳細は `OPS_RELEASE_DATA_MODEL.md` / `OPS_RELEASE_SECURITY.md` /
+`OPS_RELEASE_OPERATION.md` / `OPS_RELEASE_CHECKLIST.md` /
+`OPS_REQUIRED_UPDATE_RUNBOOK.md` /
+`../release/RELEASE_DEPLOYMENT_ORDER.md` /
+`../release/STORE_SUBMISSION_RUNBOOK.md` /
+`../release/ROLLBACK_RUNBOOK.md` /
+`../release/OPS6_AI_DEPLOYMENT_ORDER.md`。
+
+**Supabase 本番適用・Edge Deploy・Store API 連携・実端末更新確認は未実施。**
+
+---
+
+## 14. まだ作っていないもの
+
+管理者設定 UI。
 Route と Permission だけを先に確保し、画面は「未実装」表示のみとした。
 
 Ticket の添付ファイル・メール取り込み・自動返信・AI 分類・

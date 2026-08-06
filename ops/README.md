@@ -99,13 +99,29 @@ npm run dev
 | `/ai/models` | `ai.read` | Model カタログ・追加/状態変更（`ai.route.write`）・単価（`ai.cost.write`） |
 | `/ai/health` | `ai.read` | Provider Health の実行履歴 |
 | `/ai/history` | `ai.read` | ルーティング変更履歴 |
+| `/releases` | `release.read` | リリース台帳の概要と一覧 |
+| `/releases/new` | `release.write` | リリースの新規作成 |
+| `/releases/:id` | `release.read` | 詳細・承認（`release.approve`）・ストア公開確認（`release.store.confirm`）・状態記録 |
+| `/releases/:id/checklist` | `release.read` | チェックリスト（記録は `release.write`） |
+| `/releases/policies` | `release.read` | 更新ポリシー一覧 |
+| `/releases/policies/new` | `release.policy.write` | ポリシー作成 |
+| `/releases/policies/:id` | `release.read` | 詳細・承認・有効化（`release.policy.write`） |
 | `/unauthorized` | - | 権限なし |
 
 Route は Lazy Load で分割している（メイン Bundle を肥大化させない）。
 
 後続 Phase 用（安全な「未実装」表示のみ・ダミーデータなし）:
 
-`/releases` `/settings`
+`/settings`
+
+> **CLOSETTA Ops の Release 状態は、実際の App Store / Google Play の
+> 状態そのものではありません。** App Store Connect / Google Play Developer /
+> Codemagic の API は連携しておらず、自動ビルド・自動提出・自動段階配信も
+> 行いません。`submitted` 以降は担当者が手動で記録した値です。
+> **証明書・Private Key・Provisioning Profile・ストアの認証情報を
+> Ops / DB に保存しません（入力欄も作りません）。**
+> **必須更新にはストア公開確認・別管理者承認・Build Number・
+> 猶予期限（Grace）が必須です。作成者本人は承認できません。**
 
 > **AI の API Key は Supabase Edge Secrets が正本。Ops には保存も表示も
 > 入力欄も無い。ルーティング変更は Secret の変更ではない。**
@@ -167,16 +183,18 @@ npm test
 | `tests/incidentContent.test.ts` | 障害の状態遷移・内容検証・公開文と内部メモの分離 |
 | `tests/billingContent.test.ts` | 返金の状態遷移・自己承認拒否・非表示項目 |
 | `tests/aiContent.test.ts` | AI の取得失敗時に 0 を出さないこと・推定コスト表記・確認入力・非表示項目 |
+| `tests/releaseContent.test.ts` | リリースの状態遷移・Platform/Channel 制限・自己承認拒否・必須更新の要件・非表示項目 |
 
 **Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）・OPS-3（問い合わせ）・
 OPS-3.1（未読・返信通知）・OPS-4（障害管理）・OPS-5（課金・返金）・
-OPS-6（AI Gateway）のテストは未実施。**
+OPS-6（AI Gateway）・OPS-7（リリース管理）のテストは未実施。**
 実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md`・
 `../docs/ops/OPS_FAQ_TEST_PLAN.md`・`../docs/ops/OPS_TICKET_TEST_PLAN.md`・
 `../docs/ops/OPS_TICKET_NOTIFICATION_TEST_PLAN.md`・
 `../docs/ops/OPS_INCIDENT_TEST_PLAN.md`・
 `../docs/ops/OPS_BILLING_TEST_PLAN.md`・
-`../docs/ops/OPS_AI_GATEWAY_TEST_PLAN.md` に列挙してある。
+`../docs/ops/OPS_AI_GATEWAY_TEST_PLAN.md`・
+`../docs/ops/OPS_RELEASE_TEST_PLAN.md` に列挙してある。
 
 運用手順:
 
@@ -198,6 +216,16 @@ OPS-6（AI Gateway）のテストは未実施。**
   `../docs/ops/OPS_AI_GATEWAY_SECURITY.md`
 - AI Model 変更: `../docs/ops/OPS_AI_MODEL_CHANGE_RUNBOOK.md`
 - AI Kill Switch: `../docs/ops/OPS_AI_KILL_SWITCH_RUNBOOK.md`
+- リリース管理: `../docs/ops/OPS_RELEASE_OPERATION.md` /
+  `../docs/ops/OPS_RELEASE_DATA_MODEL.md` /
+  `../docs/ops/OPS_RELEASE_SECURITY.md` /
+  `../docs/ops/OPS_RELEASE_CHECKLIST.md`
+- 必須更新: `../docs/ops/OPS_REQUIRED_UPDATE_RUNBOOK.md`
+- Deploy 順序 / ストア提出 / Rollback:
+  `../docs/release/RELEASE_DEPLOYMENT_ORDER.md` /
+  `../docs/release/STORE_SUBMISSION_RUNBOOK.md` /
+  `../docs/release/ROLLBACK_RUNBOOK.md` /
+  `../docs/release/OPS6_AI_DEPLOYMENT_ORDER.md`
 - 利用者側の導線: `../docs/support/USER_SUPPORT_FLOW.md` /
   `../docs/status/USER_STATUS_FLOW.md`
 
@@ -209,4 +237,6 @@ OPS-6（AI Gateway）のテストは未実施。**
 RevenueCat 再同期で確認する。返金実行機能は実装しない。**
 **AI の API Key を Ops / DB へ保存しない。ルーティング変更は Secret の変更では
 ない。推定コストは実請求額ではない。実 AI ルーティング切り替えは未確認。**
+**Ops の Release 状態は実ストア状態ではない。Store API 連携は未実装。
+証明書・鍵・Provisioning Profile を保存しない。実端末更新は未確認。**
 コード実装完了と本番利用可能を混同しないこと。

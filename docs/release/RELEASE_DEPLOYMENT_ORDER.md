@@ -1,0 +1,149 @@
+# CLOSETTA リリース Deploy 順序（OPS-7）
+
+作成: Phase OPS-7
+
+> **Ops で「公開済み」と記録しても、ストアで公開されたことにはならない。**
+> **Store API 連携は未実装。** ストアの操作は人が行う。
+> **本番適用・Edge Deploy・実端末更新確認は未実施。**
+
+---
+
+## 全体の順序
+
+```text
+1. Ops で Release を作成（Checklist が展開される）
+2. migration を Staging → Production の順で適用
+3. Edge Function を Deploy
+   （AI は OPS6_AI_DEPLOYMENT_ORDER.md の順序を守る）
+4. Secret / Cron を設定
+5. Smoke Test
+6. Ops で Checklist を完了
+7. 別管理者が承認
+8. ストアへ提出（STORE_SUBMISSION_RUNBOOK.md）
+9. 審査結果を Ops へ記録
+10. ストア公開確認を記録
+11. 段階配信 → 公開を記録
+12. 必要なら更新ポリシーを作る
+13. 必要なら告知（自動送信しない）
+```
+
+---
+
+## 1. Ops で Release を作成する
+
+- `/releases/new`
+- Version Name（SemVer）と Build Number（整数）を pubspec と揃える
+- Commit SHA を記録する（hex のみ）
+
+---
+
+## 2. migration を適用する
+
+```text
+Staging へ適用 → 確認 → Production へ適用
+```
+
+- 適用する番号を Checklist へ記録する
+- 新規テーブルの RLS を必ず確認する
+- Rollback 手順を先に決めておく（ROLLBACK_RUNBOOK.md）
+
+現時点で本番未適用の migration:
+
+```text
+0028〜0037
+```
+
+---
+
+## 3. Edge Function を Deploy する
+
+Verify JWT の設定を間違えないこと。
+
+| 種別 | Verify JWT |
+| --- | --- |
+| 公開 API（`get-public-service-status` / `get-public-faq-snapshot` / `get-public-release-policy`） | **OFF** |
+| Cron 用（`send-notification-jobs` / `publish-scheduled-faq` / `process-support-ticket-notifications` / `process-scheduled-incidents` / `maintain-ai-ops-data`） | **OFF**（専用 Secret Header で保護） |
+| Webhook（`revenuecat-webhook` / `admob-reward-ssv`） | OFF（署名検証あり） |
+| それ以外 | **ON** |
+
+AI 系は **必ず** `OPS6_AI_DEPLOYMENT_ORDER.md` の順序で進める。
+
+```text
+1. 0036 適用
+2. ai-provider-health だけ先行 Deploy
+3. Model Health 確認
+4. active / selectable へ昇格
+5. AI 実行 3 関数を Deploy
+6. Runtime Config / Fallback / Kill Switch を確認
+7. maintain-ai-ops-data を Deploy
+8. AI_OPS_CRON_TOKEN / Cron を設定
+```
+
+---
+
+## 4. Secret と Cron を設定する
+
+**値そのものは Checklist にも Docs にも書かない。**
+設定済みかどうかだけを記録する。
+
+現時点で未設定の Secret / Cron:
+
+```text
+SUPPORT_NOTIFICATION_CRON_TOKEN
+INCIDENT_CRON_TOKEN
+AI_OPS_CRON_TOKEN
+FCM / APNs の本番設定
+```
+
+---
+
+## 5. Smoke Test
+
+- 主要な Edge Function が 200 を返すこと
+- 公開 API が Snapshot を返すこと
+- 認証・課金・Push・AI が動くこと
+
+---
+
+## 6〜7. Checklist と承認
+
+- 実際に確認した項目だけを「確認済み」にする
+- 必須項目の免除は owner のみ。理由の記録が必須
+- **別の管理者**が承認する（作成者本人は不可）
+
+---
+
+## 8〜11. ストア（Ops の外）
+
+`STORE_SUBMISSION_RUNBOOK.md` を参照。
+
+Ops へ記録するのは、ストアの画面で確認した結果だけ:
+
+```text
+提出記録済み → 審査中（記録） → ストア承認（記録）
+→ ストア公開確認 → 配信中（記録） → 公開中（記録）
+```
+
+**ストア公開確認が済んでいないと、配信中・公開中へは進めない。**
+
+---
+
+## 12. 更新ポリシー
+
+- 任意更新は推奨 Build Number だけで作れる
+- 必須更新は `../ops/OPS_REQUIRED_UPDATE_RUNBOOK.md` の条件をすべて満たす
+
+---
+
+## 13. 告知
+
+**自動送信しない。** 通知センターで dryRun → テスト送信 → 二段階確認。
+遷移先は `/whats-new` などの固定 Route のみ。
+
+---
+
+## 未実施
+
+この順序は本番でまだ 1 度も実行していない。
+Supabase 本番適用、Edge Function のデプロイ、ストアへの実提出、
+実端末での更新確認はいずれも未実施。

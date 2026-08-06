@@ -17,6 +17,7 @@ import '../../../domain/services/analytics_service.dart';
 import '../../home/widgets/home_header.dart' show HomeHeader;
 import '../../item_form/widgets/item_form_parts.dart';
 import '../../legal/legal_content.dart';
+import '../../release/providers/release_policy_providers.dart';
 import '../../support/providers/support_providers.dart';
 import '../widgets/settings_parts.dart';
 import '../widgets/usage_summary_card.dart';
@@ -39,6 +40,7 @@ class SettingsScreenKeys {
   static const debugSection = Key('settingsDebugSection');
   static const contactTile = Key('settingsContactTile');
   static const serviceStatusTile = Key('settingsServiceStatusTile');
+  static const whatsNewTile = Key('settingsWhatsNewTile');
 }
 
 /// 設定トップ（Phase UI-7 §3）。
@@ -461,11 +463,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 ),
                         onTap: () => context.push(RouteNames.contact),
                       ),
-                      const SettingsTile(
+                      // 新機能・更新履歴（Phase OPS-7 §14）。
+                      // 公開 Release Notes だけを表示する。
+                      SettingsTile(
+                        key: SettingsScreenKeys.whatsNewTile,
+                        icon: Icons.auto_awesome_outlined,
+                        title: '新機能・更新履歴',
+                        onTap: () => context.push(RouteNames.whatsNew),
+                      ),
+                      // インストール済みアプリのバージョン（Phase OPS-7）。
+                      // 取得できないときは定数へフォールバックするが、
+                      // **更新判定にはこの表示値を使わない**。
+                      SettingsTile(
                         icon: Icons.info_outline,
                         title: 'バージョン',
-                        // 単一ソース（ハードコードしない・§21）
-                        trailingLabel: 'v${AppConstants.appVersion}',
+                        trailingLabel:
+                            ref.watch(installedAppInfoProvider).maybeWhen(
+                                      data: (info) => info.versionName.isEmpty
+                                          ? null
+                                          : 'v${info.versionName}'
+                                              '${info.buildNumber != null ? ' (${info.buildNumber})' : ''}',
+                                      orElse: () => null,
+                                    ) ??
+                                'v${AppConstants.appVersion}',
                       ),
                     ],
                   ),

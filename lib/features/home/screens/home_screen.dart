@@ -5,6 +5,7 @@ import '../../../core/theme/closetta_brand.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../ads/widgets/ad_banner_slot.dart';
 import '../../status/providers/service_status_providers.dart';
+import '../../release/widgets/update_banner.dart';
 import '../../status/widgets/service_status_banner.dart';
 import '../widgets/home_header.dart';
 import '../widgets/my_closet_section.dart';
@@ -73,6 +74,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   // 取得できない場合は何も出さず、Home の表示を妨げない。
                   // 閉じられない設定でも画面を覆わない（操作を止めない）。
                   const ServiceStatusBanner(
+                    padding: EdgeInsets.only(top: 12),
+                  ),
+                  // 任意更新の案内（Phase OPS-7）。閉じられる。
+                  // 取得できない場合は何も出さず、Home の表示を妨げない。
+                  const UpdateBanner(
                     padding: EdgeInsets.only(top: 12),
                   ),
                   SizedBox(height: tokens.sectionGap),

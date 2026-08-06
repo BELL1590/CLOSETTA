@@ -166,7 +166,7 @@
 - 本番プロジェクトの Edge Functions デプロイと環境変数。
 - RLS ポリシーの本番反映確認。
 - RevenueCat Webhook の接続。
-- **migration 0028〜0036 の本番適用（未実施）。**
+- **migration 0028〜0037 の本番適用（未実施）。**
 - **FAQ 系 Edge Function（`get-public-faq-snapshot` /
   `submit-faq-feedback` / `publish-scheduled-faq`）のデプロイ（未実施）。**
 - **`FAQ_CRON_TOKEN` の設定と予約公開 Cron の稼働（未実施）。**
@@ -252,7 +252,7 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 10 | Google / Apple / メールOTP の実ログインが未確認 | 実機 |
 | 11 | 実機のカメラ・写真選択が未確認 | 実機 |
 | 12 | アカウント削除の実環境往復が未確認 | 実機 |
-| 13 | migration 0028〜0036 の本番適用が未実施 | 外部コンソール |
+| 13 | migration 0028〜0037 の本番適用が未実施 | 外部コンソール |
 | 14 | FAQ 系 Edge Function のデプロイと Remote FAQ の実機確認が未実施 | 外部コンソール / 実機 |
 | 15 | 問い合わせ系 Edge Function 5 種のデプロイが未実施 | 外部コンソール |
 | 16 | 実端末での問い合わせ作成・返信・クローズが未確認 | 実機 |
@@ -269,6 +269,10 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 27 | Gemini 実 API での Health / Smoke Test が未確認（全 Model が未検証） | 外部コンソール |
 | 28 | AI Model の稼働可への昇格と単価登録が未実施（推定コストを計算できない） | 外部コンソール |
 | 29 | 実 AI ルーティング切り替えと Kill Switch の本番動作が未確認 | 外部コンソール |
+| 30 | `get-public-release-policy` のデプロイが未実施 | 外部コンソール |
+| 31 | App Store Connect の App 登録と App Store ID の採番が未実施（iOS のストア導線は非表示） | 外部コンソール |
+| 32 | Google Play Console のトラック設定が未実施 | 外部コンソール |
+| 33 | 実端末での必須更新・任意更新の表示が未確認 | 実機 |
 
 **現時点の判定：BLOCKED**（上記が解消されるまでストア提出しない）
 
@@ -280,4 +284,8 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 > **AI の API Key は Supabase Edge Secrets が正本で、DB にも Ops にも保存しない。**
 > **AI のルーティング変更は Secret の変更ではない。推定コストは実請求額ではない。**
 > **実 AI ルーティング切り替えは未確認。AI Kill Switch はアプリ全体を停止しない。**
+> **CLOSETTA Ops の Release 状態は実際のストアの状態ではない。**
+> **App Store Connect / Google Play / Codemagic の API 連携は実装しない。**
+> **必須更新にはストア公開確認・別管理者承認・Build Number・Grace が必須。**
+> **古い Cache で利用者を永久にロックしない（6 時間で降格 / 24 時間で Fail-open）。**
 > コード実装完了と本番利用可能を混同しないこと。

@@ -175,7 +175,7 @@ Ops はいずれにも書き込まない。
 | ~~Incident（OPS-4）~~ | **実装済み**。`0034_ops_incident_status.sql` + Ops `/incidents` + 公開 Snapshot + Flutter サービス状況・告知バナー。**本番適用・Edge Deploy・Cron・実端末確認は未実施** |
 | ~~課金・返金（OPS-5）~~ | **実装済み**。`0035_ops_billing_revenuecat.sql` + Ops `/billing` + Webhook 再処理修正 + 返金申請ワークフロー。**本番適用・Edge Deploy・Sandbox 購入・実返金は未実施。返金実行は未実装** |
 | ~~AI Gateway（OPS-6）~~ | **実装済み**。`0036_ops_ai_gateway.sql` + Ops `/ai` + Runtime Config + Kill Switch + Fallback + Model カタログ + Health + 品質/コスト監視。**本番適用・Edge Deploy・Cron 設定・Gemini 実 API での Health / Smoke Test・実 AI ルーティング切り替えは未実施** |
-| リリース管理 | Route `/releases`、`release.read` / `release.write` |
+| ~~リリース管理（OPS-7）~~ | **実装済み**。`0037_ops_release_management.sql` + Ops `/releases` + リリース台帳 / チェックリスト / 承認 / ストア公開確認 / 更新ポリシー + 公開 Snapshot + Flutter の更新案内・新機能画面。**本番適用・Edge Deploy・Store API 連携・実端末更新確認は未実施。Store API 連携は実装しない** |
 | 管理者管理 UI | Route `/settings`、`admin.manage` |
 
 残りは今回も「未実装」表示のみで、ダミーデータも実処理も置いていない。

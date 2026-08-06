@@ -40,6 +40,9 @@ import '../../features/legal/screens/legal_document_screen.dart';
 import '../../features/settings/screens/notification_settings_screen.dart';
 import '../../features/settings/screens/profile_settings_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
+import '../../features/release/providers/release_policy_providers.dart';
+import '../../features/release/screens/required_update_screen.dart';
+import '../../features/release/screens/whats_new_screen.dart';
 import '../../features/status/screens/service_status_screen.dart';
 import '../../shared/widgets/app_bottom_navigation.dart';
 import 'route_names.dart';
@@ -69,6 +72,27 @@ const _alwaysAccessiblePaths = {
   RouteNames.supportTicketDetail,
   // 障害中はログインできないこともあるため、状況は常に開ける（Phase OPS-4）。
   RouteNames.serviceStatus,
+  // 必須更新中でもこの画面自体は開ける（Phase OPS-7 §13）。
+  RouteNames.requiredUpdate,
+};
+
+/// 必須更新中でも開けるパス（Phase OPS-7 §13）。
+///
+/// 「コア機能は更新完了まで直接利用させないが、
+/// サービス状況 / FAQ / お問い合わせ / 利用規約 / プライバシーポリシー /
+/// 特商法 / アカウント削除案内 は利用可能にする」ための allowlist。
+/// **クラッシュや無限 Redirect にしない**ため、更新画面自身も必ず含める。
+const _updateExemptPaths = {
+  RouteNames.requiredUpdate,
+  RouteNames.serviceStatus,
+  RouteNames.faq,
+  RouteNames.faqDetail,
+  RouteNames.contact,
+  RouteNames.legal,
+  RouteNames.aiDataUsage,
+  RouteNames.supportTickets,
+  RouteNames.supportTicketNew,
+  RouteNames.supportTicketDetail,
 };
 
 /// 旧 Flutter 管理者画面のパス（Phase OPS-MIGRATE-ADMIN で撤去済み）。
@@ -89,6 +113,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   // Riverpod の認証状態変化を Listenable に橋渡しして redirect を再評価
   final refresh = ValueNotifier<int>(0);
   ref.listen(authControllerProvider, (_, __) => refresh.value++);
+  // 更新ポリシーの判定が届いたら redirect を再評価する（Phase OPS-7）。
+  // 取得に失敗しても値は入らないだけで、redirect は通常どおり進む。
+  ref.listen(releasePolicyProvider, (_, __) => refresh.value++);
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -98,6 +125,21 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final auth = ref.read(authControllerProvider);
       final loc = state.matchedLocation;
+
+      // 必須更新（Phase OPS-7 §13）。
+      //
+      // - 判定が未取得・取得失敗のときは `blocksApp = false` になるので、
+      //   **古い Cache で利用者を永久に締め出さない**
+      // - 更新画面自身と、サービス状況 / FAQ / 問い合わせ / 法務は通す
+      // - 解除後に更新画面へ残らないよう Home へ戻す（無限 Redirect にしない）
+      final updateBlocked =
+          ref.read(releasePolicyProvider).valueOrNull?.decision.blocksApp ??
+              false;
+      if (updateBlocked) {
+        if (_updateExemptPaths.contains(loc)) return null;
+        return RouteNames.requiredUpdate;
+      }
+      if (loc == RouteNames.requiredUpdate) return RouteNames.home;
 
       // 法務・問い合わせは認証状態に関わらず常に開ける（redirect しない）。
       if (_alwaysAccessiblePaths.contains(loc)) return null;
@@ -146,6 +188,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.onboarding,
         builder: (_, __) => const OnboardingScreen(),
+      ),
+
+      // 必須更新（Phase OPS-7）。下部ナビを出さないフルスクリーン。
+      GoRoute(
+        path: RouteNames.requiredUpdate,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const RequiredUpdateScreen(),
+      ),
+      // 新機能・更新履歴（Phase OPS-7）。
+      GoRoute(
+        path: RouteNames.whatsNew,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const WhatsNewScreen(),
       ),
 
       // ボトムナビ付きシェル

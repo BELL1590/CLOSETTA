@@ -23,7 +23,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { to: '/incidents', label: '障害・メンテナンス', permission: 'incident.read', implemented: true },
   { to: '/billing', label: '課金・返金', permission: 'billing.read', implemented: true },
   { to: '/ai', label: 'AI Gateway', permission: 'ai.read', implemented: true },
-  { to: '/releases', label: 'リリース管理', permission: 'release.read', implemented: false },
+  { to: '/releases', label: 'リリース管理', permission: 'release.read', implemented: true },
   { to: '/settings', label: '管理者設定', permission: 'admin.manage', implemented: false },
 ];
 

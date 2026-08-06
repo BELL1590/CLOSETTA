@@ -356,9 +356,71 @@ duplicate 扱い**して 200 を返していたため、一時失敗した event
 
 ---
 
-## 12. まだ作っていないもの
+## 12. AI Gateway・Kill Switch（OPS-6）
 
-AI Gateway 本体 / リリース管理 / 管理者設定 UI。
+既存の AI 呼び出しを作り直さず、**Runtime Config を前段に足した**。
+API Key は Supabase Edge Secrets が正本のままで、DB にも Ops にも移していない。
+
+```text
+[Flutter] ──▶ ai-outfit / ai-image-tagging
+                │ 1. Auth
+                │ 2. get_ai_runtime_config(feature_key)   [service_role]
+                │      取得失敗 → Env へ Fallback せず一時停止エラー
+                │ 3. disabled 判定  ← **Credit 消費・画像送信より前**
+                │ 4. 入力 / 本人データ検証
+                │ 5. Credit 消費（1 リクエスト 1 回だけ）
+                │ 6. Primary 呼び出し
+                │ 7. 出力検証
+                │ 8. 必要時 Fallback（対象エラーのみ・1 回だけ）
+                │ 9. 全 Attempt 失敗時だけ Credit 返却
+                │10. record_ai_request_log(...)
+                ▼      Prompt / 画像 / 出力 / User ID / Item ID を渡さない
+              結果返却（Provider / Model / HTTP Status は返さない）
+
+[Ops /ai] ──▶ get_ops_ai_* / disable_* / enable_* / publish_* / rollback_*
+              すべて security definer RPC（AAL2 + Permission + Lock + Audit）
+
+[Ops /ai]  Health ──▶ ai-provider-health
+              body は {featureKey, checkType} のみ。
+              **Model は Function が DB から解決する。**
+```
+
+### Runtime Mode
+
+`enabled`（Provider を呼ぶ）/ `mock`（呼ばずにモック）/
+`disabled`（呼ばない・Credit も画像も動かさない）。
+
+`mock` を選べるのは安全なモックが既にある `ai_outfit` / `image_tagging` だけ
+（`trend_dictionary_update` の `dryRun` はモックではない）。
+
+### 守っていること
+
+- **AI Secret を DB・Ops へ移さない**（Secret 用の列も入力欄も作らない）
+- **既存 AI を作り直さず Runtime Config を追加する**
+- **disabled 判定を Credit 消費・画像送信より前に行う**
+- **Fallback で Credit を二重消費しない**（消費は Attempt ループの外で 1 回）
+- **Provider Call は最大 2 回**（`max_provider_attempts` は 1〜2 の CHECK）
+- **401 / 403 で無制限 Fallback しない**
+- **Prompt・画像・出力・User ID・Item ID をログへ保存しない**（列を作らない）
+- **Pricing を推測して Seed しない**（初期 Model は単価未設定）
+- **未検証 Model を active にしない**（`verified_at` 必須）
+- **Kill Switch でアプリ全体を停止しない**（登録・編集・記録・FAQ・問い合わせは継続）
+- **Incident・Push を自動実行しない**（固定リンクのみ）
+- 推定コストは単価・通貨・適用日・Token 数が揃うときだけ計算し、
+  「推定コスト」と表記する（実請求額ではない）
+
+詳細は `OPS_AI_GATEWAY_DATA_MODEL.md` / `OPS_AI_GATEWAY_SECURITY.md` /
+`OPS_AI_GATEWAY_OPERATION.md` / `OPS_AI_MODEL_CHANGE_RUNBOOK.md` /
+`OPS_AI_KILL_SWITCH_RUNBOOK.md` / `OPS_AI_GATEWAY_TEST_PLAN.md`。
+
+**Supabase 本番適用・Edge Deploy・Cron 設定・Gemini 実 API での Health /
+Smoke Test・実 AI ルーティング切り替えは未実施。**
+
+---
+
+## 13. まだ作っていないもの
+
+リリース管理 / 管理者設定 UI。
 Route と Permission だけを先に確保し、画面は「未実装」表示のみとした。
 
 Ticket の添付ファイル・メール取り込み・自動返信・AI 分類・

@@ -166,18 +166,38 @@
 
 ---
 
-## 11. やらないこと
+## 11. AI Gateway との関係（OPS-6）
+
+AI Gateway 画面（`/ai`）には **AI 機能だけを止める Kill Switch** がある
+（`OPS_AI_KILL_SWITCH_RUNBOOK.md`）。これは障害管理とは別の仕組みで、
+アプリ全体は停止しない。
+
+- AI 画面から **Incident を自動作成しない**。あるのは `/incidents/new` への
+  固定リンクだけ
+- AI 画面から **Push を自動送信しない**。あるのは `/notifications/new` への
+  固定リンクだけ
+- AI 障害を告知するときも、通知センターの dryRun → テスト送信 →
+  二段階確認を必ず通す
+- Critical な AI 障害でもアプリ全体を操作不能にしない
+
+逆に、Incident を作っても AI の Mode は変わらない。AI を止めるかどうかは
+`/ai` で明示的に操作する。
+
+---
+
+## 12. やらないこと
 
 - DB から直接 INSERT / UPDATE / DELETE する
 - 障害情報から Push を直接送る
 - 通知センターの確認フローを飛ばす
 - 本文に外部 URL を書く（DB が拒否します）
-- 全画面ブロック・Kill Switch を使う（実装していません）
+- 全画面ブロック・アプリ全体の Kill Switch を使う（実装していません。
+  `/ai` の Kill Switch は **AI 機能だけ**を止めるもので、これとは別）
 - Secret・Token を Docs・Issue・チャットへ貼る
 
 ---
 
-## 12. 未確認（コードでは完了にできない）
+## 13. 未確認（コードでは完了にできない）
 
 - `0034` の本番適用
 - Edge Function 2 種のデプロイ

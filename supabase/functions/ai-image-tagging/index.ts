@@ -37,25 +37,251 @@ const PREMIUM_LIMIT = 1000;
 const MAX_IMAGE_BYTES = 1024 * 1024; // decode 後 1MB
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp"];
 
-// モデル優先順位: GEMINI_IMAGE_TAGGING_MODEL → GEMINI_MODEL → flash-lite
-function geminiConfig() {
+// ---- Gemini エンドポイント設定（Phase OPS-6 で Model は Runtime Config から）----
+// GEMINI_API_VERSION のみ Secrets で上書き可能。
+// API キーは絶対にログ・レスポンスへ出さない（URL 全体もログしない）。
+function geminiEndpointConfig() {
   const apiKey = Deno.env.get("GEMINI_API_KEY") ?? "";
-  const model = Deno.env.get("GEMINI_IMAGE_TAGGING_MODEL") ??
-    Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash-lite";
   const apiVersion = Deno.env.get("GEMINI_API_VERSION") ?? "v1beta";
-  const modelPath = model.startsWith("models/") ? model : `models/${model}`;
-  return { apiKey, model, apiVersion, modelPath };
+  return { apiKey, apiVersion };
 }
 
-function providerReason(status: number): string {
-  if (status === 400) return "gemini_bad_request";
-  if (status === 401) return "gemini_unauthorized";
-  if (status === 403) return "gemini_forbidden";
-  if (status === 404) return "gemini_404_model_not_found";
-  if (status === 429) return "gemini_rate_limited";
-  if (status >= 500) return "gemini_server_error";
-  return `gemini_http_${status}`;
+// =============================================================
+// AI Gateway 共通ブロック（Phase OPS-6）
+//
+// ※ Dashboard 単一ファイル Deploy 前提のため、ai-image-tagging /
+//    update-trend-dictionary / ai-provider-health にも同一仕様の実装がある。
+//    仕様変更時は 4 ファイルを同期すること。
+//
+// 保存しないもの: Prompt / 画像 / AI 出力 / User ID / Item ID / API Key / JWT。
+// =============================================================
+const AI_FEATURE_KEY = "image_tagging";
+
+interface AiModelRef {
+  provider: string;
+  model: string;
+  capabilities: string[];
 }
+
+interface AiRuntimeConfig {
+  featureKey: string;
+  mode: "enabled" | "mock" | "disabled";
+  primary: AiModelRef | null;
+  fallback: {
+    enabled: boolean;
+    provider: string | null;
+    model: string | null;
+    capabilities: string[];
+  };
+  timeoutMs: number;
+  maxProviderAttempts: number;
+  routeVersion: number | null;
+}
+
+function capabilityList(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.map((c) => String(c)) : [];
+}
+
+// Fallback 対象の失敗コード（§8）。
+// 401 / 403 / Auth / 入力 Validation / Credit / DB Error は対象外。
+const FALLBACK_ELIGIBLE_CODES = new Set([
+  "provider_429",
+  "provider_5xx",
+  "provider_timeout",
+  "model_not_found",
+  "empty_response",
+  "invalid_response",
+]);
+
+// Attempt 単位の失敗。errorCode は Request Log の許可書式に合わせる。
+class AiAttemptError extends Error {
+  readonly errorCode: string;
+  constructor(errorCode: string) {
+    super(errorCode);
+    this.errorCode = errorCode;
+  }
+
+  get fallbackEligible(): boolean {
+    return FALLBACK_ELIGIBLE_CODES.has(this.errorCode);
+  }
+}
+
+function providerErrorCode(status: number): string {
+  if (status === 401) return "provider_401";
+  if (status === 403) return "provider_403";
+  if (status === 404) return "model_not_found";
+  if (status === 429) return "provider_429";
+  if (status >= 500) return "provider_5xx";
+  return "provider_4xx";
+}
+
+// Runtime Config を取得する。失敗時は null（Env へ Fallback しない）。
+// deno-lint-ignore no-explicit-any
+async function loadAiRuntimeConfig(
+  service: any,
+  featureKey: string,
+): Promise<AiRuntimeConfig | null> {
+  try {
+    const { data, error } = await service.rpc("get_ai_runtime_config", {
+      p_feature_key: featureKey,
+    });
+    if (error || !data) {
+      console.error(`[ai-gateway] runtime config unavailable ` +
+        `feature=${featureKey} reason=${error?.code ?? "empty"}`);
+      return null;
+    }
+    const raw = data as Record<string, unknown>;
+    const mode = String(raw.mode ?? "");
+    if (mode !== "enabled" && mode !== "mock" && mode !== "disabled") {
+      console.error(`[ai-gateway] unknown mode feature=${featureKey}`);
+      return null;
+    }
+    const primaryRaw = (raw.primary ?? null) as Record<string, unknown> | null;
+    const fallbackRaw = (raw.fallback ?? {}) as Record<string, unknown>;
+    const attempts = Number(raw.maxProviderAttempts ?? 1);
+    return {
+      featureKey: String(raw.featureKey ?? featureKey),
+      mode,
+      primary: primaryRaw
+        ? {
+          provider: String(primaryRaw.provider ?? ""),
+          model: String(primaryRaw.model ?? ""),
+          capabilities: capabilityList(primaryRaw.capabilities),
+        }
+        : null,
+      fallback: {
+        enabled: fallbackRaw.enabled === true,
+        provider: fallbackRaw.provider == null
+          ? null
+          : String(fallbackRaw.provider),
+        model: fallbackRaw.model == null ? null : String(fallbackRaw.model),
+        capabilities: capabilityList(fallbackRaw.capabilities),
+      },
+      timeoutMs: Math.min(60000, Math.max(3000, Number(raw.timeoutMs ?? 15000))),
+      // Provider Call は最大 2 回（§8）。
+      maxProviderAttempts: Math.min(2, Math.max(1, attempts)),
+      routeVersion: raw.routeVersion == null ? null : Number(raw.routeVersion),
+    };
+  } catch (e) {
+    console.error(`[ai-gateway] runtime config error feature=${featureKey} ` +
+      `reason=${e instanceof Error ? e.name : "unknown"}`);
+    return null;
+  }
+}
+
+// Primary → Fallback の Attempt 計画（合計 2 回まで）。
+// requiredCapability を指定すると、その Capability を持たない Model は外す
+// （image_tagging の image_input など）。
+function planAiAttempts(
+  runtime: AiRuntimeConfig,
+  requiredCapability?: string,
+): { model: AiModelRef; isFallback: boolean }[] {
+  const usable = (m: AiModelRef): boolean =>
+    m.model.length > 0 &&
+    (!requiredCapability || m.capabilities.includes(requiredCapability));
+
+  const plan: { model: AiModelRef; isFallback: boolean }[] = [];
+  if (runtime.primary && usable(runtime.primary)) {
+    plan.push({ model: runtime.primary, isFallback: false });
+  }
+  if (
+    plan.length > 0 &&
+    runtime.maxProviderAttempts >= 2 &&
+    runtime.fallback.enabled &&
+    runtime.fallback.provider &&
+    runtime.fallback.model &&
+    runtime.fallback.model !== runtime.primary?.model
+  ) {
+    const fallbackModel: AiModelRef = {
+      provider: runtime.fallback.provider,
+      model: runtime.fallback.model,
+      capabilities: runtime.fallback.capabilities,
+    };
+    if (usable(fallbackModel)) {
+      plan.push({ model: fallbackModel, isFallback: true });
+    }
+  }
+  return plan.slice(0, 2);
+}
+
+// Request ID を平文で保存しないため SHA-256 hex に変換する。
+async function aiRequestHash(
+  featureKey: string,
+  requestId: string,
+): Promise<string> {
+  const bytes = new TextEncoder().encode(`${featureKey}:${requestId}`);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+// 安全な Request Log。Prompt / 画像 / 出力 / User ID / Item ID は渡さない。
+async function logAiRequest(params: {
+  // deno-lint-ignore no-explicit-any
+  service: any;
+  hash: string;
+  featureKey: string;
+  routeVersion: number | null;
+  mode: string;
+  model: AiModelRef | null;
+  attemptNo: number;
+  isFallback: boolean;
+  outcome: string;
+  errorCode: string | null;
+  latencyMs: number | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  creditConsumed: boolean;
+  creditRefunded: boolean;
+}): Promise<void> {
+  try {
+    const { error } = await params.service.rpc("record_ai_request_log", {
+      p_request_hash: params.hash,
+      p_feature_key: params.featureKey,
+      p_route_version: params.routeVersion,
+      p_mode: params.mode,
+      p_provider_key: params.model?.provider ?? null,
+      p_model_key: params.model?.model ?? null,
+      p_attempt_no: params.attemptNo,
+      p_is_fallback: params.isFallback,
+      p_outcome: params.outcome,
+      p_error_code: params.errorCode,
+      p_latency_ms: params.latencyMs,
+      p_input_tokens: params.inputTokens,
+      p_output_tokens: params.outputTokens,
+      p_credit_consumed: params.creditConsumed,
+      p_credit_refunded: params.creditRefunded,
+    });
+    if (error) {
+      console.error(`[ai-gateway] request log failed ` +
+        `feature=${params.featureKey} reason=${error.code ?? "unknown"}`);
+    }
+  } catch (_) {
+    // ログ失敗で本体処理を止めない。
+  }
+}
+
+// Gemini 応答から Token 使用量を取り出す（無ければ null のまま保存しない）。
+function usageTokens(
+  data: Record<string, unknown> | null,
+): { input: number | null; output: number | null } {
+  const usage = (data?.usageMetadata ?? null) as Record<string, unknown> | null;
+  if (!usage) return { input: null, output: null };
+  const input = Number(usage.promptTokenCount);
+  const output = Number(usage.candidatesTokenCount);
+  return {
+    input: Number.isFinite(input) ? input : null,
+    output: Number.isFinite(output) ? output : null,
+  };
+}
+
+// 固定文言（Flutter 側と一致させる。Provider / Model / HTTP Status は出さない）。
+const AI_TEMPORARILY_UNAVAILABLE = {
+  success: false,
+  code: "AI_TEMPORARILY_UNAVAILABLE",
+  message: "AI機能を一時的に利用できません。しばらくしてからもう一度お試しください。",
+};
 
 // ---- Taxonomy（Flutter 側 WardrobeTaxonomy / AppConstants と揃える）----
 const CATEGORIES = [
@@ -320,7 +546,6 @@ Deno.serve(async (req) => {
     return json({ error: "認証が必要です", code: "UNAUTHORIZED" }, 401);
   }
 
-  // 2) 入力検証（画像・キーはログに出さない）
   let body: {
     requestId?: string;
     imageBase64?: string;
@@ -333,6 +558,43 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch (_) { /* 下で 400 */ }
   const requestId = (body.requestId ?? "").trim();
+
+  const service = createClient(supabaseUrl, serviceKey);
+
+  // 2) Runtime Config（★ 画像を Provider へ送るより前）
+  //    取得できないときは Env へ無条件 Fallback せず一時停止エラーを返す。
+  const runtime = await loadAiRuntimeConfig(service, AI_FEATURE_KEY);
+  if (!runtime) {
+    return json(AI_TEMPORARILY_UNAVAILABLE, 503);
+  }
+  const aiHash = await aiRequestHash(
+    AI_FEATURE_KEY,
+    requestId || crypto.randomUUID(),
+  );
+
+  // 2.5) disabled 判定（★ 画像を Provider へ送らない・利用記録もしない）
+  if (runtime.mode === "disabled") {
+    await logAiRequest({
+      service,
+      hash: aiHash,
+      featureKey: AI_FEATURE_KEY,
+      routeVersion: runtime.routeVersion,
+      mode: runtime.mode,
+      model: null,
+      attemptNo: 1,
+      isFallback: false,
+      outcome: "disabled",
+      errorCode: "feature_disabled",
+      latencyMs: null,
+      inputTokens: null,
+      outputTokens: null,
+      creditConsumed: false,
+      creditRefunded: false,
+    });
+    return json(AI_TEMPORARILY_UNAVAILABLE, 503);
+  }
+
+  // 3) 入力検証（画像・キーはログに出さない）
   if (!requestId || requestId.length > 128) {
     return json(
       { success: false, code: "INVALID_REQUEST", error: "requestId が必要です" },
@@ -372,10 +634,9 @@ Deno.serve(async (req) => {
   const source =
     (body.context?.source ?? "wardrobe_item_form").toString().slice(0, 64);
 
-  // 3) plan と「現在の登録アイテム数」で上限判定（Hotfix）。
+  // 4) plan と「現在の登録アイテム数」で上限判定（Hotfix）。
   //    累計利用回数（feature_usage_logs）ではなく wardrobe_items の現在件数で判定するため、
   //    アイテムを削除して枠が空けば AI 入力補助を再度使える。
-  const service = createClient(supabaseUrl, serviceKey);
   const planStart = mark();
   const { data: userRow } = await service
     .from("users").select("plan").eq("id", userId).maybeSingle();
@@ -439,7 +700,7 @@ Deno.serve(async (req) => {
     }, 402);
   }
 
-  // 4) AI API 呼び出し「開始時」に利用記録（失敗でも費用が発生しうるため）
+  // 5) AI API 呼び出し「開始時」に利用記録（失敗でも費用が発生しうるため）
   const insertStart = mark();
   const { error: logErr } = await service.from("feature_usage_logs").insert({
     user_id: userId,
@@ -455,17 +716,35 @@ Deno.serve(async (req) => {
   }
   const usedNow = used + 1;
 
-  // 4.5) active トレンド取得（Phase 5.34B・失敗しても本体は止めない）
+  // 5.5) active トレンド取得（Phase 5.34B・失敗しても本体は止めない）
   const trends = await fetchActiveTrendKeywords({
     supabaseAdmin: service,
     feature: FEATURE,
   });
   const trendLabels = trends.map((t) => t.labelJa);
 
-  // 5) Gemini Vision（キー未設定はモック候補で応答）
-  const cfg = geminiConfig();
+  // 6) Provider 呼び出し（Model は Runtime Config。Primary → 必要時 Fallback）
+  //    image_tagging は image_input Capability を持つ Model のみ使う。
+  const endpoint = geminiEndpointConfig();
+  const promptText = "この服の登録候補を次のJSONのみで返してください。" +
+    "JSONのみ。Markdown、説明文、コードブロックは禁止。" +
+    "キーは必ずダブルクォート付き。 " +
+    `{"name":string|null,"category":${JSON.stringify(CATEGORIES)}のいずれか,` +
+    `"subCategory":categoryに対応する次の一覧から必ず選ぶ（該当なしはnull）` +
+    `${JSON.stringify(SUB_CATEGORIES)},` +
+    `"colors":${JSON.stringify(COLORS)}から選ぶ配列,` +
+    `"seasons":${JSON.stringify(SEASONS)}から選ぶ配列,` +
+    `"scenes":${JSON.stringify(SCENES)}から選ぶ配列,` +
+    '"memo":string|null,"trendTags":string[],' +
+    '"confidence":{"category":number,"subCategory":number,' +
+    '"color":number,"season":number,"scene":number},"warnings":string[]}' +
+    buildTrendPromptSection(trends);
+
   let ai: Record<string, unknown>;
-  if (!cfg.apiKey) {
+  let usedModelKey = "-";
+
+  // mock モード、または API キー未設定なら画像を Provider へ送らない。
+  if (runtime.mode === "mock" || !endpoint.apiKey) {
     ai = {
       name: "アイテム",
       category: "トップス",
@@ -474,109 +753,150 @@ Deno.serve(async (req) => {
       scenes: ["休日"],
       memo: "（モック候補）内容を確認して修正してください",
       confidence: { category: 0.5 },
-      warnings: ["GEMINI_API_KEY 未設定のためモック候補です"],
+      warnings: ["現在はモック候補です。内容を確認して修正してください"],
     };
+    usedModelKey = "mock";
+    await logAiRequest({
+      service,
+      hash: aiHash,
+      featureKey: AI_FEATURE_KEY,
+      routeVersion: runtime.routeVersion,
+      mode: "mock",
+      model: null,
+      attemptNo: 1,
+      isFallback: false,
+      outcome: "mock_success",
+      errorCode: null,
+      latencyMs: null,
+      inputTokens: null,
+      outputTokens: null,
+      creditConsumed: false,
+      creditRefunded: false,
+    });
   } else {
-    console.log(`[ai-provider] provider=gemini model=${cfg.model} ` +
-      `apiVersion=${cfg.apiVersion} feature=${FEATURE}`);
-    try {
-      // 4) Gemini 呼び出し直前〜直後で gemini_ms を正確に測る
+    const plan2 = planAiAttempts(runtime, "image_input");
+    if (plan2.length === 0) {
+      // image_input を持つ Model が無い Route では画像を送らない。
+      await logAiRequest({
+        service,
+        hash: aiHash,
+        featureKey: AI_FEATURE_KEY,
+        routeVersion: runtime.routeVersion,
+        mode: runtime.mode,
+        model: null,
+        attemptNo: 1,
+        isFallback: false,
+        outcome: "validation_error",
+        errorCode: "model_missing_image_input",
+        latencyMs: null,
+        inputTokens: null,
+        outputTokens: null,
+        creditConsumed: false,
+        creditRefunded: false,
+      });
+      logPerf("-", "route_unavailable");
+      return json(AI_TEMPORARILY_UNAVAILABLE, 503);
+    }
+
+    let resolved: Record<string, unknown> | null = null;
+    let lastError: AiAttemptError = new AiAttemptError("provider_error");
+
+    for (let i = 0; i < plan2.length; i++) {
+      const attempt = plan2[i];
+      const attemptNo = i + 1;
+      usedModelKey = attempt.model.model;
       const geminiStart = mark();
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/${cfg.apiVersion}/` +
-          `${cfg.modelPath}:generateContent?key=${cfg.apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-            contents: [{
-              role: "user",
-              parts: [
-                { inlineData: { mimeType, data: imageBase64 } },
-                {
-                  text: "この服の登録候補を次のJSONのみで返してください。" +
-                    "JSONのみ。Markdown、説明文、コードブロックは禁止。" +
-                    "キーは必ずダブルクォート付き。 " +
-                    `{"name":string|null,"category":${JSON.stringify(CATEGORIES)}のいずれか,` +
-                    `"subCategory":categoryに対応する次の一覧から必ず選ぶ（該当なしはnull）` +
-                    `${JSON.stringify(SUB_CATEGORIES)},` +
-                    `"colors":${JSON.stringify(COLORS)}から選ぶ配列,` +
-                    `"seasons":${JSON.stringify(SEASONS)}から選ぶ配列,` +
-                    `"scenes":${JSON.stringify(SCENES)}から選ぶ配列,` +
-                    '"memo":string|null,"trendTags":string[],' +
-                    '"confidence":{"category":number,"subCategory":number,' +
-                    '"color":number,"season":number,"scene":number},"warnings":string[]}' +
-                    buildTrendPromptSection(trends),
-                },
-              ],
-            }],
-            generationConfig: {
-              temperature: 0.2,
-              // 途中打ち切りによる Unterminated JSON を防ぐため余裕を持たせる
-              maxOutputTokens: 512,
-              responseMimeType: "application/json",
-              responseSchema: buildResponseSchema(trendLabels),
-            },
-          }),
-        },
-      );
-      // 応答ボディ読み取りまで含めて gemini_ms とする
-      const data = await res.json();
-      geminiMs = mark() - geminiStart;
-      if (!res.ok) {
-        const reason = providerReason(res.status);
-        console.error(`[ai-image-tagging] requestId=${requestId} ` +
-          `geminiStatus=${res.status} reason=${reason}`);
-        logPerf(cfg.model, "provider_error");
+      try {
+        const { json: parsed, tokens, parseMs: pm } = await callGeminiTagging({
+          endpoint,
+          model: attempt.model,
+          timeoutMs: runtime.timeoutMs,
+          mimeType,
+          imageBase64,
+          promptText,
+          trendLabels,
+        });
+        geminiMs = mark() - geminiStart;
+        parseMs = pm;
+        resolved = parsed;
+        await logAiRequest({
+          service,
+          hash: aiHash,
+          featureKey: AI_FEATURE_KEY,
+          routeVersion: runtime.routeVersion,
+          mode: runtime.mode,
+          model: attempt.model,
+          attemptNo,
+          isFallback: attempt.isFallback,
+          outcome: attempt.isFallback ? "fallback_success" : "success",
+          errorCode: null,
+          latencyMs: Math.round(geminiMs),
+          inputTokens: tokens.input,
+          outputTokens: tokens.output,
+          creditConsumed: false,
+          creditRefunded: false,
+        });
+        break;
+      } catch (e) {
+        geminiMs = mark() - geminiStart;
+        lastError = e instanceof AiAttemptError
+          ? e
+          : new AiAttemptError("internal_error");
+        await logAiRequest({
+          service,
+          hash: aiHash,
+          featureKey: AI_FEATURE_KEY,
+          routeVersion: runtime.routeVersion,
+          mode: runtime.mode,
+          model: attempt.model,
+          attemptNo,
+          isFallback: attempt.isFallback,
+          outcome: attempt.isFallback
+            ? "fallback_failed"
+            : (lastError.errorCode === "provider_timeout"
+              ? "timeout"
+              : (lastError.errorCode === "invalid_response"
+                ? "invalid_response"
+                : "provider_error")),
+          errorCode: lastError.errorCode,
+          latencyMs: Math.round(geminiMs),
+          inputTokens: null,
+          outputTokens: null,
+          creditConsumed: false,
+          creditRefunded: false,
+        });
+        // 401 / 403 などは Fallback せず即終了する（§8）。
+        if (!lastError.fallbackEligible) break;
+      }
+    }
+
+    if (!resolved) {
+      logPerf(usedModelKey, lastError.errorCode);
+      if (lastError.errorCode === "provider_timeout") {
         return json({
           success: false,
-          code: "AI_PROVIDER_ERROR",
-          message: "AIプロバイダーに接続できませんでした",
-          reason,
-        }, 502);
+          code: "AI_TIMEOUT",
+          message: "AI処理に時間がかかっています。もう一度お試しください。",
+        }, 504);
       }
-      const text: string =
-        data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-      // 耐性パース（フェンス除去・{...} 抽出）。失敗時のみ詳細ログ。
-      const parseStart = mark();
-      const parsed = extractJson(text);
-      parseMs = mark() - parseStart;
-      if (!parsed) {
-        // 画像 base64・API キー・個人情報は出さない
-        //（text はモデルの服候補出力のみ。先頭300文字だけプレビュー）
-        let parseError = "";
-        try {
-          JSON.parse(text);
-        } catch (pe) {
-          parseError = pe instanceof Error ? pe.message : String(pe);
-        }
-        console.error(`[ai-image-tagging] parse failed ` +
-          `requestId=${requestId} model=${cfg.model} ` +
-          `responseLength=${text.length} parseError=${parseError} ` +
-          `responsePreview=${JSON.stringify(text.slice(0, 300))}`);
-        logPerf(cfg.model, "invalid_response");
+      if (lastError.errorCode === "invalid_response" ||
+        lastError.errorCode === "empty_response") {
         return json({
           success: false,
           code: "AI_INVALID_RESPONSE",
           message: "画像の解析に失敗しました",
         }, 422);
       }
-      ai = parsed;
-    } catch (e) {
-      // 通信・応答読み取りの失敗（画像・キーは出さない）
-      console.error(`[ai-image-tagging] requestId=${requestId} call ` +
-        `error: ${e instanceof Error ? e.message : "unknown"}`);
-      logPerf(cfg.model, "call_error");
       return json({
         success: false,
-        code: "AI_INVALID_RESPONSE",
-        message: "画像の解析に失敗しました",
-      }, 422);
+        code: "AI_PROVIDER_ERROR",
+        message: "AI処理を完了できませんでした。時間をおいて再度お試しください。",
+      }, 502);
     }
+    ai = resolved;
   }
 
-  // 6) taxonomy へ一次正規化（Flutter 側でも最終防御する）
+  // 7) taxonomy へ一次正規化（Flutter 側でも最終防御する）
   const rawCategory = String(ai.category ?? "").trim();
   const category = CATEGORIES.includes(rawCategory) ? rawCategory : "その他";
   const colors = normList(ai.colors, COLORS, COLOR_ALIASES);
@@ -598,7 +918,7 @@ Deno.serve(async (req) => {
   console.log(`[ai-image-tagging] requestId=${requestId} mode=${mode} ` +
     `itemId=${itemId ?? "-"} ok ` +
     `category=${category} trendTags=${trendTags.length}`);
-  logPerf(cfg.model, "success");
+  logPerf(usedModelKey, "success");
 
   return json({
     success: true,
@@ -618,3 +938,93 @@ Deno.serve(async (req) => {
     usage: { used: usedNow, limit },
   });
 });
+
+// ---- Provider 呼び出し（Gemini Vision。Model は Runtime Config から渡される） ----
+// 画像 base64 / API キー / signed URL / AI 出力本文はログへ出さない。
+async function callGeminiTagging(params: {
+  endpoint: { apiKey: string; apiVersion: string };
+  model: AiModelRef;
+  timeoutMs: number;
+  mimeType: string;
+  imageBase64: string;
+  promptText: string;
+  trendLabels: string[];
+}): Promise<{
+  json: Record<string, unknown>;
+  tokens: { input: number | null; output: number | null };
+  parseMs: number;
+}> {
+  const { endpoint, model, timeoutMs } = params;
+  const modelPath = model.model.startsWith("models/")
+    ? model.model
+    : `models/${model.model}`;
+  console.log(`[ai-provider] provider=${model.provider} model=${model.model} ` +
+    `apiVersion=${endpoint.apiVersion} feature=image_tagging`);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://generativelanguage.googleapis.com/${endpoint.apiVersion}/` +
+        `${modelPath}:generateContent?key=${endpoint.apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+          contents: [{
+            role: "user",
+            parts: [
+              {
+                inlineData: {
+                  mimeType: params.mimeType,
+                  data: params.imageBase64,
+                },
+              },
+              { text: params.promptText },
+            ],
+          }],
+          generationConfig: {
+            temperature: 0.2,
+            // 途中打ち切りによる Unterminated JSON を防ぐため余裕を持たせる
+            maxOutputTokens: 512,
+            responseMimeType: "application/json",
+            responseSchema: buildResponseSchema(params.trendLabels),
+          },
+        }),
+      },
+    );
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") {
+      throw new AiAttemptError("provider_timeout");
+    }
+    throw new AiAttemptError("provider_5xx");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!res.ok) {
+    console.error(`[ai-image-tagging] provider failed model=${model.model} ` +
+      `errorCode=${providerErrorCode(res.status)}`);
+    throw new AiAttemptError(providerErrorCode(res.status));
+  }
+  const data = await res.json() as Record<string, unknown>;
+  const tokens = usageTokens(data);
+  // deno-lint-ignore no-explicit-any
+  const text: string =
+    (data as any)?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  if (!text) throw new AiAttemptError("empty_response");
+
+  const parseStart = performance.now();
+  const parsed = extractJson(text);
+  const parseMs = performance.now() - parseStart;
+  if (!parsed) {
+    // 画像 base64・API キー・AI 出力本文は出さない（長さのみ）。
+    console.error(`[ai-image-tagging] parse failed model=${model.model} ` +
+      `responseLength=${text.length}`);
+    throw new AiAttemptError("invalid_response");
+  }
+  return { json: parsed, tokens, parseMs };
+}

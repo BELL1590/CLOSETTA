@@ -392,8 +392,19 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen> {
       _showSnack('画像から候補を入力しました。内容を確認してください。');
     } on ImageTaggingItemNotOwnedError catch (e) {
       _showSnack(e.message);
+    } on AiTemporarilyUnavailableError {
+      // AI 停止中（Phase OPS-6）。**登録上限とは別扱い**にする。
+      // 画像は送信していない。手入力での登録・編集はそのまま続けられる。
+      debugPrint('[image-tagging-ui] AI一時停止');
+      _showSnack(
+          '${AiUserMessages.temporarilyUnavailable}\n手入力での登録は引き続きご利用いただけます。');
     } on ImageTaggingLimitReachedError catch (e) {
       _showSnack(e.message);
+    } on AiTimeoutError {
+      _showSnack(AiUserMessages.timeout);
+    } on AiProviderError {
+      // Provider / Model / HTTP ステータスは表示しない（固定文言のみ）。
+      _showSnack(AiUserMessages.providerError);
     } catch (e) {
       debugPrint('[image-tagging-ui] 解析失敗 type=${e.runtimeType}');
       _showSnack('画像の解析に失敗しました。手入力で登録できます。');

@@ -25,7 +25,12 @@ import '../widgets/ai_outfit_result_card.dart';
 enum AiOutfitErrorKind {
   notEnoughItems,
   insufficientCredit,
+
+  /// AI 一時停止（Kill Switch / Runtime Config 取得失敗・Phase OPS-6）。
+  /// **クレジット不足とは別扱い**にする（Paywall へ誘導しない）。
+  temporarilyUnavailable,
   provider,
+  timeout,
   invalidResponse,
   unexpected,
 }
@@ -147,14 +152,27 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
       if (mounted) {
         setState(() => _errorKind = AiOutfitErrorKind.notEnoughItems);
       }
+    } on AiTemporarilyUnavailableError catch (e) {
+      // AI 停止中。**消費されていないので残高を減らさない**。
+      // クレジット不足として扱わず、Paywall へも誘導しない（Phase OPS-6）。
+      debugPrint('[ai-outfit-ui] AI一時停止 type=${e.runtimeType}');
+      if (mounted) {
+        setState(() => _errorKind = AiOutfitErrorKind.temporarilyUnavailable);
+      }
     } on InsufficientCreditError catch (e) {
       // 残高不足（消費されていない）。
       debugPrint('[ai-outfit-ui] クレジット不足 type=${e.runtimeType}');
       if (mounted) {
         setState(() => _errorKind = AiOutfitErrorKind.insufficientCredit);
       }
+    } on AiTimeoutError catch (e) {
+      // タイムアウト。サーバー側で返却済み → 残高表示を更新。
+      debugPrint('[ai-outfit-ui] AIタイムアウト（返却済み） type=${e.runtimeType}');
+      invalidateAiCreditState(container);
+      if (mounted) setState(() => _errorKind = AiOutfitErrorKind.timeout);
     } on AiProviderError catch (e) {
       // プロバイダー障害。サーバー側で返却済み → 残高表示を更新。
+      // reason は **debugPrint のみ**。UI には Provider / Model / Status を出さない。
       debugPrint('[ai-outfit-ui] AIプロバイダーエラー（返却済み） '
           'type=${e.runtimeType} reason=${e.reason} scene=$_scene');
       invalidateAiCreditState(container);
@@ -589,9 +607,19 @@ class _AiOutfitScreenState extends ConsumerState<AiOutfitScreen> {
           'AIコーデの残り回数がありません',
           '時間をおいて、もう一度お試しください。'
         ),
+      // AI 停止中。**残り回数がない、とは言わない**（消費していないため）。
+      AiOutfitErrorKind.temporarilyUnavailable => (
+          'AI機能を一時的に利用できません',
+          '${AiUserMessages.temporarilyUnavailable}\n'
+              'アイテムの登録・編集・着用記録はそのままご利用いただけます。'
+        ),
       AiOutfitErrorKind.provider => (
-          'AIに接続できませんでした',
-          'AIクレジットは返却されています。時間をおいてもう一度お試しください。'
+          'コーデを作成できませんでした',
+          '${AiUserMessages.providerError}\nAIクレジットは返却されています。'
+        ),
+      AiOutfitErrorKind.timeout => (
+          'AI処理に時間がかかっています',
+          '${AiUserMessages.timeout}\nAIクレジットは返却されています。'
         ),
       AiOutfitErrorKind.invalidResponse => (
           'コーデを作成できませんでした',

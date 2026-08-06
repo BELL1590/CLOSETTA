@@ -92,11 +92,13 @@ Limit・allowlist・dryRun）はコード変更なしで維持されている。
 
 | 項目 | 現在のファイル | 内容 | 分類 | Phase |
 | --- | --- | --- | --- | --- |
-| Provider 設定 | Supabase Secrets（`GEMINI_API_KEY` / `GEMINI_MODEL` / `GEMINI_API_VERSION`） | **DB テーブルではない** | **existing_reusable** | — |
-| `ai-provider-health` | `supabase/functions/ai-provider-health/index.ts` | 状態のみ返す。キー値は返さない | **existing_reusable** | — |
+| API Key | Supabase Edge Secrets（`GEMINI_API_KEY`） | **正本は Secrets のまま。DB へ移していない** | **existing_reusable** | — |
+| Model 選択 | ~~Env（`GEMINI_MODEL` 等）~~ → `ai_feature_routes` | **OPS-6 で Runtime Config へ移行**。Env に残るのは `GEMINI_API_VERSION` のみ | **modified** | OPS-6 |
+| `ai-provider-health` | `supabase/functions/ai-provider-health/index.ts` | **OPS-6 で拡張**。body は `{featureKey, checkType}` のみ。Model は DB から解決 | **modified** | OPS-6 |
 | ~~`ai_provider_admin_screen.dart`~~ | `lib/features/settings/screens/` | 状態表示のみだった | **OPS-MIGRATE-ADMIN で削除**。`ai-provider-health` は残し `ai.read` + AAL2 必須へ | 削除済み |
-| Ops からの Provider 変更 | — | — | **future_phase**。`ai.read` / `ai.route.write` のみ定義 | 後続 |
-| AI キーのブラウザ露出 | — | Ops は Secrets を読まない | 対策済み | — |
+| Ops からの Model / Mode 変更 | `ops/src/features/ai/` | **OPS-6 で実装**。Kill Switch / ルーティング変更 / Rollback / Health / Model カタログ | **実装済み** | OPS-6 |
+| Ops からの Secret 変更 | — | **作らない**。入力欄も API も存在しない | 対象外 | — |
+| AI キーのブラウザ露出 | — | Ops は Secrets を読まない。Runtime Config も Secret を返さない | 対策済み | — |
 
 ---
 
@@ -172,7 +174,7 @@ Ops はいずれにも書き込まない。
 | 通知センター（OPS-NOTIFY） | Route `/notifications`、`notification.read` / `preview` / `send` |
 | ~~Incident（OPS-4）~~ | **実装済み**。`0034_ops_incident_status.sql` + Ops `/incidents` + 公開 Snapshot + Flutter サービス状況・告知バナー。**本番適用・Edge Deploy・Cron・実端末確認は未実施** |
 | ~~課金・返金（OPS-5）~~ | **実装済み**。`0035_ops_billing_revenuecat.sql` + Ops `/billing` + Webhook 再処理修正 + 返金申請ワークフロー。**本番適用・Edge Deploy・Sandbox 購入・実返金は未実施。返金実行は未実装** |
-| AI Gateway | Route `/ai`、`ai.read` / `ai.route.write` |
+| ~~AI Gateway（OPS-6）~~ | **実装済み**。`0036_ops_ai_gateway.sql` + Ops `/ai` + Runtime Config + Kill Switch + Fallback + Model カタログ + Health + 品質/コスト監視。**本番適用・Edge Deploy・Cron 設定・Gemini 実 API での Health / Smoke Test・実 AI ルーティング切り替えは未実施** |
 | リリース管理 | Route `/releases`、`release.read` / `release.write` |
 | 管理者管理 UI | Route `/settings`、`admin.manage` |
 

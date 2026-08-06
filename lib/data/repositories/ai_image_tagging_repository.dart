@@ -87,10 +87,19 @@ class AiImageTaggingRepository {
   }
 
   /// ai-image-tagging のエラーコード/HTTPステータスを専用例外へ変換。
+  ///
+  /// Phase OPS-6:
+  /// - `AI_TEMPORARILY_UNAVAILABLE` / 503 は **登録上限と区別する**。
+  ///   `LimitReachedError` を継承しないので Paywall へ誘導されない。
+  /// - AI 系の文言はサーバー応答をそのまま使わず、固定文言へ寄せる。
   @visibleForTesting
   static Object mapTaggingError(
       String? code, Map<String, dynamic> map, int? status) {
     final message = (map['message'] ?? map['error'])?.toString();
+    // AI 停止中（Kill Switch / Runtime Config 取得失敗）。画像は送信していない。
+    if (code == 'AI_TEMPORARILY_UNAVAILABLE' || status == 503) {
+      return const AiTemporarilyUnavailableError();
+    }
     if (code == 'IMAGE_TAGGING_ITEM_NOT_OWNED' || status == 403) {
       return ImageTaggingItemNotOwnedError(message ?? 'このアイテムを編集できません。');
     }
@@ -107,9 +116,13 @@ class AiImageTaggingRepository {
       return UnsupportedImageTypeError(
           message ?? '対応していない画像形式です（jpeg/png/webp）');
     }
+    if (code == 'AI_TIMEOUT' || status == 504) {
+      return const AiTimeoutError();
+    }
     if (code == 'AI_PROVIDER_ERROR' || status == 502) {
+      // message はサーバーの固定文言。reason はログ専用で UI へ出さない。
       return AiProviderError(
-        message ?? 'AIプロバイダーに接続できませんでした',
+        AiUserMessages.providerError,
         map['reason']?.toString(),
       );
     }

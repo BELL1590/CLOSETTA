@@ -92,10 +92,20 @@ class AiRepository {
   }
 
   /// ai-outfit のエラーコード/HTTPステータスを専用例外に変換する。
+  ///
+  /// Phase OPS-6:
+  /// - `AI_TEMPORARILY_UNAVAILABLE` / 503 は **クレジット不足と区別する**。
+  ///   `LimitReachedError` を継承しないので Paywall へ誘導されない。
+  /// - AI 系の文言はサーバー応答をそのまま使わず、固定文言へ寄せる。
+  ///   Provider 名・Model 名・HTTP ステータスを UI へ出さないため。
   @visibleForTesting
   static Object mapOutfitError(
       String? code, Map<String, dynamic> map, int? status) {
     final message = (map['message'] ?? map['error'])?.toString();
+    // AI 停止中（Kill Switch / Runtime Config 取得失敗）。消費していない。
+    if (code == 'AI_TEMPORARILY_UNAVAILABLE' || status == 503) {
+      return const AiTemporarilyUnavailableError();
+    }
     if (code == 'ITEM_NOT_ENOUGH' ||
         (status == 400 && code != 'VALIDATION_ERROR')) {
       final req =
@@ -108,10 +118,14 @@ class AiRepository {
     if (code == 'INSUFFICIENT_CREDIT' || status == 402) {
       return InsufficientCreditError(message ?? 'AIクレジットが不足しています');
     }
+    if (code == 'AI_TIMEOUT' || status == 504) {
+      return const AiTimeoutError();
+    }
     // プロバイダー障害（モデル404等）は AI_INVALID_RESPONSE と区別する（5.31.3）
     if (code == 'AI_PROVIDER_ERROR' || status == 502) {
+      // message はサーバーの固定文言。reason はログ専用で UI へ出さない。
       return AiProviderError(
-        message ?? 'AIプロバイダーに接続できませんでした',
+        AiUserMessages.providerError,
         map['reason']?.toString(),
       );
     }

@@ -124,6 +124,31 @@ const RefundDetailPage = lazy(() =>
     default: m.RefundDetailPage,
   })),
 );
+const AiOverviewPage = lazy(() =>
+  import('../features/ai/AiOverviewPage').then((m) => ({
+    default: m.AiOverviewPage,
+  })),
+);
+const AiFeaturePage = lazy(() =>
+  import('../features/ai/AiFeaturePage').then((m) => ({
+    default: m.AiFeaturePage,
+  })),
+);
+const AiModelsPage = lazy(() =>
+  import('../features/ai/AiModelsPage').then((m) => ({
+    default: m.AiModelsPage,
+  })),
+);
+const AiHealthPage = lazy(() =>
+  import('../features/ai/AiHealthPage').then((m) => ({
+    default: m.AiHealthPage,
+  })),
+);
+const AiHistoryPage = lazy(() =>
+  import('../features/ai/AiHistoryPage').then((m) => ({
+    default: m.AiHistoryPage,
+  })),
+);
 
 function Lazy({ children }: { children: React.ReactNode }) {
   return (
@@ -150,13 +175,6 @@ type FuturePage = {
 /// 後続 Phase 用 Route。Permission は既に定義済みだが、Role へ割り当てて
 /// いない権限もあるため、権限が無ければ /unauthorized になる。
 const FUTURE_PAGES: readonly FuturePage[] = [
-  {
-    path: '/ai',
-    title: 'AI Gateway',
-    phase: '後続 Phase',
-    permission: 'ai.read',
-    description: 'AI Provider のルーティングと利用状況を扱う予定です。',
-  },
   {
     path: '/releases',
     title: 'リリース管理',
@@ -454,6 +472,64 @@ export function AppRoutes() {
             <RouteGuard permission="billing.read">
               <Lazy>
                 <BillingCustomerPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+
+        {/* AI Gateway（OPS-6）。
+            閲覧は ai.read、Kill Switch / ルーティング変更は ai.route.write、
+            Health 実行は ai.health.run、単価更新は ai.cost.write。
+            UI Guard は補助で、最終判定は RLS / security definer RPC が行う。
+            静的パス（/ai/models・/ai/health・/ai/history）を
+            動的パス（/ai/features/:featureKey）より先に置く。
+            **API Key / Endpoint を扱う Route は用意しない。** */}
+        <Route
+          path="/ai"
+          element={
+            <RouteGuard permission="ai.read">
+              <Lazy>
+                <AiOverviewPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/ai/models"
+          element={
+            <RouteGuard permission="ai.read">
+              <Lazy>
+                <AiModelsPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/ai/health"
+          element={
+            <RouteGuard permission="ai.read">
+              <Lazy>
+                <AiHealthPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/ai/history"
+          element={
+            <RouteGuard permission="ai.read">
+              <Lazy>
+                <AiHistoryPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/ai/features/:featureKey"
+          element={
+            <RouteGuard permission="ai.read">
+              <Lazy>
+                <AiFeaturePage />
               </Lazy>
             </RouteGuard>
           }

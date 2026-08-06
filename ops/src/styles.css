@@ -1070,3 +1070,46 @@ textarea[aria-invalid='true'] {
   border-color: var(--danger);
   color: #7a1a15;
 }
+
+/* AI Gateway（OPS-6）。色だけで意味を表さず、必ずラベル文字を添えて使う。 */
+.badge-ai-enabled {
+  background: #eef6f1;
+  border-color: #2f6b46;
+  color: #24543a;
+}
+
+.badge-ai-mock {
+  background: #eef2f8;
+  border-color: #3a5a86;
+  color: #2b4467;
+}
+
+.badge-ai-disabled {
+  background: #fdf0ef;
+  border-color: var(--danger);
+  color: #7a1a15;
+}
+
+.badge-ai-unverified,
+.badge-ai-deprecated {
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.badge-ai-candidate {
+  background: #fdf6e8;
+  border-color: #c08a1e;
+  color: var(--warn);
+}
+
+.badge-ai-active {
+  background: #eef6f1;
+  border-color: #2f6b46;
+  color: #24543a;
+}
+
+.badge-ai-blocked {
+  background: #fdf0ef;
+  border-color: var(--danger);
+  color: #7a1a15;
+}

@@ -89,14 +89,24 @@ class _TodaySuggestionCardState extends ConsumerState<TodaySuggestionCard> {
       container.read(homeSuggestionProvider.notifier).state = result;
     } on NotEnoughItemsError {
       if (mounted) _snack(messenger, 'AIコーデを作るには、もう少しアイテム登録が必要です。');
+    } on AiTemporarilyUnavailableError {
+      // AI 停止中。**消費していないので残高を更新しない**。
+      // クレジット不足とは別の固定文言を出す（Phase OPS-6）。
+      if (mounted) _snack(messenger, AiUserMessages.temporarilyUnavailable);
     } on InsufficientCreditError {
       if (mounted) {
         _snack(messenger, 'AIクレジットが不足しています。時間をおいてもう一度お試しください。');
       }
-    } on AiProviderError {
+    } on AiTimeoutError {
       invalidateAiCreditState(container);
       if (mounted) {
-        _snack(messenger, 'AIプロバイダーに接続できませんでした。\nAIクレジットは返却されました。');
+        _snack(messenger, '${AiUserMessages.timeout}\nAIクレジットは返却されました。');
+      }
+    } on AiProviderError {
+      // Provider / Model / HTTP ステータスは表示しない（固定文言のみ）。
+      invalidateAiCreditState(container);
+      if (mounted) {
+        _snack(messenger, '${AiUserMessages.providerError}\nAIクレジットは返却されました。');
       }
     } on AiInvalidResponseError {
       invalidateAiCreditState(container);

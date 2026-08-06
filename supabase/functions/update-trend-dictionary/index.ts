@@ -40,22 +40,255 @@ const TREND_TYPES = [
 const SEASONS = ["spring", "summer", "autumn", "winter", "all"];
 const GENDERS = ["all", "women", "men", "unisex"];
 
-// モデル優先順位（research は検索向き・normalize は軽量でよい）
-function researchModel(): string {
-  return Deno.env.get("GEMINI_TREND_RESEARCH_MODEL") ??
-    Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
-}
-function normalizeModel(): string {
-  return Deno.env.get("GEMINI_TREND_NORMALIZE_MODEL") ??
-    Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash-lite";
+// Model は Phase OPS-6 で Runtime Config（DB）から解決する。
+// Env には API バージョンだけ残す（API キーは Edge Secret のまま）。
+function geminiApiVersion(): string {
+  return Deno.env.get("GEMINI_API_VERSION") ?? "v1beta";
 }
 
 function geminiUrl(model: string, apiKey: string): string {
-  const ver = Deno.env.get("GEMINI_API_VERSION") ?? "v1beta";
+  const ver = geminiApiVersion();
   const path = model.startsWith("models/") ? model : `models/${model}`;
   return `https://generativelanguage.googleapis.com/${ver}/${path}` +
     `:generateContent?key=${apiKey}`;
 }
+
+// =============================================================
+// AI Gateway 共通ブロック（Phase OPS-6）
+//
+// ※ Dashboard 単一ファイル Deploy 前提のため、ai-image-tagging /
+//    update-trend-dictionary / ai-provider-health にも同一仕様の実装がある。
+//    仕様変更時は 4 ファイルを同期すること。
+//
+// 保存しないもの: Prompt / 画像 / AI 出力 / User ID / Item ID / API Key / JWT。
+// =============================================================
+const AI_FEATURE_KEY = "trend_dictionary_update";
+
+interface AiModelRef {
+  provider: string;
+  model: string;
+  capabilities: string[];
+}
+
+interface AiRuntimeConfig {
+  featureKey: string;
+  mode: "enabled" | "mock" | "disabled";
+  primary: AiModelRef | null;
+  fallback: {
+    enabled: boolean;
+    provider: string | null;
+    model: string | null;
+    capabilities: string[];
+  };
+  timeoutMs: number;
+  maxProviderAttempts: number;
+  routeVersion: number | null;
+}
+
+function capabilityList(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.map((c) => String(c)) : [];
+}
+
+// Fallback 対象の失敗コード（§8）。
+// 401 / 403 / Auth / 入力 Validation / Credit / DB Error は対象外。
+const FALLBACK_ELIGIBLE_CODES = new Set([
+  "provider_429",
+  "provider_5xx",
+  "provider_timeout",
+  "model_not_found",
+  "empty_response",
+  "invalid_response",
+]);
+
+// Attempt 単位の失敗。errorCode は Request Log の許可書式に合わせる。
+class AiAttemptError extends Error {
+  readonly errorCode: string;
+  constructor(errorCode: string) {
+    super(errorCode);
+    this.errorCode = errorCode;
+  }
+
+  get fallbackEligible(): boolean {
+    return FALLBACK_ELIGIBLE_CODES.has(this.errorCode);
+  }
+}
+
+function providerErrorCode(status: number): string {
+  if (status === 401) return "provider_401";
+  if (status === 403) return "provider_403";
+  if (status === 404) return "model_not_found";
+  if (status === 429) return "provider_429";
+  if (status >= 500) return "provider_5xx";
+  return "provider_4xx";
+}
+
+// Runtime Config を取得する。失敗時は null（Env へ Fallback しない）。
+// deno-lint-ignore no-explicit-any
+async function loadAiRuntimeConfig(
+  service: any,
+  featureKey: string,
+): Promise<AiRuntimeConfig | null> {
+  try {
+    const { data, error } = await service.rpc("get_ai_runtime_config", {
+      p_feature_key: featureKey,
+    });
+    if (error || !data) {
+      console.error(`[ai-gateway] runtime config unavailable ` +
+        `feature=${featureKey} reason=${error?.code ?? "empty"}`);
+      return null;
+    }
+    const raw = data as Record<string, unknown>;
+    const mode = String(raw.mode ?? "");
+    if (mode !== "enabled" && mode !== "mock" && mode !== "disabled") {
+      console.error(`[ai-gateway] unknown mode feature=${featureKey}`);
+      return null;
+    }
+    const primaryRaw = (raw.primary ?? null) as Record<string, unknown> | null;
+    const fallbackRaw = (raw.fallback ?? {}) as Record<string, unknown>;
+    const attempts = Number(raw.maxProviderAttempts ?? 1);
+    return {
+      featureKey: String(raw.featureKey ?? featureKey),
+      mode,
+      primary: primaryRaw
+        ? {
+          provider: String(primaryRaw.provider ?? ""),
+          model: String(primaryRaw.model ?? ""),
+          capabilities: capabilityList(primaryRaw.capabilities),
+        }
+        : null,
+      fallback: {
+        enabled: fallbackRaw.enabled === true,
+        provider: fallbackRaw.provider == null
+          ? null
+          : String(fallbackRaw.provider),
+        model: fallbackRaw.model == null ? null : String(fallbackRaw.model),
+        capabilities: capabilityList(fallbackRaw.capabilities),
+      },
+      timeoutMs: Math.min(60000, Math.max(3000, Number(raw.timeoutMs ?? 15000))),
+      // Provider Call は最大 2 回（§8）。
+      maxProviderAttempts: Math.min(2, Math.max(1, attempts)),
+      routeVersion: raw.routeVersion == null ? null : Number(raw.routeVersion),
+    };
+  } catch (e) {
+    console.error(`[ai-gateway] runtime config error feature=${featureKey} ` +
+      `reason=${e instanceof Error ? e.name : "unknown"}`);
+    return null;
+  }
+}
+
+// Primary → Fallback の Attempt 計画（合計 2 回まで）。
+// requiredCapability を指定すると、その Capability を持たない Model は外す
+// （image_tagging の image_input など）。
+function planAiAttempts(
+  runtime: AiRuntimeConfig,
+  requiredCapability?: string,
+): { model: AiModelRef; isFallback: boolean }[] {
+  const usable = (m: AiModelRef): boolean =>
+    m.model.length > 0 &&
+    (!requiredCapability || m.capabilities.includes(requiredCapability));
+
+  const plan: { model: AiModelRef; isFallback: boolean }[] = [];
+  if (runtime.primary && usable(runtime.primary)) {
+    plan.push({ model: runtime.primary, isFallback: false });
+  }
+  if (
+    plan.length > 0 &&
+    runtime.maxProviderAttempts >= 2 &&
+    runtime.fallback.enabled &&
+    runtime.fallback.provider &&
+    runtime.fallback.model &&
+    runtime.fallback.model !== runtime.primary?.model
+  ) {
+    const fallbackModel: AiModelRef = {
+      provider: runtime.fallback.provider,
+      model: runtime.fallback.model,
+      capabilities: runtime.fallback.capabilities,
+    };
+    if (usable(fallbackModel)) {
+      plan.push({ model: fallbackModel, isFallback: true });
+    }
+  }
+  return plan.slice(0, 2);
+}
+
+// Request ID を平文で保存しないため SHA-256 hex に変換する。
+async function aiRequestHash(
+  featureKey: string,
+  requestId: string,
+): Promise<string> {
+  const bytes = new TextEncoder().encode(`${featureKey}:${requestId}`);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+// 安全な Request Log。Prompt / 画像 / 出力 / User ID / Item ID は渡さない。
+async function logAiRequest(params: {
+  // deno-lint-ignore no-explicit-any
+  service: any;
+  hash: string;
+  featureKey: string;
+  routeVersion: number | null;
+  mode: string;
+  model: AiModelRef | null;
+  attemptNo: number;
+  isFallback: boolean;
+  outcome: string;
+  errorCode: string | null;
+  latencyMs: number | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  creditConsumed: boolean;
+  creditRefunded: boolean;
+}): Promise<void> {
+  try {
+    const { error } = await params.service.rpc("record_ai_request_log", {
+      p_request_hash: params.hash,
+      p_feature_key: params.featureKey,
+      p_route_version: params.routeVersion,
+      p_mode: params.mode,
+      p_provider_key: params.model?.provider ?? null,
+      p_model_key: params.model?.model ?? null,
+      p_attempt_no: params.attemptNo,
+      p_is_fallback: params.isFallback,
+      p_outcome: params.outcome,
+      p_error_code: params.errorCode,
+      p_latency_ms: params.latencyMs,
+      p_input_tokens: params.inputTokens,
+      p_output_tokens: params.outputTokens,
+      p_credit_consumed: params.creditConsumed,
+      p_credit_refunded: params.creditRefunded,
+    });
+    if (error) {
+      console.error(`[ai-gateway] request log failed ` +
+        `feature=${params.featureKey} reason=${error.code ?? "unknown"}`);
+    }
+  } catch (_) {
+    // ログ失敗で本体処理を止めない。
+  }
+}
+
+// Gemini 応答から Token 使用量を取り出す（無ければ null のまま保存しない）。
+function usageTokens(
+  data: Record<string, unknown> | null,
+): { input: number | null; output: number | null } {
+  const usage = (data?.usageMetadata ?? null) as Record<string, unknown> | null;
+  if (!usage) return { input: null, output: null };
+  const input = Number(usage.promptTokenCount);
+  const output = Number(usage.candidatesTokenCount);
+  return {
+    input: Number.isFinite(input) ? input : null,
+    output: Number.isFinite(output) ? output : null,
+  };
+}
+
+// 固定文言（Flutter 側と一致させる。Provider / Model / HTTP Status は出さない）。
+const AI_TEMPORARILY_UNAVAILABLE = {
+  success: false,
+  code: "AI_TEMPORARILY_UNAVAILABLE",
+  message: "AI機能を一時的に利用できません。しばらくしてからもう一度お試しください。",
+};
 
 // Gemini 応答テキストから JSON を取り出す（ai-image-tagging 等と同一仕様）。
 function extractJson(raw: string): Record<string, unknown> | null {
@@ -187,13 +420,6 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const geminiKey = Deno.env.get("GEMINI_API_KEY") ?? "";
-  if (!geminiKey) {
-    return json({
-      success: false,
-      code: "TREND_RESEARCH_FAILED",
-      message: "GEMINI_API_KEY が未設定です",
-    }, 502);
-  }
   const service = createClient(supabaseUrl, serviceKey);
 
   // ---- 入力（省略時は現在年月・現在季節・limit 20）----
@@ -225,6 +451,116 @@ Deno.serve(async (req) => {
   console.log(`[trend-auto-update] requestId=${requestId} start ` +
     `period=${period} locale=${locale} mode=${mode} dryRun=${dryRun}`);
 
+  // ---- Runtime Config（★ Provider 呼び出しより前）----
+  // 取得できないときは Env へ無条件 Fallback せず一時停止エラーを返す（§6）。
+  const runtime = await loadAiRuntimeConfig(service, AI_FEATURE_KEY);
+  if (!runtime) {
+    return json(AI_TEMPORARILY_UNAVAILABLE, 503);
+  }
+  const aiHash = await aiRequestHash(AI_FEATURE_KEY, requestId);
+
+  // ---- disabled 判定（Provider を呼ばない・辞書へ一切書かない）----
+  // 既存の trend_keywords は削除も status 変更もしない。
+  if (runtime.mode === "disabled") {
+    await logAiRequest({
+      service,
+      hash: aiHash,
+      featureKey: AI_FEATURE_KEY,
+      routeVersion: runtime.routeVersion,
+      mode: runtime.mode,
+      model: null,
+      attemptNo: 1,
+      isFallback: false,
+      outcome: "disabled",
+      errorCode: "feature_disabled",
+      latencyMs: null,
+      inputTokens: null,
+      outputTokens: null,
+      creditConsumed: false,
+      creditRefunded: false,
+    });
+    await service.from("trend_update_runs").insert({
+      source: "gemini_google_search",
+      locale,
+      target_region: targetRegion,
+      period_yyyymm: period,
+      mode: dryRun ? "dry_run" : "candidate_only",
+      status: "blocked",
+      error_message: "ai_feature_disabled",
+      finished_at: new Date().toISOString(),
+    });
+    console.log(`[trend-auto-update] requestId=${requestId} blocked ` +
+      `reason=ai_feature_disabled`);
+    return json({
+      success: false,
+      code: "AI_TEMPORARILY_UNAVAILABLE",
+      message: "AI機能を一時的に利用できません。しばらくしてからもう一度お試しください。",
+      status: "blocked",
+    }, 503);
+  }
+
+  // ---- Model 解決（research は grounding Capability 必須）----
+  // research: Primary（grounding 必須）
+  // normalize: Fallback があればそれを使い、無ければ Primary
+  // Provider Call は research 1 回 + normalize 1 回 = 合計 2 回まで。
+  const researchAttempts = planAiAttempts(runtime, "grounding");
+  if (researchAttempts.length === 0) {
+    await logAiRequest({
+      service,
+      hash: aiHash,
+      featureKey: AI_FEATURE_KEY,
+      routeVersion: runtime.routeVersion,
+      mode: runtime.mode,
+      model: null,
+      attemptNo: 1,
+      isFallback: false,
+      outcome: "validation_error",
+      errorCode: "model_missing_grounding",
+      latencyMs: null,
+      inputTokens: null,
+      outputTokens: null,
+      creditConsumed: false,
+      creditRefunded: false,
+    });
+    await service.from("trend_update_runs").insert({
+      source: "gemini_google_search",
+      locale,
+      target_region: targetRegion,
+      period_yyyymm: period,
+      mode: dryRun ? "dry_run" : "candidate_only",
+      status: "skipped",
+      error_message: "model_missing_grounding",
+      finished_at: new Date().toISOString(),
+    });
+    console.error(`[trend-auto-update] requestId=${requestId} skipped ` +
+      `reason=model_missing_grounding`);
+    return json(AI_TEMPORARILY_UNAVAILABLE, 503);
+  }
+  const researchModelRef = researchAttempts[0].model;
+  const normalizeAttempts = planAiAttempts(runtime);
+  const normalizeModelRef = normalizeAttempts.length > 1
+    ? normalizeAttempts[1].model
+    : researchModelRef;
+
+  // API キーは Edge Secret が正本。未設定なら Provider を呼ばない。
+  if (!geminiKey) {
+    await service.from("trend_update_runs").insert({
+      source: "gemini_google_search",
+      locale,
+      target_region: targetRegion,
+      period_yyyymm: period,
+      mode: dryRun ? "dry_run" : "candidate_only",
+      status: "skipped",
+      error_message: "gemini_api_key_missing",
+      finished_at: new Date().toISOString(),
+    });
+    return json({
+      success: false,
+      code: "TREND_RESEARCH_FAILED",
+      message: "トレンド候補の取得に失敗しました",
+    }, 502);
+  }
+
   // ---- 実行履歴 run を作成（dryRun も status='dry_run' で履歴を残す）----
   const { data: runRow, error: runErr } = await service
     .from("trend_update_runs")
@@ -235,8 +571,8 @@ Deno.serve(async (req) => {
       period_yyyymm: period,
       mode: dryRun ? "dry_run" : "candidate_only",
       status: "running",
-      model_research: researchModel(),
-      model_normalize: normalizeModel(),
+      model_research: researchModelRef.model,
+      model_normalize: normalizeModelRef.model,
     })
     .select("id")
     .single();
@@ -261,14 +597,18 @@ Deno.serve(async (req) => {
   };
 
   // ---- Step 1: research（Google Search Grounding・自由テキスト）----
+  // Provider Call 1 回目。Grounding は Capability で強制済み。
   let researchText = "";
   {
-    const model = researchModel();
+    const model = researchModelRef.model;
     const sw = performance.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), runtime.timeoutMs);
     try {
       const res = await fetch(geminiUrl(model, geminiKey), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           contents: [{
             role: "user",
@@ -297,35 +637,95 @@ Deno.serve(async (req) => {
         }),
       });
       if (!res.ok) {
-        return await failRun("research", "TREND_RESEARCH_FAILED",
-          `gemini_http_${res.status}`);
+        const code = providerErrorCode(res.status);
+        await logAiRequest({
+          service,
+          hash: aiHash,
+          featureKey: AI_FEATURE_KEY,
+          routeVersion: runtime.routeVersion,
+          mode: runtime.mode,
+          model: researchModelRef,
+          attemptNo: 1,
+          isFallback: false,
+          outcome: "provider_error",
+          errorCode: code,
+          latencyMs: Math.round(performance.now() - sw),
+          inputTokens: null,
+          outputTokens: null,
+          creditConsumed: false,
+          creditRefunded: false,
+        });
+        return await failRun("research", "TREND_RESEARCH_FAILED", code);
       }
       const data = await res.json();
+      const tokens = usageTokens(data as Record<string, unknown>);
       const parts: unknown[] = data?.candidates?.[0]?.content?.parts ?? [];
       researchText = parts
         .map((p) => String((p as Record<string, unknown>).text ?? ""))
         .join("\n").trim();
+      await logAiRequest({
+        service,
+        hash: aiHash,
+        featureKey: AI_FEATURE_KEY,
+        routeVersion: runtime.routeVersion,
+        mode: runtime.mode,
+        model: researchModelRef,
+        attemptNo: 1,
+        isFallback: false,
+        outcome: researchText ? "success" : "invalid_response",
+        errorCode: researchText ? null : "empty_response",
+        latencyMs: Math.round(performance.now() - sw),
+        inputTokens: tokens.input,
+        outputTokens: tokens.output,
+        creditConsumed: false,
+        creditRefunded: false,
+      });
       if (!researchText) {
         return await failRun("research", "TREND_RESEARCH_FAILED",
-          "empty_research_text");
+          "empty_response");
       }
     } catch (e) {
-      return await failRun("research", "TREND_RESEARCH_FAILED",
-        e instanceof Error ? e.message : "unknown");
+      const code = (e instanceof DOMException && e.name === "AbortError")
+        ? "provider_timeout"
+        : "provider_5xx";
+      await logAiRequest({
+        service,
+        hash: aiHash,
+        featureKey: AI_FEATURE_KEY,
+        routeVersion: runtime.routeVersion,
+        mode: runtime.mode,
+        model: researchModelRef,
+        attemptNo: 1,
+        isFallback: false,
+        outcome: code === "provider_timeout" ? "timeout" : "provider_error",
+        errorCode: code,
+        latencyMs: Math.round(performance.now() - sw),
+        inputTokens: null,
+        outputTokens: null,
+        creditConsumed: false,
+        creditRefunded: false,
+      });
+      return await failRun("research", "TREND_RESEARCH_FAILED", code);
+    } finally {
+      clearTimeout(timer);
     }
     console.log(`[trend-auto-update] requestId=${requestId} ` +
       `research_ms=${Math.round(performance.now() - sw)} model=${model}`);
   }
 
   // ---- Step 2: normalize（Grounding なし・responseSchema で厳格JSON）----
+  // Provider Call 2 回目（合計 2 回で打ち止め）。
   let candidates: TrendCandidate[] = [];
   {
-    const model = normalizeModel();
+    const model = normalizeModelRef.model;
     const sw = performance.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), runtime.timeoutMs);
     try {
       const res = await fetch(geminiUrl(model, geminiKey), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
@@ -388,21 +788,77 @@ Deno.serve(async (req) => {
         }),
       });
       if (!res.ok) {
-        return await failRun("normalize", "TREND_NORMALIZE_FAILED",
-          `gemini_http_${res.status}`);
+        const code = providerErrorCode(res.status);
+        await logAiRequest({
+          service,
+          hash: aiHash,
+          featureKey: AI_FEATURE_KEY,
+          routeVersion: runtime.routeVersion,
+          mode: runtime.mode,
+          model: normalizeModelRef,
+          attemptNo: 2,
+          isFallback: normalizeModelRef.model !== researchModelRef.model,
+          outcome: "provider_error",
+          errorCode: code,
+          latencyMs: Math.round(performance.now() - sw),
+          inputTokens: null,
+          outputTokens: null,
+          creditConsumed: false,
+          creditRefunded: false,
+        });
+        return await failRun("normalize", "TREND_NORMALIZE_FAILED", code);
       }
       const data = await res.json();
+      const tokens = usageTokens(data as Record<string, unknown>);
       const text: string =
         data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
       const parsed = extractJson(text);
+      await logAiRequest({
+        service,
+        hash: aiHash,
+        featureKey: AI_FEATURE_KEY,
+        routeVersion: runtime.routeVersion,
+        mode: runtime.mode,
+        model: normalizeModelRef,
+        attemptNo: 2,
+        isFallback: normalizeModelRef.model !== researchModelRef.model,
+        outcome: parsed ? "success" : "invalid_response",
+        errorCode: parsed ? null : "invalid_response",
+        latencyMs: Math.round(performance.now() - sw),
+        inputTokens: tokens.input,
+        outputTokens: tokens.output,
+        creditConsumed: false,
+        creditRefunded: false,
+      });
       if (!parsed) {
         return await failRun("normalize", "TREND_NORMALIZE_FAILED",
-          "invalid_json");
+          "invalid_response");
       }
       candidates = sanitizeCandidates(parsed.candidates, limit);
     } catch (e) {
-      return await failRun("normalize", "TREND_NORMALIZE_FAILED",
-        e instanceof Error ? e.message : "unknown");
+      const code = (e instanceof DOMException && e.name === "AbortError")
+        ? "provider_timeout"
+        : "provider_5xx";
+      await logAiRequest({
+        service,
+        hash: aiHash,
+        featureKey: AI_FEATURE_KEY,
+        routeVersion: runtime.routeVersion,
+        mode: runtime.mode,
+        model: normalizeModelRef,
+        attemptNo: 2,
+        isFallback: normalizeModelRef.model !== researchModelRef.model,
+        outcome: code === "provider_timeout" ? "timeout" : "provider_error",
+        errorCode: code,
+        latencyMs: Math.round(performance.now() - sw),
+        inputTokens: null,
+        outputTokens: null,
+        creditConsumed: false,
+        creditRefunded: false,
+      });
+      return await failRun("normalize", "TREND_NORMALIZE_FAILED", code);
+    } finally {
+      clearTimeout(timer);
     }
     const preview = candidates.slice(0, 3).map((c) => c.keyword).join(", ");
     console.log(`[trend-auto-update] requestId=${requestId} ` +
@@ -411,6 +867,8 @@ Deno.serve(async (req) => {
   }
 
   // ---- Step 3: 保存（dryRun は書かない）----
+  // ★ Provider 失敗時はここへ来ない（failRun で return 済み）。
+  //   このコードは trend_keywords を delete しない。既存 active も落とさない。
   let inserted = 0, updated = 0, skipped = 0;
   const dbSw = performance.now();
   if (!dryRun && candidates.length > 0) {

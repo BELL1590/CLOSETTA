@@ -76,12 +76,51 @@ class UnsupportedImageTypeError extends AppError {
       : super(code: 'UNSUPPORTED_IMAGE_TYPE');
 }
 
+/// AI 機能の固定文言（Phase OPS-6 §15）。
+///
+/// Provider 名・Model 名・HTTP ステータス・内部エラーコードは
+/// **絶対にユーザーへ表示しない**。ここに定義した文言だけを使う。
+class AiUserMessages {
+  const AiUserMessages._();
+
+  /// Kill Switch / Runtime Config 取得失敗（AI_TEMPORARILY_UNAVAILABLE）。
+  /// クレジットは消費していない。**Paywall へ誘導しない。**
+  static const temporarilyUnavailable = 'AI機能を一時的に利用できません。しばらくしてからもう一度お試しください。';
+
+  /// Provider 障害（AI_PROVIDER_ERROR）。
+  static const providerError = 'AI処理を完了できませんでした。時間をおいて再度お試しください。';
+
+  /// タイムアウト（AI_TIMEOUT）。
+  static const timeout = 'AI処理に時間がかかっています。もう一度お試しください。';
+}
+
+/// AI 機能が一時停止中（Phase OPS-6）。
+///
+/// Kill Switch（mode = disabled）または Runtime Config 取得失敗。
+/// **クレジットは消費していない。**
+/// `LimitReachedError` を継承しないので Paywall へ誘導されない。
+class AiTemporarilyUnavailableError extends AppError {
+  const AiTemporarilyUnavailableError(
+      [super.message = AiUserMessages.temporarilyUnavailable])
+      : super(code: 'AI_TEMPORARILY_UNAVAILABLE');
+}
+
+/// AI 処理のタイムアウト（Phase OPS-6）。サーバー側でクレジットは返却済み。
+class AiTimeoutError extends AppError {
+  const AiTimeoutError([super.message = AiUserMessages.timeout])
+      : super(code: 'AI_TIMEOUT');
+}
+
 /// AIプロバイダー（Gemini API 等）への接続失敗（Phase 5.31.3）。
-/// モデル404・認可エラー・レート制限など。サーバー側でクレジットは返却済み。
+/// サーバー側でクレジットは返却済み。
+///
+/// Phase OPS-6: `reason` は **ログ専用**。Provider / Model / HTTP ステータスを
+/// 含みうるため、UI へは絶対に表示しない（表示は message だけ）。
 class AiProviderError extends AppError {
-  /// 例: gemini_404_model_not_found / gemini_rate_limited
+  /// 内部診断用の理由コード（例: provider_429）。**UI へ出さない。**
   final String? reason;
-  const AiProviderError([super.message = 'AIプロバイダーに接続できませんでした', this.reason])
+  const AiProviderError(
+      [super.message = AiUserMessages.providerError, this.reason])
       : super(code: 'AI_PROVIDER_ERROR');
 }
 

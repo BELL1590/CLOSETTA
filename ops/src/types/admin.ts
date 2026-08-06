@@ -39,6 +39,8 @@ export const PERMISSION_KEYS = [
   'refund.complete',
   'ai.read',
   'ai.route.write',
+  'ai.health.run',
+  'ai.cost.write',
   'release.read',
   'release.write',
   'user.sensitive.read',

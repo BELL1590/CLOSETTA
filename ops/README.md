@@ -94,13 +94,24 @@ npm run dev
 | `/billing/webhooks` | `billing.read` | RevenueCat Webhook の受信状況 |
 | `/billing/refunds` | `billing.read` | 返金申請の一覧 |
 | `/billing/refunds/:id` | `billing.read` | 申請詳細・承認（`refund.approve`）・完了記録（`refund.complete`） |
+| `/ai` | `ai.read` | AI Gateway 概要（Mode・24h Metrics・推定コスト・Health） |
+| `/ai/features/:key` | `ai.read` | 機能詳細・Kill Switch（`ai.route.write`）・ルーティング変更・Rollback・Health（`ai.health.run`） |
+| `/ai/models` | `ai.read` | Model カタログ・追加/状態変更（`ai.route.write`）・単価（`ai.cost.write`） |
+| `/ai/health` | `ai.read` | Provider Health の実行履歴 |
+| `/ai/history` | `ai.read` | ルーティング変更履歴 |
 | `/unauthorized` | - | 権限なし |
 
 Route は Lazy Load で分割している（メイン Bundle を肥大化させない）。
 
 後続 Phase 用（安全な「未実装」表示のみ・ダミーデータなし）:
 
-`/ai` `/releases` `/settings`
+`/releases` `/settings`
+
+> **AI の API Key は Supabase Edge Secrets が正本。Ops には保存も表示も
+> 入力欄も無い。ルーティング変更は Secret の変更ではない。**
+> **推定コストは実請求額ではない。** 単価未設定の Model は
+> 「推定コストを計算できません」と表示する。
+> **Kill Switch は AI 機能だけを止める。アプリ全体は停止しない。**
 
 ---
 
@@ -155,15 +166,17 @@ npm test
 | `tests/ticketNotification.test.ts` | 未読・通知状態の表示、Outbox の非表示項目 |
 | `tests/incidentContent.test.ts` | 障害の状態遷移・内容検証・公開文と内部メモの分離 |
 | `tests/billingContent.test.ts` | 返金の状態遷移・自己承認拒否・非表示項目 |
+| `tests/aiContent.test.ts` | AI の取得失敗時に 0 を出さないこと・推定コスト表記・確認入力・非表示項目 |
 
 **Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）・OPS-3（問い合わせ）・
-OPS-3.1（未読・返信通知）・OPS-4（障害管理）・OPS-5（課金・返金）の
-テストは未実施。**
+OPS-3.1（未読・返信通知）・OPS-4（障害管理）・OPS-5（課金・返金）・
+OPS-6（AI Gateway）のテストは未実施。**
 実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md`・
 `../docs/ops/OPS_FAQ_TEST_PLAN.md`・`../docs/ops/OPS_TICKET_TEST_PLAN.md`・
 `../docs/ops/OPS_TICKET_NOTIFICATION_TEST_PLAN.md`・
 `../docs/ops/OPS_INCIDENT_TEST_PLAN.md`・
-`../docs/ops/OPS_BILLING_TEST_PLAN.md` に列挙してある。
+`../docs/ops/OPS_BILLING_TEST_PLAN.md`・
+`../docs/ops/OPS_AI_GATEWAY_TEST_PLAN.md` に列挙してある。
 
 運用手順:
 
@@ -180,6 +193,11 @@ OPS-3.1（未読・返信通知）・OPS-4（障害管理）・OPS-5（課金・
   `../docs/ops/OPS_BILLING_DATA_MODEL.md` /
   `../docs/ops/OPS_BILLING_SECURITY.md`
 - 返金申請: `../docs/ops/OPS_REFUND_OPERATION.md`
+- AI Gateway: `../docs/ops/OPS_AI_GATEWAY_OPERATION.md` /
+  `../docs/ops/OPS_AI_GATEWAY_DATA_MODEL.md` /
+  `../docs/ops/OPS_AI_GATEWAY_SECURITY.md`
+- AI Model 変更: `../docs/ops/OPS_AI_MODEL_CHANGE_RUNBOOK.md`
+- AI Kill Switch: `../docs/ops/OPS_AI_KILL_SWITCH_RUNBOOK.md`
 - 利用者側の導線: `../docs/support/USER_SUPPORT_FLOW.md` /
   `../docs/status/USER_STATUS_FLOW.md`
 
@@ -189,4 +207,6 @@ OPS-3.1（未読・返信通知）・OPS-4（障害管理）・OPS-5（課金・
 **障害情報から Push は自動送信しない。実端末での Remote Status も未確認。**
 **Ops の返金承認はストア返金実行ではない。外部手続き後も plan を手動変更せず
 RevenueCat 再同期で確認する。返金実行機能は実装しない。**
+**AI の API Key を Ops / DB へ保存しない。ルーティング変更は Secret の変更では
+ない。推定コストは実請求額ではない。実 AI ルーティング切り替えは未確認。**
 コード実装完了と本番利用可能を混同しないこと。

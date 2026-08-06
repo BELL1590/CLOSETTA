@@ -29,11 +29,12 @@
 --
 -- 既存: release.read / release.write
 -- ------------------------------------------------------------
-insert into public.admin_permissions (key, description) values
+insert into public.admin_permissions (permission_key, description) values
   ('release.approve',       'リリース・必須更新の承認（作成者本人は不可）'),
   ('release.policy.write',  '更新ポリシーの作成・編集'),
   ('release.store.confirm', 'ストア公開確認の記録')
-on conflict (key) do nothing;
+on conflict (permission_key) do update
+  set description = excluded.description;
 
 -- Role への割当（指示書 §3）。
 --   owner            : 全 Release 権限

@@ -50,8 +50,13 @@ Staging へ適用 → 確認 → Production へ適用
 現時点で本番未適用の migration:
 
 ```text
-0028〜0037
+0028〜0038
 ```
+
+`0038`（管理者アクセス管理）を適用したら、
+**Ops を触る前に管理者系 Edge Function を Deploy する**（§3.1）。
+Deploy 前は Ops の `/settings` から招待・無効化・MFA 復旧を実行できない
+（参照はできる）。
 
 ---
 
@@ -79,6 +84,35 @@ AI 系は **必ず** `OPS6_AI_DEPLOYMENT_ORDER.md` の順序で進める。
 8. AI_OPS_CRON_TOKEN / Cron を設定
 ```
 
+### 3.1 管理者系（OPS-8）
+
+`0038` を適用したあとに Deploy する。**Verify JWT は ON。**
+
+```text
+invite-ops-admin
+resend-ops-admin-invite
+cancel-ops-admin-invite
+disable-ops-admin
+reactivate-ops-admin
+request-ops-admin-mfa-reset
+execute-ops-admin-mfa-reset
+```
+
+前提:
+
+- Supabase Auth の **SMTP 設定**が済んでいること（招待メールに必要）
+- **オーナーが 2 名以上**いること
+  （`../ops/OPS_ADMIN_BOOTSTRAP_OWNER_RUNBOOK.md`）
+
+注意:
+
+- **管理者の無効化は CLOSETTA アカウントの削除ではない**
+- 無効化は **DB の `is_active = false` を先に確定**してから Auth Ban。
+  Access Token が残っていても DB 側判定で即遮断される
+- **Auth Ban に失敗しても管理者権限を Active へ戻さない**
+- **MFA Factor を `auth.mfa_factors` から直接 DELETE しない**
+- **招待メールの実送信・Auth Ban・MFA 復旧はまだ本番で確認していない**
+
 ---
 
 ## 4. Secret と Cron を設定する
@@ -93,6 +127,7 @@ SUPPORT_NOTIFICATION_CRON_TOKEN
 INCIDENT_CRON_TOKEN
 AI_OPS_CRON_TOKEN
 FCM / APNs の本番設定
+Supabase Auth の SMTP（管理者招待メール）
 ```
 
 ---
@@ -147,3 +182,4 @@ Ops へ記録するのは、ストアの画面で確認した結果だけ:
 この順序は本番でまだ 1 度も実行していない。
 Supabase 本番適用、Edge Function のデプロイ、ストアへの実提出、
 実端末での更新確認はいずれも未実施。
+管理者招待メールの実送信・Auth Ban・実 MFA 復旧も未確認。

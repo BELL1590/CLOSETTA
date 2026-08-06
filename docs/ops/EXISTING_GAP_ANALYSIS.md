@@ -176,9 +176,10 @@ Ops はいずれにも書き込まない。
 | ~~課金・返金（OPS-5）~~ | **実装済み**。`0035_ops_billing_revenuecat.sql` + Ops `/billing` + Webhook 再処理修正 + 返金申請ワークフロー。**本番適用・Edge Deploy・Sandbox 購入・実返金は未実施。返金実行は未実装** |
 | ~~AI Gateway（OPS-6）~~ | **実装済み**。`0036_ops_ai_gateway.sql` + Ops `/ai` + Runtime Config + Kill Switch + Fallback + Model カタログ + Health + 品質/コスト監視。**本番適用・Edge Deploy・Cron 設定・Gemini 実 API での Health / Smoke Test・実 AI ルーティング切り替えは未実施** |
 | ~~リリース管理（OPS-7）~~ | **実装済み**。`0037_ops_release_management.sql` + Ops `/releases` + リリース台帳 / チェックリスト / 承認 / ストア公開確認 / 更新ポリシー + 公開 Snapshot + Flutter の更新案内・新機能画面。**本番適用・Edge Deploy・Store API 連携・実端末更新確認は未実施。Store API 連携は実装しない** |
-| 管理者管理 UI | Route `/settings`、`admin.manage` |
+| ~~管理者管理 UI（OPS-8）~~ | **実装済み**。`0038_ops_admin_management.sql` + Edge Function 7 種 + Ops `/settings` + 招待 / Role 変更 / 二者承認 / 緊急無効化 / 再有効化 / MFA 復旧 / アクセスレビュー / 読み取り専用 Permission Matrix。**本番適用・Edge Deploy・招待メール実送信・Auth Ban・実 MFA 復旧は未実施。管理者無効化と Auth User 削除は別物** |
 
-残りは今回も「未実装」表示のみで、ダミーデータも実処理も置いていない。
+「未実装」表示の Route は残っていない（`FUTURE_PAGES` は空）。
+後続 Phase 用の機能は Route ごと用意していない。
 
 > **Supabase 本番適用・Edge Function Deploy・メール通知・Push 実配信は未実施。**
 > コード実装完了と本番利用可能を混同しないこと。

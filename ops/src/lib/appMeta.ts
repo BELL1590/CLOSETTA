@@ -8,11 +8,11 @@
 export const FLUTTER_APP_VERSION = '1.0.0';
 
 /// 適用済み migration の最新番号（`supabase/migrations/` の最大連番）。
-export const LATEST_MIGRATION_NUMBER = '0037';
+export const LATEST_MIGRATION_NUMBER = '0038';
 
 /// 最新 migration のファイル名。
 export const LATEST_MIGRATION_FILE =
-  '0037_ops_release_management.sql';
+  '0038_ops_admin_management.sql';
 
 /// Ops のビルドバージョン（package.json と揃える）。
 export const OPS_VERSION = '0.1.0';
@@ -43,7 +43,7 @@ export const OPS_FEATURES: readonly OpsFeature[] = [
   { key: 'billing', label: '課金・返金', status: 'available', phase: 'OPS-5' },
   { key: 'ai', label: 'AI Gateway', status: 'available', phase: 'OPS-6' },
   { key: 'releases', label: 'リリース管理', status: 'available', phase: 'OPS-7' },
-  { key: 'settings', label: '管理者設定', status: 'not_implemented', phase: '後続' },
+  { key: 'settings', label: '管理者設定', status: 'available', phase: 'OPS-8' },
 ] as const;
 
 /// 外部コンソール作業のため、コードでは完了扱いにできない項目。
@@ -51,12 +51,12 @@ export const OPS_FEATURES: readonly OpsFeature[] = [
 export const EXTERNAL_SETUP_ITEMS: readonly string[] = [
   'Cloudflare Access（Ops ドメインの保護）',
   'Ops のホスティング先と CSP / セキュリティヘッダ',
-  '本番 Supabase への migration 0028〜0037 適用',
+  '本番 Supabase への migration 0028〜0038 適用',
   '管理者アカウントへの TOTP 登録',
   'admin_users への本番管理者行の投入と Role 割当',
   'Break-glass アカウントの運用開始',
   'Edge Function の本番デプロイ（通知系3 + 管理API2 + FAQ系3 + 問い合わせ系8 + '
-    + '障害系2 + 課金系1 + AI系5 + リリース系1関数）',
+    + '障害系2 + 課金系1 + AI系5 + リリース系1 + 管理者系7関数）',
   'FCM / APNs 本番設定と Cron（send-notification-jobs / publish-scheduled-faq / '
     + 'process-support-ticket-notifications）の稼働',
   'SUPPORT_NOTIFICATION_CRON_TOKEN の設定',
@@ -76,4 +76,10 @@ export const EXTERNAL_SETUP_ITEMS: readonly string[] = [
   'Google Play Console の内部テスト／製品版トラックの設定',
   'ストアへの実提出・審査・段階配信（Ops からは行わない）',
   '実端末での必須更新・任意更新の表示確認',
+  'Supabase Auth の SMTP 設定（招待メールの実送信は未確認）',
+  '管理者招待メールの実送信と受諾フローの確認（本番未実施）',
+  'Auth Ban（ban_duration）による実ログイン禁止の動作確認（本番未実施）',
+  'MFA Factor 削除による実 MFA 復旧の動作確認（本番未実施）',
+  '初回オーナー 2 人目の投入（Bootstrap Owner Runbook・Ops からは行わない）',
+  '四半期アクセスレビューの運用開始',
 ] as const;

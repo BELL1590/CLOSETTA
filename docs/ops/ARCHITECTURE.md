@@ -506,10 +506,92 @@ Ops で「承認」した           ≠ ストア審査で承認された
 
 ---
 
-## 14. まだ作っていないもの
+## 14. 管理者アクセス管理・MFA 復旧（OPS-8）
 
-管理者設定 UI。
-Route と Permission だけを先に確保し、画面は「未実装」表示のみとした。
+管理者の招待、Role 変更、緊急無効化、再有効化、MFA 復旧、
+四半期アクセスレビューを CLOSETTA Ops から扱えるようにした。
+
+```text
+[Ops /settings] ──▶ 参照は security definer RPC（AAL2 + Permission）
+       │            **Browser から Supabase Auth Admin API を呼ばない**
+       │            `ops/src/` に `supabase.auth.admin.` は 0 件
+       ▼
+[Edge Function (service_role)]
+   invite-ops-admin / resend-ops-admin-invite / cancel-ops-admin-invite /
+   disable-ops-admin / reactivate-ops-admin /
+   request-ops-admin-mfa-reset / execute-ops-admin-mfa-reset
+       │
+       ├─▶ Auth Admin API（招待メール / ban_duration / MFA Factor 削除）
+       └─▶ public.* RPC（台帳・Audit・Security Event）
+```
+
+### 管理者無効化と Auth User 削除は別
+
+```text
+管理者を無効化した ≠ CLOSETTA アカウントを削除した
+```
+
+対象の方が一般利用者としてアプリを使っている場合、
+クローゼット・着用記録・購入予定メモはそのまま残る。
+アカウント削除は利用者本人の操作であり、Ops からは行わない。
+Edge Function は `auth.admin.deleteUser` を呼ばない。
+
+### 即時遮断（DB が先、Auth Ban はあと）
+
+```text
+1. admin_users.is_active = false を確定  ← ここで管理操作は止まる
+2. そのあと Auth Ban（ban_duration）を実行
+```
+
+**Access Token が残っていても、DB 側の `is_active` 判定で即座に遮断される。**
+管理系 RPC / RLS はすべて `has_admin_permission()` を通り、
+そこで毎回 `is_active` を確認しているため。
+
+**Auth Ban が失敗しても管理者権限を Active へ戻さない。**
+`record_ops_admin_auth_ban()` は `auth_ban_state` を更新するだけで
+`is_active` に触れない。再有効化は逆順（先に Unban、失敗したら戻さない）。
+
+### 二者承認（自己承認の禁止）
+
+| 操作 | 承認 |
+| --- | --- |
+| Owner へ昇格 / Owner から降格 | 申請者とは別の管理者 |
+| 再有効化 | 申請者とは別の管理者 |
+| MFA 復旧 | 申請者とは別の管理者 |
+| アクセスレビューの完了 | 作成者以外 |
+
+CHECK 制約（`reviewed_by <> requested_by` /
+`target_admin_user_id <> requested_by` / `approved_by <> created_by`）と
+RPC の判定、さらに Ops の非表示の三重で防いでいる。
+
+### 守っていること
+
+- **Browser から Auth Admin API を呼ばない**（service_role も置かない）
+- **service_role / Full Email / Invite Token / JWT / MFA Secret /
+  Factor ID を DB・Ops・Audit へ保存しない**（列そのものを作らない）
+- **管理者権限の剥奪で Auth User を削除しない**
+- **緊急無効化は DB を先に確定してから Auth Ban**
+- **Auth Ban 失敗でも Active へ戻さない**
+- **最後の Active Owner を無効化・降格できない**
+- **MFA Factor を `auth.mfa_factors` から直接 DELETE しない**
+  （サーバー専用の Auth Admin API のみ）
+- **`auth.sessions` を直接更新しない**
+- **Permission Matrix は読み取り専用**（編集 UI も書き込み RPC も無い）
+- **取得に失敗した数値を 0 と表示しない**（`-` を出す）
+
+詳細は `OPS_ADMIN_DATA_MODEL.md` / `OPS_ADMIN_SECURITY.md` /
+`OPS_ADMIN_OPERATION.md` / `OPS_ADMIN_TEST_PLAN.md` /
+`OPS_ADMIN_INVITE_RUNBOOK.md` / `OPS_ADMIN_DISABLE_RUNBOOK.md` /
+`OPS_ADMIN_MFA_RECOVERY_RUNBOOK.md` /
+`OPS_ADMIN_ACCESS_REVIEW_RUNBOOK.md` /
+`OPS_ADMIN_BOOTSTRAP_OWNER_RUNBOOK.md`。
+
+**Supabase 本番適用・Edge Deploy・管理者招待メールの実送信・Auth Ban・
+MFA 復旧は未確認。**
+
+---
+
+## 15. まだ作っていないもの
 
 Ticket の添付ファイル・メール取り込み・自動返信・AI 分類・
 Guest へのメール通知・手動再通知は後続 Phase。

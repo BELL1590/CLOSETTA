@@ -1,6 +1,8 @@
-import { NavLink, Outlet } from 'react-router';
+import { useEffect } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router';
 
 import { contextOf, useAdminSession } from '../features/auth/adminSession';
+import { recordAdminActivity } from '../features/admins/adminActivity';
 import { appEnvLabel, opsEnv, shortBuildSha } from '../lib/env';
 import { hasPermission, shortenId } from '../lib/permissions';
 import { roleLabel, type PermissionKey } from '../types/admin';
@@ -24,8 +26,17 @@ const NAV_ITEMS: readonly NavItem[] = [
   { to: '/billing', label: '課金・返金', permission: 'billing.read', implemented: true },
   { to: '/ai', label: 'AI Gateway', permission: 'ai.read', implemented: true },
   { to: '/releases', label: 'リリース管理', permission: 'release.read', implemented: true },
-  { to: '/settings', label: '管理者設定', permission: 'admin.manage', implemented: false },
+  { to: '/settings', label: '管理者設定', permission: 'admin.read', implemented: true },
 ];
+
+/// 粗い Route カテゴリ（OPS-8 §7）。
+///
+/// **Full URL / Query / 内部 ID / IP / User Agent は送らない。**
+/// DB 側の allowlist に無い値は無視される。
+function routeCategoryOf(pathname: string): string {
+  const first = pathname.split('/').filter((s) => s !== '')[0] ?? 'dashboard';
+  return first;
+}
 
 /// 管理画面の共通レイアウト。
 ///
@@ -37,6 +48,15 @@ const NAV_ITEMS: readonly NavItem[] = [
 export function AppLayout() {
   const { state, signOut, sessionStartedAt, lastRefreshedAt } = useAdminSession();
   const context = contextOf(state);
+  const location = useLocation();
+  const category = routeCategoryOf(location.pathname);
+
+  // 「最終利用」の記録。書き込み頻度は DB 側が 5 分に 1 回へ抑える。
+  // 失敗しても画面は壊さない（アクセスレビューの参考値でしかない）。
+  useEffect(() => {
+    if (context === null) return;
+    void recordAdminActivity(category).catch(() => undefined);
+  }, [context, category]);
 
   return (
     <div className="app-shell">

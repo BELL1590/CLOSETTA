@@ -106,13 +106,28 @@ npm run dev
 | `/releases/policies` | `release.read` | 更新ポリシー一覧 |
 | `/releases/policies/new` | `release.policy.write` | ポリシー作成 |
 | `/releases/policies/:id` | `release.read` | 詳細・承認・有効化（`release.policy.write`） |
+| `/settings` | `admin.read` | 管理者設定の概要 |
+| `/settings/admins` | `admin.read` | 管理者一覧（Masked Email のみ） |
+| `/settings/admins/invitations` | `admin.manage` | 招待の作成・再送・取消 |
+| `/settings/admins/:id` | `admin.read` | 詳細・Role 変更・無効化・再有効化・MFA 復旧・二者承認（操作は `admin.manage`） |
+| `/settings/access-reviews` | `admin.read` | アクセスレビュー一覧（作成は `admin.access_review`） |
+| `/settings/access-reviews/:id` | `admin.read` | レビューの判断・提出・承認 |
+| `/settings/permissions` | `admin.read` | Role × 権限（**読み取り専用**） |
+| `/settings/security` | `admin.manage` | セキュリティ履歴 |
 | `/unauthorized` | - | 権限なし |
 
 Route は Lazy Load で分割している（メイン Bundle を肥大化させない）。
+「未実装」表示だけの Route は残っていない（`FUTURE_PAGES` は空）。
 
-後続 Phase 用（安全な「未実装」表示のみ・ダミーデータなし）:
-
-`/settings`
+> **この画面から Supabase Auth Admin API を呼びません。**
+> 管理者の招待・ログイン禁止（Auth Ban）・MFA Factor の削除は、
+> service_role を持つ Edge Function だけが実行します。
+> `ops/src/` に `supabase.auth.admin.` は 1 箇所もありません。
+> **管理者の無効化は CLOSETTA アカウントの削除ではありません。**
+> **メールアドレス全文・Invite Token・JWT・MFA Secret・Factor ID は
+> 保存も表示もしません。**
+> **Role と権限の対応は読み取り専用です（migration で変更します）。**
+> **招待メールの実送信・Auth Ban・MFA 復旧は本番未確認です。**
 
 > **CLOSETTA Ops の Release 状態は、実際の App Store / Google Play の
 > 状態そのものではありません。** App Store Connect / Google Play Developer /
@@ -184,17 +199,20 @@ npm test
 | `tests/billingContent.test.ts` | 返金の状態遷移・自己承認拒否・非表示項目 |
 | `tests/aiContent.test.ts` | AI の取得失敗時に 0 を出さないこと・推定コスト表記・確認入力・非表示項目 |
 | `tests/releaseContent.test.ts` | リリースの状態遷移・Platform/Channel 制限・自己承認拒否・必須更新の要件・非表示項目 |
+| `tests/adminContent.test.ts` | Auth Admin API 非使用・Masked Email・二者承認・最終 Owner 保護・Permission Matrix 読み取り専用・取得失敗時に 0 を出さないこと |
 
 **Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）・OPS-3（問い合わせ）・
 OPS-3.1（未読・返信通知）・OPS-4（障害管理）・OPS-5（課金・返金）・
-OPS-6（AI Gateway）・OPS-7（リリース管理）のテストは未実施。**
+OPS-6（AI Gateway）・OPS-7（リリース管理）・OPS-8（管理者アクセス管理）の
+テストは未実施。**
 実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md`・
 `../docs/ops/OPS_FAQ_TEST_PLAN.md`・`../docs/ops/OPS_TICKET_TEST_PLAN.md`・
 `../docs/ops/OPS_TICKET_NOTIFICATION_TEST_PLAN.md`・
 `../docs/ops/OPS_INCIDENT_TEST_PLAN.md`・
 `../docs/ops/OPS_BILLING_TEST_PLAN.md`・
 `../docs/ops/OPS_AI_GATEWAY_TEST_PLAN.md`・
-`../docs/ops/OPS_RELEASE_TEST_PLAN.md` に列挙してある。
+`../docs/ops/OPS_RELEASE_TEST_PLAN.md`・
+`../docs/ops/OPS_ADMIN_TEST_PLAN.md` に列挙してある。
 
 運用手順:
 
@@ -221,6 +239,15 @@ OPS-6（AI Gateway）・OPS-7（リリース管理）のテストは未実施。
   `../docs/ops/OPS_RELEASE_SECURITY.md` /
   `../docs/ops/OPS_RELEASE_CHECKLIST.md`
 - 必須更新: `../docs/ops/OPS_REQUIRED_UPDATE_RUNBOOK.md`
+- 管理者アクセス管理: `../docs/ops/OPS_ADMIN_OPERATION.md` /
+  `../docs/ops/OPS_ADMIN_DATA_MODEL.md` /
+  `../docs/ops/OPS_ADMIN_SECURITY.md`
+- 管理者の招待 / 無効化 / MFA 復旧 / アクセスレビュー / 初回オーナー:
+  `../docs/ops/OPS_ADMIN_INVITE_RUNBOOK.md` /
+  `../docs/ops/OPS_ADMIN_DISABLE_RUNBOOK.md` /
+  `../docs/ops/OPS_ADMIN_MFA_RECOVERY_RUNBOOK.md` /
+  `../docs/ops/OPS_ADMIN_ACCESS_REVIEW_RUNBOOK.md` /
+  `../docs/ops/OPS_ADMIN_BOOTSTRAP_OWNER_RUNBOOK.md`
 - Deploy 順序 / ストア提出 / Rollback:
   `../docs/release/RELEASE_DEPLOYMENT_ORDER.md` /
   `../docs/release/STORE_SUBMISSION_RUNBOOK.md` /

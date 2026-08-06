@@ -48,6 +48,8 @@ export const PERMISSION_KEYS = [
   'release.store.confirm',
   'user.sensitive.read',
   'admin.manage',
+  'admin.read',
+  'admin.access_review',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];

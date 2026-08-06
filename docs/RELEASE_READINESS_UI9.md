@@ -166,7 +166,7 @@
 - 本番プロジェクトの Edge Functions デプロイと環境変数。
 - RLS ポリシーの本番反映確認。
 - RevenueCat Webhook の接続。
-- **migration 0028〜0037 の本番適用（未実施）。**
+- **migration 0028〜0038 の本番適用（未実施）。**
 - **FAQ 系 Edge Function（`get-public-faq-snapshot` /
   `submit-faq-feedback` / `publish-scheduled-faq`）のデプロイ（未実施）。**
 - **`FAQ_CRON_TOKEN` の設定と予約公開 Cron の稼働（未実施）。**
@@ -252,7 +252,7 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 10 | Google / Apple / メールOTP の実ログインが未確認 | 実機 |
 | 11 | 実機のカメラ・写真選択が未確認 | 実機 |
 | 12 | アカウント削除の実環境往復が未確認 | 実機 |
-| 13 | migration 0028〜0037 の本番適用が未実施 | 外部コンソール |
+| 13 | migration 0028〜0038 の本番適用が未実施 | 外部コンソール |
 | 14 | FAQ 系 Edge Function のデプロイと Remote FAQ の実機確認が未実施 | 外部コンソール / 実機 |
 | 15 | 問い合わせ系 Edge Function 5 種のデプロイが未実施 | 外部コンソール |
 | 16 | 実端末での問い合わせ作成・返信・クローズが未確認 | 実機 |
@@ -273,6 +273,12 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 31 | App Store Connect の App 登録と App Store ID の採番が未実施（iOS のストア導線は非表示） | 外部コンソール |
 | 32 | Google Play Console のトラック設定が未実施 | 外部コンソール |
 | 33 | 実端末での必須更新・任意更新の表示が未確認 | 実機 |
+| 34 | 管理者系 Edge Function 7 種のデプロイが未実施 | 外部コンソール |
+| 35 | Supabase Auth の SMTP 設定と管理者招待メールの実送信が未確認 | 外部コンソール |
+| 36 | Auth Ban（ban_duration）による実ログイン禁止が未確認 | 外部コンソール |
+| 37 | MFA Factor 削除による実 MFA 復旧が未確認 | 外部コンソール |
+| 38 | 初回オーナー 2 人目の投入が未実施（Ops からは行えない） | 外部コンソール |
+| 39 | 四半期アクセスレビューの運用が未開始 | 運用 |
 
 **現時点の判定：BLOCKED**（上記が解消されるまでストア提出しない）
 
@@ -288,4 +294,9 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 > **App Store Connect / Google Play / Codemagic の API 連携は実装しない。**
 > **必須更新にはストア公開確認・別管理者承認・Build Number・Grace が必須。**
 > **古い Cache で利用者を永久にロックしない（6 時間で降格 / 24 時間で Fail-open）。**
+> **管理者の無効化と Auth User の削除は別。管理者権限の剥奪で
+> CLOSETTA アカウントは削除しない。**
+> **Access Token が残っていても DB 側の `is_active` 判定で即遮断する。**
+> **MFA Factor を auth schema から直接削除しない（サーバー専用 API のみ）。**
+> **管理者招待メール・Auth Ban・MFA 復旧は本番未確認。**
 > コード実装完了と本番利用可能を混同しないこと。

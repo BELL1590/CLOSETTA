@@ -1201,3 +1201,16 @@ textarea[aria-invalid='true'] {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* 管理者の状態（OPS-8）。**無効化は削除ではない。** */
+.badge-adm-active {
+  background: #eef6f1;
+  border-color: #2f6b46;
+  color: #24543a;
+}
+
+.badge-adm-disabled {
+  background: #fdf0ef;
+  border-color: var(--danger);
+  color: #7a1a15;
+}

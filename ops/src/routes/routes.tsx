@@ -184,6 +184,46 @@ const UpdatePolicyDetailPage = lazy(() =>
     default: m.UpdatePolicyDetailPage,
   })),
 );
+const AdminOverviewPage = lazy(() =>
+  import('../features/admins/AdminOverviewPage').then((m) => ({
+    default: m.AdminOverviewPage,
+  })),
+);
+const AdminListPage = lazy(() =>
+  import('../features/admins/AdminListPage').then((m) => ({
+    default: m.AdminListPage,
+  })),
+);
+const AdminInvitationsPage = lazy(() =>
+  import('../features/admins/AdminInvitationsPage').then((m) => ({
+    default: m.AdminInvitationsPage,
+  })),
+);
+const AdminDetailPage = lazy(() =>
+  import('../features/admins/AdminDetailPage').then((m) => ({
+    default: m.AdminDetailPage,
+  })),
+);
+const AccessReviewListPage = lazy(() =>
+  import('../features/admins/AccessReviewListPage').then((m) => ({
+    default: m.AccessReviewListPage,
+  })),
+);
+const AccessReviewDetailPage = lazy(() =>
+  import('../features/admins/AccessReviewDetailPage').then((m) => ({
+    default: m.AccessReviewDetailPage,
+  })),
+);
+const PermissionMatrixPage = lazy(() =>
+  import('../features/admins/PermissionMatrixPage').then((m) => ({
+    default: m.PermissionMatrixPage,
+  })),
+);
+const SecurityEventsPage = lazy(() =>
+  import('../features/admins/SecurityEventsPage').then((m) => ({
+    default: m.SecurityEventsPage,
+  })),
+);
 
 function Lazy({ children }: { children: React.ReactNode }) {
   return (
@@ -209,16 +249,9 @@ type FuturePage = {
 
 /// 後続 Phase 用 Route。Permission は既に定義済みだが、Role へ割り当てて
 /// いない権限もあるため、権限が無ければ /unauthorized になる。
-const FUTURE_PAGES: readonly FuturePage[] = [
-  {
-    path: '/settings',
-    title: '管理者設定',
-    phase: '後続 Phase',
-    permission: 'admin.manage',
-    description:
-      '管理者の追加・Role 変更・無効化を扱う予定です（Edge Function 経由）。',
-  },
-];
+///
+/// OPS-8 で `/settings`（管理者設定）を実装したため、現在は空。
+const FUTURE_PAGES: readonly FuturePage[] = [];
 
 export function AppRoutes() {
   return (
@@ -638,6 +671,96 @@ export function AppRoutes() {
             <RouteGuard permission="release.read">
               <Lazy>
                 <ReleaseChecklistPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+
+        {/* 管理者アクセス管理（OPS-8）。
+            閲覧は admin.read、変更は admin.manage、
+            アクセスレビューは admin.access_review。
+            UI Guard は補助で、最終判定は RLS / security definer RPC が行う。
+            静的パス（/settings/admins/invitations）を
+            動的パス（/settings/admins/:adminId）より先に置く。
+            **Browser から Supabase Auth Admin API を呼ばない。
+            招待・Auth Ban・MFA Factor 削除は Edge Function だけが行う。
+            Permission Matrix は読み取り専用で、編集 Route を持たない。** */}
+        <Route
+          path="/settings"
+          element={
+            <RouteGuard permission="admin.read">
+              <Lazy>
+                <AdminOverviewPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/settings/admins"
+          element={
+            <RouteGuard permission="admin.read">
+              <Lazy>
+                <AdminListPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/settings/admins/invitations"
+          element={
+            <RouteGuard permission="admin.manage">
+              <Lazy>
+                <AdminInvitationsPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/settings/admins/:adminId"
+          element={
+            <RouteGuard permission="admin.read">
+              <Lazy>
+                <AdminDetailPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/settings/access-reviews"
+          element={
+            <RouteGuard permission="admin.read">
+              <Lazy>
+                <AccessReviewListPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/settings/access-reviews/:reviewId"
+          element={
+            <RouteGuard permission="admin.read">
+              <Lazy>
+                <AccessReviewDetailPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/settings/permissions"
+          element={
+            <RouteGuard permission="admin.read">
+              <Lazy>
+                <PermissionMatrixPage />
+              </Lazy>
+            </RouteGuard>
+          }
+        />
+        <Route
+          path="/settings/security"
+          element={
+            <RouteGuard permission="admin.manage">
+              <Lazy>
+                <SecurityEventsPage />
               </Lazy>
             </RouteGuard>
           }

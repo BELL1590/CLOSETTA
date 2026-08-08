@@ -447,7 +447,8 @@ void main() {
         'lib/features/release/screens/required_update_screen.dart',
         'lib/features/release/widgets/update_banner.dart',
       ]) {
-        final source = readSourceSync(path);
+        // 「WebView は使わない」という注釈で誤検知しないよう実コードだけ見る。
+        final source = readCodeSync(path);
         expect(source.contains('LaunchMode.externalApplication'), isTrue);
         expect(source.contains('WebView'), isFalse);
         expect(source.contains('inAppWebView'), isFalse);
@@ -485,11 +486,11 @@ void main() {
     });
 
     test('更新判定が未取得なら redirect しない（Fail-open）', () {
-      final source = readSourceSync('lib/core/router/app_router.dart');
+      // 行折り返しに依存しないよう空白を潰して見る。
+      final source =
+          flattenWhitespace(readSourceSync('lib/core/router/app_router.dart'));
       expect(
-          source.contains(
-              '?.decision\n              .blocksApp ??\n          false'),
-          isTrue,
+          source.contains('valueOrNull?.decision.blocksApp ?? false'), isTrue,
           reason: '判定が無いときは false（通常どおり進む）');
     });
 

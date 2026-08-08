@@ -14,7 +14,8 @@ const { DashboardPage } = await import('../src/features/dashboard/DashboardPage'
 const { SystemPage } = await import('../src/features/system/SystemPage');
 const { AppLayout } = await import('../src/components/AppLayout');
 const { Harness, makeContext, makeSession } = await import('./testHarness');
-const { LATEST_MIGRATION_NUMBER } = await import('../src/lib/appMeta');
+const { LATEST_MIGRATION_NUMBER, OPS_FEATURES } =
+  await import('../src/lib/appMeta');
 
 /// <dt>ラベル</dt><dd>値</dd> の組から値だけを取り出す。
 function valueOf(label: string): string {
@@ -72,16 +73,21 @@ describe('DashboardPage', () => {
     expect(screen.getByText(LATEST_MIGRATION_NUMBER)).toBeTruthy();
   });
 
-  it('後続 Phase を未実装として表示する', async () => {
+  // OPS-8 ですべての Ops 画面が実装済みになったため、
+  // 未実装バッジは **出ない**のが正しい状態。
+  // 表示の仕組み自体は OPS_FEATURES の status で駆動している。
+  it('未実装の Phase が残っていない', async () => {
     fetchDashboardSummary.mockResolvedValue(summary);
     render(
       <Harness session={makeSession({ status: 'admin', context: makeContext() })}>
         <DashboardPage />
       </Harness>,
     );
-    expect(screen.getByText('未実装（OPS-2）')).toBeTruthy();
-    expect(screen.getByText('未実装（OPS-3）')).toBeTruthy();
-      });
+    expect(OPS_FEATURES.filter((f) => f.status === 'not_implemented')).toEqual(
+      [],
+    );
+    expect(screen.queryByText(/^未実装（/)).toBeNull();
+  });
 
   it('外部設定を未確認として表示する', async () => {
     fetchDashboardSummary.mockResolvedValue(summary);
@@ -163,7 +169,9 @@ describe('AppLayout', () => {
     expect(screen.getByText('ダッシュボード')).toBeTruthy();
   });
 
-  it('未実装メニューにはバッジを付ける', () => {
+  // OPS-8 ですべてのメニューが実装済みになったため、
+  // バッジは付かないのが正しい状態。
+  it('未実装バッジの付くメニューが残っていない', () => {
     render(
       <Harness session={makeSession({ status: 'admin', context: makeContext({
         permissions: ['dashboard.read', 'faq.read'],
@@ -171,7 +179,7 @@ describe('AppLayout', () => {
         <AppLayout />
       </Harness>,
     );
-    expect(screen.getByText('未実装')).toBeTruthy();
+    expect(screen.queryByText('未実装')).toBeNull();
   });
 
   it('ログアウトで全キャッシュ破棄を呼ぶ', async () => {

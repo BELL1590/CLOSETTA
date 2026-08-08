@@ -79,19 +79,24 @@ void main() {
       expect(tagging.contains('ai = JSON.parse'), false);
     });
 
-    test('ai-image-tagging: parse失敗ログに requestId/model/長さ/preview を含む', () {
+    test('ai-image-tagging: parse失敗ログに requestId/model/長さを含む', () {
       expect(tagging.contains('parse failed'), true);
-      for (final field in [
-        'requestId=',
-        'model=',
-        'responseLength=',
-        'parseError=',
-        'responsePreview='
-      ]) {
+      for (final field in ['requestId=', 'model=', 'responseLength=']) {
         expect(tagging.contains(field), true, reason: field);
       }
-      // プレビューは先頭300文字のみ（画像base64は含まれない）
-      expect(tagging.contains('text.slice(0, 300)'), true);
+    });
+
+    // Phase 5.33 当時は responsePreview（先頭300文字）も出していたが、
+    // その後の方針で **AI 出力本文をログへ出さない**ことにした。
+    // 追跡は requestId と長さだけで行う。
+    test('ai-image-tagging: parse失敗ログに AI 出力本文を出さない', () {
+      for (final ng in [
+        'responsePreview=',
+        'text.slice(0, 300)',
+        'preview=\${text',
+      ]) {
+        expect(tagging.contains(ng), false, reason: ng);
+      }
     });
 
     test('ai-image-tagging: プロンプトに厳格JSON指示がある', () {

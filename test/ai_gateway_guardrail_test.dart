@@ -168,7 +168,9 @@ void main() {
 
   group('Edge Function: 処理順と Fallback', () {
     test('ai-outfit は disabled 判定を Credit 消費より前に行う', () {
-      final source = readSourceSync('supabase/functions/ai-outfit/index.ts');
+      // 冒頭の仕様コメントに consume_ai_credit の記述があるため、
+      // **実コードだけ**で前後関係を見る。
+      final source = readCodeSync('supabase/functions/ai-outfit/index.ts');
       final disabledAt = source.indexOf("runtime.mode === \"disabled\"");
       final consumeAt = source.indexOf('consume_ai_credit');
       expect(disabledAt, greaterThan(-1));

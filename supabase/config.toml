@@ -1,13 +1,85 @@
-# Supabase ローカル開発設定（抜粋）
+# Supabase ローカル開発設定
 project_id = "closetta"
 
-[functions.ai-outfit]
+# ------------------------------------------------------------
+# Edge Function の Verify JWT
+#
+# **全 Function を明示的に宣言する。**
+# 宣言漏れは既定 ON になり、公開 API と Cron が動かなくなるため。
+# verify_jwt = false のものは、必ず別の手段で保護すること
+# （専用 Token / 署名検証 / 公開読み取り専用設計）。
+# 詳細は docs/release/EDGE_FUNCTION_AUTH_MATRIX.md。
+# ------------------------------------------------------------
+
+[functions.admin-dashboard-summary]
 verify_jwt = true
+
+# Google SSV。ECDSA 署名を Google 公開鍵で検証
+[functions.admob-reward-ssv]
+verify_jwt = false
 
 [functions.ai-diagnosis]
 verify_jwt = true
 
+[functions.ai-image-tagging]
+verify_jwt = true
+
+[functions.ai-outfit]
+verify_jwt = true
+
+[functions.ai-provider-health]
+verify_jwt = true
+
 [functions.ai-shopping-check]
+verify_jwt = true
+
+[functions.cancel-admin-broadcast-notification]
+verify_jwt = true
+
+[functions.cancel-ops-admin-invite]
+verify_jwt = true
+
+[functions.consume-ai-credit]
+verify_jwt = true
+
+[functions.create-ad-reward-session]
+verify_jwt = true
+
+[functions.create-support-ticket]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
+
+[functions.disable-ops-admin]
+verify_jwt = true
+
+[functions.enqueue-admin-broadcast-notification]
+verify_jwt = true
+
+# Cron 専用。x-notification-cron-token（NOTIFICATION_CRON_TOKEN）
+[functions.enqueue-notification-jobs]
+verify_jwt = false
+
+[functions.execute-ops-admin-mfa-reset]
+verify_jwt = true
+
+# 公開 FAQ Snapshot の読み取り専用。Rate Limit と ETag で保護
+[functions.get-public-faq-snapshot]
+verify_jwt = false
+
+# 公開 Release Policy の読み取り専用。内部情報・Store URL を返さない
+[functions.get-public-release-policy]
+verify_jwt = false
+
+# 公開サービス状況の読み取り専用。internal_note を含まない
+[functions.get-public-service-status]
+verify_jwt = false
+
+[functions.get-support-ticket-thread]
+verify_jwt = true
+
+[functions.get-support-unread-summary]
 verify_jwt = true
 
 [functions.get-weather]
@@ -16,12 +88,82 @@ verify_jwt = true
 [functions.grant-reward-credit]
 verify_jwt = true
 
-[functions.delete-account]
+[functions.invite-ops-admin]
 verify_jwt = true
+
+[functions.list-my-support-tickets]
+verify_jwt = true
+
+# 未ログインの計測も受け付ける（保存内容は最小・個人情報なし）
+[functions.log-event]
+verify_jwt = false
+
+# Cron 専用。AI_OPS_CRON_TOKEN
+[functions.maintain-ai-ops-data]
+verify_jwt = false
+
+[functions.mark-support-ticket-read]
+verify_jwt = true
+
+[functions.ops-reconcile-revenuecat-subscription]
+verify_jwt = true
+
+[functions.post-support-ticket-message]
+verify_jwt = true
+
+# Cron 専用。INCIDENT_CRON_TOKEN
+[functions.process-scheduled-incidents]
+verify_jwt = false
+
+# Cron 専用。SUPPORT_NOTIFICATION_CRON_TOKEN
+[functions.process-support-ticket-notifications]
+verify_jwt = false
+
+# Cron 専用。FAQ_CRON_TOKEN
+[functions.publish-scheduled-faq]
+verify_jwt = false
+
+[functions.reactivate-ops-admin]
+verify_jwt = true
+
+[functions.refund-ai-credit]
+verify_jwt = true
+
+[functions.register-push-token]
+verify_jwt = true
+
+[functions.request-ops-admin-mfa-reset]
+verify_jwt = true
+
+[functions.resend-ops-admin-invite]
+verify_jwt = true
+
+# Webhook。HMAC（raw body）／Authorization ヘッダで署名検証
+[functions.revenuecat-webhook]
+verify_jwt = false
+
+[functions.send-admin-test-notification]
+verify_jwt = true
+
+# Cron 専用。x-notification-cron-token（NOTIFICATION_CRON_TOKEN）
+[functions.send-notification-jobs]
+verify_jwt = false
 
 [functions.share-card-text]
 verify_jwt = true
 
-# log-event は未ログイン計測も許可するため JWT 検証を外す
-[functions.log-event]
+[functions.submit-faq-feedback]
+verify_jwt = true
+
+[functions.submit-ticket-close]
+verify_jwt = true
+
+[functions.sync-revenuecat-subscription]
+verify_jwt = true
+
+[functions.unregister-push-token]
+verify_jwt = true
+
+# 管理バッチ。TREND_UPDATE_ADMIN_TOKEN
+[functions.update-trend-dictionary]
 verify_jwt = false

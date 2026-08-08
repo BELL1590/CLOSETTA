@@ -194,15 +194,19 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(const MaterialApp(home: ContactScreen()));
+      // ContactScreen は FAQ 連携で ConsumerStatefulWidget になったため
+      // ProviderScope が必要。
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: ContactScreen())),
+      );
       await tester.pumpAndSettle();
     }
 
     testWidgets('案内・メールボタン・送信先が表示される', (tester) async {
       await pump(tester);
       expect(find.text('お問い合わせ'), findsOneWidget);
-      expect(find.text('不具合やご不明点がある場合は、メールまたは問い合わせフォームからご連絡ください。'),
-          findsOneWidget);
+      // OPS-3 でアプリ内問い合わせを足したため案内文言を更新した。
+      expect(find.text('解決しない場合は、アプリ内から、またはメールでご連絡ください。'), findsOneWidget);
       expect(find.byKey(ContactScreen.mailButtonKey), findsOneWidget);
       expect(find.text('送信先'), findsOneWidget);
       expect(find.text(LegalConfig.contactEmail), findsOneWidget);

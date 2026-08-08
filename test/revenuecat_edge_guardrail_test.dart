@@ -27,7 +27,11 @@ void main() {
     });
 
     test('冪等性：event_id を unique 記録し、再送は二重処理しない', () {
-      expect(webhook.contains('revenuecat_webhook_events'), isTrue);
+      // OPS-5 以降、Edge Function は台帳へ直接 INSERT せず
+      // claim / complete RPC 経由で冪等化する（テーブル名は出てこない）。
+      expect(webhook.contains('claim_revenuecat_webhook_event'), isTrue);
+      expect(webhook.contains('complete_revenuecat_webhook_event'), isTrue);
+      expect(webhook.contains('p_event_id: eventId'), isTrue);
       expect(webhook.contains('event.id'), isTrue);
       expect(webhook.contains('duplicate'), isTrue);
     });

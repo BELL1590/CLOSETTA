@@ -30,6 +30,9 @@ void main() {
       readSourceSync('lib/domain/services/push/push_route_validator.dart');
 
   final flat = sql.replaceAll(RegExp(r'\s+'), ' ');
+  // 「internal_note は含めない」のような注釈で誤検知しないよう、
+  // 本文検査にはコメントを除いた SQL を使う。
+  final sqlCode = stripSqlComments(sql);
 
   final incidentTables = <String>[
     'service_components',
@@ -45,10 +48,13 @@ void main() {
   // ------------------------------------------------------------
   group('管理テーブルをブラウザから書けない', () {
     test('SELECT ポリシーだけを作る', () {
-      final kinds = RegExp(r'for (select|insert|update|delete)')
+      // `select ... for update skip locked`（行ロック）を拾わないよう、
+      // **create policy 宣言の中だけ**を見る。
+      final kinds = RegExp(r'create policy "[^"]+" on [\w.]+ for (\w+)')
           .allMatches(flat)
           .map((m) => m.group(1))
           .toSet();
+      expect(kinds, isNotEmpty);
       expect(kinds.difference({'select'}), isEmpty,
           reason: 'SELECT 以外のポリシーがある: $kinds');
     });
@@ -218,7 +224,7 @@ void main() {
     final payload = RegExp(
             r'create or replace function public\.build_public_status_payload\('
             r'[\s\S]*?\$\$;')
-        .firstMatch(sql)
+        .firstMatch(sqlCode)
         ?.group(0);
 
     test('Snapshot 生成関数が見つかる', () {
@@ -587,10 +593,16 @@ void main() {
           .map((m) => m.group(0)!);
       expect(calls, isNotEmpty);
       for (final call in calls) {
-        expect(call.contains('p_public_message)'), isFalse, reason: call);
-        expect(call.contains('p_internal_note)'), isFalse, reason: call);
-        expect(call.contains('p_summary)'), isFalse, reason: call);
-        expect(call.contains('p_title)'), isFalse, reason: call);
+        // `length(p_title)` のように長さだけを渡すのは許す。
+        for (final param in const [
+          'p_public_message',
+          'p_internal_note',
+          'p_summary',
+          'p_title',
+        ]) {
+          expect(passesRawArgument(call, param), isFalse,
+              reason: '$param を素で渡している: $call');
+        }
       }
     });
 

@@ -295,12 +295,36 @@ void main() {
         'アフィリエイト',
         'パーソナルカラー',
         'バーチャル試着',
-        '顔写真',
         '楽天',
         'Amazon',
         'ZOZO',
       ]) {
         expect(raw.contains(banned), isFalse, reason: banned);
+      }
+    });
+
+    test('顔写真診断は「できない」としてのみ触れる', () {
+      // 「顔写真をもとにした診断は行いません」のような否定文や、
+      // 「## できないこと」の箇条書きは許す。
+      // **提供機能として案内していないこと**だけを見る。
+      final matches = '顔写真'.allMatches(raw);
+      expect(matches, isNotEmpty, reason: '否定文で明示しておく');
+      for (final match in matches) {
+        final before = raw.substring(
+          (match.start - 120).clamp(0, raw.length),
+          match.start,
+        );
+        final after = raw.substring(
+          match.end,
+          (match.end + 40).clamp(0, raw.length),
+        );
+        final denied = after.contains('行いません') ||
+            after.contains('しません') ||
+            after.contains('できません') ||
+            after.contains('ありません') ||
+            before.contains('できないこと');
+        expect(denied, isTrue,
+            reason: '顔写真の記述が否定文になっていない: ...$before[顔写真]$after');
       }
     });
 

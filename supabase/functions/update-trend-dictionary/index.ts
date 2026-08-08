@@ -876,8 +876,11 @@ Deno.serve(async (req) => {
     const keys = candidates.map((c) => c.normalizedKeyword);
     const { data: existingRows, error: exErr } = await service
       .from("trend_keywords")
-      .select("id, normalized_keyword, trend_type, season, target_gender, " +
-        "status, score")
+      // supabase-js は select() が単一の文字列リテラルのときだけ
+      // 行の型を推論できる（連結すると GenericStringError になる）。
+      .select(
+        "id, normalized_keyword, trend_type, season, target_gender, status, score",
+      )
       .in("normalized_keyword", keys);
     if (exErr) {
       return await failRun("db_select", "TREND_NORMALIZE_FAILED", exErr.message);

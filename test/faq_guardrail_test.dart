@@ -46,8 +46,9 @@ void main() {
         'faq_publication_snapshots',
         'faq_feedback',
       ]) {
+        // 行折り返しの有無で判定が変わらないよう空白を潰してから見る。
         expect(
-            sql.contains(
+            flattenWhitespace(sql).contains(
                 'revoke all on table public.$table from public, anon, authenticated'),
             isTrue,
             reason: table);
@@ -256,9 +257,11 @@ void main() {
 
   group('Edge Functions', () {
     test('公開 Snapshot 取得は draft を返さない（RPC 経由のみ）', () {
-      expect(snapshotFn.contains('get_public_faq_snapshot'), isTrue);
-      expect(snapshotFn.contains('faq_articles'), isFalse);
-      expect(snapshotFn.contains('draft'), isFalse);
+      // 冒頭の仕様コメントに draft の記述があるため実コードだけで見る。
+      final code = stripComments(snapshotFn);
+      expect(code.contains('get_public_faq_snapshot'), isTrue);
+      expect(code.contains('faq_articles'), isFalse);
+      expect(code.contains('draft'), isFalse);
     });
 
     test('ETag / Cache-Control / Rate Limit / locale allowlist がある', () {
@@ -312,8 +315,9 @@ void main() {
     });
 
     test('FAQ 本文レンダラが外部リンク・画像・WebView を作らない', () {
+      // 禁止事項を列挙した注釈で誤検知しないよう実コードだけを見る。
       final body =
-          readSourceSync('lib/features/faq/widgets/faq_markdown_body.dart');
+          readCodeSync('lib/features/faq/widgets/faq_markdown_body.dart');
       expect(body.contains('launchUrl'), isFalse);
       expect(body.contains('WebView'), isFalse);
       expect(body.contains('Image.network'), isFalse);

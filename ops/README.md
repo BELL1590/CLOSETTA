@@ -201,11 +201,23 @@ npm test
 | `tests/releaseContent.test.ts` | リリースの状態遷移・Platform/Channel 制限・自己承認拒否・必須更新の要件・非表示項目 |
 | `tests/adminContent.test.ts` | Auth Admin API 非使用・Masked Email・二者承認・最終 Owner 保護・Permission Matrix 読み取り専用・取得失敗時に 0 を出さないこと |
 
-**Phase OPS-NOTIFY（通知センター）・OPS-2（FAQ CMS）・OPS-3（問い合わせ）・
-OPS-3.1（未読・返信通知）・OPS-4（障害管理）・OPS-5（課金・返金）・
-OPS-6（AI Gateway）・OPS-7（リリース管理）・OPS-8（管理者アクセス管理）の
-テストは未実施。**
-実施予定の項目は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md`・
+**Phase OPS-HARDEN-1（2026-08-06）で全件を実行し、530 / 530 成功した**
+（skip 0 / fail 0・17 ファイル）。
+
+```bash
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+結果は `../docs/release/AUTOMATED_TEST_REPORT.md`、
+基準線は `../docs/release/OPS_HARDENING_BASELINE.md`。
+push / pull_request では `.github/workflows/quality-gates.yml` が
+同じコマンドを自動実行する（Secret 不要）。
+
+各 Phase の観点は `../docs/ops/OPS_NOTIFY_TEST_PLAN.md`・
 `../docs/ops/OPS_FAQ_TEST_PLAN.md`・`../docs/ops/OPS_TICKET_TEST_PLAN.md`・
 `../docs/ops/OPS_TICKET_NOTIFICATION_TEST_PLAN.md`・
 `../docs/ops/OPS_INCIDENT_TEST_PLAN.md`・

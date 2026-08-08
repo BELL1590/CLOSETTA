@@ -56,7 +56,9 @@ function base64UrlEncode(bytes: Uint8Array): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function pemToPkcs8(pem: string): Uint8Array {
+// TS 5.7 以降、`BufferSource` は `ArrayBufferView<ArrayBuffer>` を要求する。
+// crypto.subtle.importKey へ渡せるよう、backing buffer の型を明示する。
+function pemToPkcs8(pem: string): Uint8Array<ArrayBuffer> {
   const body = pem
     .replace(/-----BEGIN PRIVATE KEY-----/, "")
     .replace(/-----END PRIVATE KEY-----/, "")

@@ -296,8 +296,12 @@ void main() {
 
     testWidgets('プロバイダー障害は返却済みと伝える', (tester) async {
       await pumpWithError(tester, const AiProviderError('x'));
-      expect(find.text('AIに接続できませんでした'), findsOneWidget);
+      // Phase OPS-6 で Provider の状態を示唆する文言をやめ、
+      // 見出しは他の失敗と同じ固定文言にした。
+      expect(find.text('コーデを作成できませんでした'), findsOneWidget);
       expect(find.textContaining('AIクレジットは返却されています'), findsOneWidget);
+      // Provider / Model / HTTP ステータスを出さない。
+      expect(find.textContaining('接続'), findsNothing);
     });
 
     testWidgets('不正応答は返却済みと伝える', (tester) async {

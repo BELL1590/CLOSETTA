@@ -38,7 +38,9 @@ function base64UrlToBytes(s: string): Uint8Array {
   return out;
 }
 
-function base64ToBytes(s: string): Uint8Array {
+// TS 5.7 以降、`BufferSource` は `ArrayBufferView<ArrayBuffer>` を要求する。
+// crypto.subtle.importKey へ渡せるよう、backing buffer の型を明示する。
+function base64ToBytes(s: string): Uint8Array<ArrayBuffer> {
   const bin = atob(s);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -46,7 +48,7 @@ function base64ToBytes(s: string): Uint8Array {
 }
 
 /** DER ECDSA署名 (SEQUENCE{INTEGER r, INTEGER s}) → P1363 (r||s 各32byte)。 */
-function derToP1363(der: Uint8Array): Uint8Array | null {
+function derToP1363(der: Uint8Array): Uint8Array<ArrayBuffer> | null {
   try {
     let i = 0;
     if (der[i++] !== 0x30) return null;

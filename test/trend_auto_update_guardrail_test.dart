@@ -82,11 +82,20 @@ void main() {
       expect(RegExp(r'tools:').allMatches(fn).length, 1);
     });
 
-    test('モデル優先順位（research / normalize の Secret 切替）', () {
-      expect(fn.contains('GEMINI_TREND_RESEARCH_MODEL'), true);
-      expect(fn.contains('GEMINI_TREND_NORMALIZE_MODEL'), true);
-      expect(fn.contains('gemini-2.5-flash'), true);
-      expect(fn.contains('gemini-2.5-flash-lite'), true);
+    // Phase OPS-6 で Model 選択は Secret（環境変数）から
+    // AI Gateway の Runtime Config へ移した。
+    // **環境変数の Model 名へ Fallback しない**ことが現在の仕様。
+    test('モデルは Runtime Config から決め、環境変数へ Fallback しない', () {
+      expect(fn.contains('get_ai_runtime_config'), true);
+      expect(fn.contains('planAiAttempts(runtime, "grounding")'), true);
+      for (final ng in const [
+        'GEMINI_TREND_RESEARCH_MODEL',
+        'GEMINI_TREND_NORMALIZE_MODEL',
+        'GEMINI_MODEL',
+        'gemini-2.5-flash',
+      ]) {
+        expect(fn.contains(ng), false, reason: ng);
+      }
     });
 
     test('status=candidate で保存し、自動で active 化しない', () {

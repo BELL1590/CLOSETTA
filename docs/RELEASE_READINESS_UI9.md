@@ -280,7 +280,19 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 38 | 初回オーナー 2 人目の投入が未実施（Ops からは行えない） | 外部コンソール |
 | 39 | 四半期アクセスレビューの運用が未開始 | 運用 |
 
+| 40 | GitHub Actions の品質ゲートが未実行（Workflow は追加済み） | CI |
+
 **現時点の判定：BLOCKED**（上記が解消されるまでストア提出しない）
+
+> **Phase OPS-HARDEN-1（2026-08-06）で品質ベースラインを確立した。**
+> Flutter 1638 件 / Ops 530 件の自動テストが全件成功、
+> Edge Function 48 件の `deno check` が成功、
+> 空の DB へ migration 0001〜0038 の Fresh 適用が成功している。
+> 詳細は `release/OPS_HARDENING_BASELINE.md` /
+> `release/AUTOMATED_TEST_REPORT.md` /
+> `release/MIGRATION_FRESH_APPLY_REPORT.md` /
+> `release/EDGE_FUNCTION_AUTH_MATRIX.md`。
+> **本番反映・外部 Provider 接続・実端末確認はいずれも未実施。**
 
 > **Supabase 本番適用・Edge Function Deploy・Cron 設定・Cloudflare Access・
 > メール通知・Push 実配信は未実施。Guest へのメール通知は未実装。**

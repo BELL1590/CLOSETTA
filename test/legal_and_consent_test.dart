@@ -50,7 +50,11 @@ void main() {
 
   group('ContactScreen', () {
     testWidgets('メール導線が表示される', (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: ContactScreen()));
+      // ContactScreen は FAQ 連携で ConsumerStatefulWidget になったため
+      // ProviderScope が必要。
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: ContactScreen())),
+      );
       await tester.pumpAndSettle();
       expect(find.text('メールで問い合わせる'), findsOneWidget);
       expect(find.textContaining(LegalConfig.contactEmail), findsOneWidget);

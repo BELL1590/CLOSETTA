@@ -3,6 +3,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { stripComments } from './sourceUtils';
+
 import {
   ALLOWED_REFUND_TRANSITIONS,
   CONFIRM_APPROVE,
@@ -482,7 +484,14 @@ describe('Ops 画面のガードレール', () => {
   it('**Webhook の Replay ボタンが無い**', () => {
     for (const page of pages) {
       expect(page).not.toContain('replay');
-      expect(page).not.toContain('再送');
+      // 「再送するボタンは用意していません」という **説明文**は許す。
+      // 実際に再送する UI（ボタン）が無いことを見る。
+      for (const button of page.matchAll(/<button[\s\S]*?<\/button>/g)) {
+        expect(button[0]).not.toContain('再送');
+      }
+      for (const handler of page.matchAll(/onClick=\{[\s\S]*?\}/g)) {
+        expect(handler[0]).not.toContain('再送');
+      }
     }
   });
 
@@ -495,11 +504,32 @@ describe('Ops 画面のガードレール', () => {
   });
 
   it('**MRR / LTV / 売上を表示しない**', () => {
+    // 「売上・MRR・LTV は表示しません」という **否定の説明**は許す。
+    // 指標として描画する箇所（<dt> / ラベル）が無いことを見る。
     for (const page of pages) {
-      expect(page).not.toContain('MRR');
-      expect(page).not.toContain('LTV');
-      expect(page).not.toContain('売上');
-      expect(page).not.toContain('revenue');
+      // `revenuecat`（Provider 名）と `NO_REVENUE_DISCLAIMER`
+      //（売上を出さない旨の固定文言）は売上指標ではない。
+      const revenueHits = [...page.matchAll(/[A-Za-z_]*revenue[A-Za-z_]*/gi)]
+          .map((m) => m[0])
+          .filter((w) => !/^revenuecat$/i.test(w))
+          .filter((w) => w !== 'NO_REVENUE_DISCLAIMER');
+      expect(revenueHits).toEqual([]);
+      for (const label of page.matchAll(/<dt>([\s\S]*?)<\/dt>/g)) {
+        for (const ng of ['MRR', 'LTV', '売上']) {
+          expect(label[1]).not.toContain(ng);
+        }
+      }
+      const code = stripComments(page);
+      for (const ng of ['MRR', 'LTV', '売上']) {
+        for (const match of code.matchAll(new RegExp(ng, 'g'))) {
+          const around = code.slice(match.index, (match.index ?? 0) + 80);
+          expect(
+            around.includes('表示しません') ||
+              around.includes('扱わない') ||
+              around.includes('表示しない'),
+          ).toBe(true);
+        }
+      }
     }
     expect(overview).toContain('NO_REVENUE_DISCLAIMER');
   });

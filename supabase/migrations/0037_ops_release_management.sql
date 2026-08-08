@@ -211,10 +211,13 @@ create table if not exists public.app_releases (
                       'rolling_out', 'live', 'halted', 'rejected',
                       'cancelled', 'superseded')),
   -- SemVer 互換（1.0.0 / 1.0.0-beta.1 / 1.0.0+build まで許す）。
+  -- `~` と `||` は同じ優先順位で左結合のため、連結を必ず括弧で包む。
+  -- 括弧が無いと `(version_name ~ 'A') || 'B'` と解釈され、
+  -- CHECK が boolean ではなく text になって適用に失敗する。
   constraint app_releases_version_name_format
-    check (version_name ~
+    check (version_name ~ (
       '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
-      || '(-[0-9A-Za-z.-]{1,30})?(\+[0-9A-Za-z.-]{1,30})?$'),
+      || '(-[0-9A-Za-z.-]{1,30})?(\+[0-9A-Za-z.-]{1,30})?$')),
   constraint app_releases_build_number_range
     check (build_number >= 1 and build_number <= 2147483647),
   constraint app_releases_title_len

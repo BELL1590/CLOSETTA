@@ -906,7 +906,8 @@ begin
   insert into public.support_ticket_messages (
     ticket_id, sender_type, sender_user_id, body, client_message_id
   ) values (v_ticket.id, 'user', p_user_id, p_body, p_client_message_id)
-  on conflict (ticket_id, client_message_id) do nothing
+  on conflict (ticket_id, client_message_id)
+    where client_message_id is not null do nothing
   returning id into v_message_id;
 
   if v_message_id is null then
@@ -1158,7 +1159,8 @@ begin
   insert into public.support_ticket_messages (
     ticket_id, sender_type, sender_admin_id, body, client_message_id
   ) values (v_ticket.id, 'admin', auth.uid(), p_body, p_client_message_id)
-  on conflict (ticket_id, client_message_id) do nothing
+  on conflict (ticket_id, client_message_id)
+    where client_message_id is not null do nothing
   returning id into v_message_id;
 
   if v_message_id is null then

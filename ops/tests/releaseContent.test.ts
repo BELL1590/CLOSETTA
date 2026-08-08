@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -595,9 +595,14 @@ describe('リリース管理: Route と権限', () => {
 });
 
 describe('リリース管理: appMeta', () => {
-  it('migration が 0037 になっている', () => {
-    expect(LATEST_MIGRATION_NUMBER).toBe('0037');
-    expect(LATEST_MIGRATION_FILE).toBe('0037_ops_release_management.sql');
+  // LATEST_MIGRATION_* は Phase ごとに進むため、
+  // ここでは **OPS-7 の migration が存在し、それ以降であること**だけを見る
+  // （最大連番との一致は appMeta.test.ts が検証する）。
+  it('OPS-7 の migration が存在し、最新がそれ以降になっている', () => {
+    const migrations = readdirSync(join(repoRoot, 'supabase', 'migrations'));
+    expect(migrations).toContain('0037_ops_release_management.sql');
+    expect(Number(LATEST_MIGRATION_NUMBER)).toBeGreaterThanOrEqual(37);
+    expect(LATEST_MIGRATION_FILE).toMatch(/^\d{4}_.*\.sql$/);
   });
 
   it('releases 機能が実装済みになっている', () => {

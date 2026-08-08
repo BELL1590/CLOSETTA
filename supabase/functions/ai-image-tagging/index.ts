@@ -815,6 +815,7 @@ Deno.serve(async (req) => {
           imageBase64,
           promptText,
           trendLabels,
+          requestId,
         });
         geminiMs = mark() - geminiStart;
         parseMs = pm;
@@ -949,6 +950,8 @@ async function callGeminiTagging(params: {
   imageBase64: string;
   promptText: string;
   trendLabels: string[];
+  // 失敗ログを requestId で追えるようにするためだけに受け取る。
+  requestId: string;
 }): Promise<{
   json: Record<string, unknown>;
   tokens: { input: number | null; output: number | null };
@@ -1022,8 +1025,10 @@ async function callGeminiTagging(params: {
   const parseMs = performance.now() - parseStart;
   if (!parsed) {
     // 画像 base64・API キー・AI 出力本文は出さない（長さのみ）。
-    console.error(`[ai-image-tagging] parse failed model=${model.model} ` +
-      `responseLength=${text.length}`);
+    console.error(
+      `[ai-image-tagging] parse failed requestId=${params.requestId} ` +
+        `model=${model.model} responseLength=${text.length}`,
+    );
     throw new AiAttemptError("invalid_response");
   }
   return { json: parsed, tokens, parseMs };

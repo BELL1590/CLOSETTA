@@ -130,10 +130,10 @@ Deno.serve(async (req) => {
   for (let page = 0;; page++) {
     const { data: rows, error } = await admin
       .from("notification_settings")
+      // supabase-js は select() が単一の文字列リテラルのときだけ
+      // 行の型を推論できる（連結すると GenericStringError になる）。
       .select(
-        "user_id, master_enabled, daily_outfit_enabled, daily_outfit_time, " +
-          "wear_log_enabled, wear_log_time, quiet_hours_enabled, " +
-          "quiet_hours_start, quiet_hours_end, timezone",
+        "user_id, master_enabled, daily_outfit_enabled, daily_outfit_time, wear_log_enabled, wear_log_time, quiet_hours_enabled, quiet_hours_start, quiet_hours_end, timezone",
       )
       .eq("master_enabled", true)
       .or("daily_outfit_enabled.eq.true,wear_log_enabled.eq.true")

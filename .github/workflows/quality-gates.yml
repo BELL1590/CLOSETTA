@@ -1,0 +1,108 @@
+# CLOSETTA 品質ゲート（Phase OPS-HARDEN-1）
+#
+# **Secret を一切必要としない。**
+# 本番 Supabase / RevenueCat / Gemini / FCM / APNs /
+# App Store / Google Play へは接続しない。
+#
+# 失敗を無視しない（continue-on-error は使わない）。
+name: quality-gates
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+# 同じ ref の古い実行は打ち切る（結果を握りつぶすわけではない）。
+concurrency:
+  group: quality-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter (format / analyze / test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Project 要件に合わせて固定する（pubspec.yaml: sdk >=3.6.0 <4.0.0）。
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.8'
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: dart format（差分があれば失敗）
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: flutter analyze
+        run: flutter analyze
+
+      - name: flutter test
+        run: flutter test
+
+  ops:
+    name: Ops Web (typecheck / lint / test / build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ops
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ops/package-lock.json
+
+      # package-lock.json と package.json の不整合をここで検出する。
+      - name: npm ci
+        run: npm ci
+
+      - name: typecheck
+        run: npm run typecheck
+
+      - name: lint
+        run: npm run lint
+
+      - name: test
+        run: npm test
+
+      # Build に Secret は不要（VITE_SUPABASE_* が無くてもモック表示になる）。
+      - name: build
+        run: npm run build
+
+  edge-functions:
+    name: Edge Functions (deno check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      # 全 Function の構文・Import 解決・型を確認する。
+      # Deploy はしない（本番接続なし）。
+      - name: deno check（全 Edge Function）
+        run: |
+          set -euo pipefail
+          fail=0
+          for f in $(find supabase/functions -mindepth 2 -maxdepth 2 -name 'index.ts' | sort); do
+            if deno check --no-lock "$f"; then
+              echo "OK  $f"
+            else
+              echo "NG  $f"
+              fail=1
+            fi
+          done
+          exit "$fail"

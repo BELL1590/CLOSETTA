@@ -43,6 +43,18 @@
 Staging へ適用 → 確認 → Production へ適用
 ```
 
+**適用前に、空の DB への Fresh 適用が通ることを確認する。**
+
+```bash
+supabase start
+supabase db reset      # 0001〜0038 を順番に適用
+supabase db lint       # error 0 であること
+```
+
+Phase OPS-HARDEN-1 でこの手順を実行し、38 件すべての適用と
+`db lint` error 0 を確認した（`MIGRATION_FRESH_APPLY_REPORT.md`）。
+**`0001〜0038` は Freeze 済み。以後の修正は `0039` 以降で行う。**
+
 - 適用する番号を Checklist へ記録する
 - 新規テーブルの RLS を必ず確認する
 - Rollback 手順を先に決めておく（ROLLBACK_RUNBOOK.md）
@@ -63,6 +75,17 @@ Deploy 前は Ops の `/settings` から招待・無効化・MFA 復旧を実行
 ## 3. Edge Function を Deploy する
 
 Verify JWT の設定を間違えないこと。
+**全 48 関数の一覧は `EDGE_FUNCTION_AUTH_MATRIX.md`**（Verify JWT /
+認証方式 / 必要 Secret / 呼出し元）。`supabase/config.toml` にも
+全関数を明示宣言してある（宣言漏れは既定 ON になる）。
+
+Deploy 前に静的検証を通す。
+
+```bash
+for f in $(find supabase/functions -mindepth 2 -maxdepth 2 -name 'index.ts' | sort); do
+  deno check --no-lock "$f"
+done
+```
 
 | 種別 | Verify JWT |
 | --- | --- |
@@ -180,6 +203,8 @@ Ops へ記録するのは、ストアの画面で確認した結果だけ:
 ## 未実施
 
 この順序は本番でまだ 1 度も実行していない。
+ローカルでの Fresh 適用と静的検証だけが済んでいる
+（`OPS_HARDENING_BASELINE.md`）。
 Supabase 本番適用、Edge Function のデプロイ、ストアへの実提出、
 実端末での更新確認はいずれも未実施。
 管理者招待メールの実送信・Auth Ban・実 MFA 復旧も未確認。

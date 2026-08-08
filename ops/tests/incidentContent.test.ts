@@ -524,7 +524,11 @@ describe('Incident から Push を自動送信しない', () => {
       expect(source).not.toContain('sendBroadcast');
       expect(source).not.toContain('enqueue');
       expect(source).not.toContain('notification_jobs');
-      expect(source).not.toContain('dryRun');
+      // 通知センター側の手順を説明する文言（内容確認（dryRun）…）は許す。
+      // **この画面から dryRun / 送信を実行しない**ことを見る。
+      expect(source).not.toContain('dryRun:');
+      expect(source).not.toContain('dryRun=');
+      expect(source).not.toContain('functions.invoke');
     }
   });
 

@@ -186,7 +186,9 @@ void main() {
       // active 0件時は enum を固定しない（条件付き追加）
       expect(tagging.contains('if (trendLabels.length > 0)'), true);
       expect(tagging.contains('properties.trendTags'), true);
-      expect(tagging.contains('buildResponseSchema(trendLabels)'), true);
+      // 呼び出しは params 経由（buildResponseSchema(params.trendLabels)）。
+      expect(tagging.contains('function buildResponseSchema('), true);
+      expect(tagging.contains('buildResponseSchema(params.trendLabels)'), true);
       // プロンプトのルール
       expect(tagging.contains('現在のトレンド候補:'), true);
       expect(tagging.contains('無理にトレンドタグを付けない'), true);

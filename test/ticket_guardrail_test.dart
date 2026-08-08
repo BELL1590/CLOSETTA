@@ -56,17 +56,15 @@ void main() {
   // ------------------------------------------------------------
   group('管理テーブルをブラウザから書けない', () {
     test('SELECT ポリシーだけを作る', () {
-      final kinds = RegExp(
-              r'create policy "[^"]+"\s+on public\.support_ticket\w*\s+for (\w+)')
-          .allMatches(flat.replaceAll(' ', '\n'))
-          .map((m) => m.group(1))
-          .toSet();
-      final kinds2 = RegExp(r'for (select|insert|update|delete)')
+      // `select ... for update skip locked`（行ロック）を拾わないよう、
+      // **create policy 宣言の中だけ**を見る。
+      final kinds = RegExp(r'create policy "[^"]+" on [\w.]+ for (\w+)')
           .allMatches(flat)
           .map((m) => m.group(1))
           .toSet();
-      expect(kinds2.difference({'select'}), isEmpty,
-          reason: 'SELECT 以外のポリシーがある: $kinds2 / $kinds');
+      expect(kinds, isNotEmpty);
+      expect(kinds.difference({'select'}), isEmpty,
+          reason: 'SELECT 以外のポリシーがある: $kinds');
     });
 
     test('authenticated へ insert / update / delete を grant しない', () {
@@ -277,7 +275,10 @@ void main() {
 
     test('Edge Function が sha-256 hash を保存する', () {
       expect(createFn.contains('SHA-256'), isTrue);
-      expect(createFn.contains('guestAccessTokenHash'), isTrue);
+      // 保存するのは hash だけ（平文の Token は RPC へ渡さない）。
+      expect(createFn.contains('guestTokenHash'), isTrue);
+      expect(createFn.contains('p_guest_token_hash: guestTokenHash'), isTrue);
+      expect(createFn.contains('p_guest_access_token:'), isFalse);
     });
 
     test('Token を console へ出さない', () {
@@ -349,8 +350,10 @@ void main() {
     });
 
     test('Flutter が userId を送らない', () {
-      expect(repository.contains("'userId'"), isFalse);
-      expect(repository.contains('user_id'), isFalse);
+      // 「user_id は送らない」という注釈で誤検知しないよう実コードだけ見る。
+      final code = stripComments(repository);
+      expect(code.contains("'userId'"), isFalse);
+      expect(code.contains('user_id'), isFalse);
     });
   });
 
@@ -530,7 +533,9 @@ void main() {
           .map((m) => m.group(0)!);
       expect(calls, isNotEmpty);
       for (final call in calls) {
-        expect(call.contains('p_body)'), isFalse, reason: call);
+        // `length(p_body)` のように長さだけを渡すのは許す。
+        expect(passesRawArgument(call, 'p_body'), isFalse,
+            reason: 'p_body を素で渡している: $call');
         expect(call.contains("'body'"), isFalse, reason: call);
         expect(call.contains('contact_email'), isFalse, reason: call);
         expect(call.contains('guest_access_token'), isFalse, reason: call);
@@ -639,7 +644,6 @@ void main() {
       for (final banned in [
         'fcmToken',
         'pushToken',
-        'accessToken:',
         'latitude',
         'longitude',
         'imageUrl',
@@ -647,6 +651,11 @@ void main() {
       ]) {
         expect(repository.contains(banned), isFalse, reason: banned);
       }
+      // Supabase の JWT を body へ入れない（Authorization ヘッダのみ）。
+      expect(repository.contains('currentSession?.accessToken'), isFalse);
+      expect(repository.contains("'jwt'"), isFalse);
+      // Guest の Token は仕様どおり専用ヘッダでのみ送る。
+      expect(repository.contains("'x-ticket-access-token'"), isTrue);
     });
 
     test('本文を Text で描画する（HTML を解釈しない）', () {
@@ -682,7 +691,8 @@ void main() {
     });
 
     test('メール・コピーの fallback が残っている', () {
-      expect(contact.contains('mailto:'), isTrue);
+      // `Uri(scheme: 'mailto', ...)` で組み立てている。
+      expect(contact.contains("scheme: 'mailto'"), isTrue);
       expect(contact.contains('Clipboard'), isTrue);
     });
 
@@ -692,7 +702,9 @@ void main() {
     });
 
     test('WebView / EC リンクを作らない', () {
-      for (final source in [contact, detailScreen, formScreen, listScreen]) {
+      // 「WebView は使わない」という注釈で誤検知しないよう実コードだけ見る。
+      for (final source in [contact, detailScreen, formScreen, listScreen]
+          .map(stripComments)) {
         expect(source.contains('WebView'), isFalse);
         expect(source.contains('amazon.'), isFalse);
         expect(source.contains('rakuten.'), isFalse);

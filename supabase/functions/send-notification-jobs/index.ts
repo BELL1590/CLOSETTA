@@ -42,7 +42,9 @@ function base64UrlEncode(bytes: Uint8Array): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function pemToPkcs8(pem: string): Uint8Array {
+// TS 5.7 以降、`BufferSource` は `ArrayBufferView<ArrayBuffer>` を要求する。
+// crypto.subtle.importKey へ渡せるよう、backing buffer の型を明示する。
+function pemToPkcs8(pem: string): Uint8Array<ArrayBuffer> {
   const body = pem
     .replace(/-----BEGIN PRIVATE KEY-----/, "")
     .replace(/-----END PRIVATE KEY-----/, "")
@@ -282,9 +284,10 @@ Deno.serve(async (req) => {
     // 送信直前に設定を再確認（enqueue 後の OFF を尊重・§15）
     const { data: settings } = await admin
       .from("notification_settings")
+      // supabase-js は select() が単一の文字列リテラルのときだけ
+      // 行の型を推論できる（連結すると GenericStringError になる）。
       .select(
-        "master_enabled, daily_outfit_enabled, wear_log_enabled, " +
-          "announcement_enabled, support_reply_enabled",
+        "master_enabled, daily_outfit_enabled, wear_log_enabled, announcement_enabled, support_reply_enabled",
       )
       .eq("user_id", job.user_id)
       .maybeSingle();

@@ -49,9 +49,15 @@ void main() {
   // ------------------------------------------------------------
   group('新しいテーブルをブラウザから読み書きできない', () {
     test('ポリシーを 1 つも作らない', () {
+      // `before update on public.<table> for each row`（trigger）を
+      // 拾わないよう、**create policy 宣言だけ**を見る。
+      final policies = RegExp(r'create policy "[^"]+" on ([\w.]+)')
+          .allMatches(flat)
+          .map((m) => m.group(1)!)
+          .toSet();
       for (final table in newTables) {
         expect(flat.contains('create policy "$table'), isFalse, reason: table);
-        expect(flat.contains('on public.$table for'), isFalse, reason: table);
+        expect(policies.contains('public.$table'), isFalse, reason: table);
       }
     });
 
@@ -182,7 +188,7 @@ void main() {
   group('Outbox に本文・Token・メールを保存しない', () {
     final table = RegExp(
             r'create table if not exists public\.support_ticket_notification_outbox'
-            r'\([\s\S]*?\n\);')
+            r'\s*\([\s\S]*?\n\);')
         .firstMatch(sql)
         ?.group(0);
 
@@ -281,9 +287,11 @@ void main() {
     });
 
     test('二重送信では Outbox を作らない', () {
+      // 部分 UNIQUE index に合わせて述語つきで書いている。
       expect(
-        reply!
-            .contains('on conflict (ticket_id, client_message_id) do nothing'),
+        flattenWhitespace(reply!).contains('on conflict '
+            '(ticket_id, client_message_id) '
+            'where client_message_id is not null do nothing'),
         isTrue,
       );
       final duplicateBranch = reply.substring(
@@ -334,10 +342,16 @@ void main() {
 
     test('Guest を sent にしない（skipped + 固定コード）', () {
       expect(workerFn.contains('GUEST_NOTIFICATION_UNAVAILABLE'), isTrue);
-      final guestBranch = workerFn.substring(
-        workerFn.indexOf('if (row.recipient_kind !== "authenticated_user"'),
-        workerFn.indexOf('const { data, error } = await service.rpc('),
+      final start =
+          workerFn.indexOf('if (row.recipient_kind !== "authenticated_user"');
+      expect(start, greaterThan(-1));
+      // helper 内にも同じ rpc 呼び出しがあるため、**分岐より後ろ**を探す。
+      final end = workerFn.indexOf(
+        'const { data, error } = await service.rpc(',
+        start,
       );
+      expect(end, greaterThan(start));
+      final guestBranch = workerFn.substring(start, end);
       expect(guestBranch.contains('"sent"'), isFalse);
     });
 
@@ -353,8 +367,10 @@ void main() {
               r'[\s\S]*?\$\$;')
           .firstMatch(sql)!
           .group(0)!;
+      // 最後の段は `else 120`。`then` / `else` どちらでも良い。
       for (final minutes in ['1', '5', '30', '120']) {
-        expect(fn.contains('then $minutes'), isTrue, reason: minutes);
+        expect(RegExp('(then|else) $minutes\\b').hasMatch(fn), isTrue,
+            reason: minutes);
       }
     });
 
@@ -695,7 +711,9 @@ void main() {
           .map((m) => m.group(0)!);
       expect(calls, isNotEmpty);
       for (final call in calls) {
-        expect(call.contains('p_body)'), isFalse, reason: call);
+        // `length(p_body)` のように長さだけを渡すのは許す。
+        expect(passesRawArgument(call, 'p_body'), isFalse,
+            reason: 'p_body を素で渡している: $call');
         expect(call.contains("'body'"), isFalse, reason: call);
         expect(call.contains('contact_email'), isFalse, reason: call);
         expect(call.contains('token'), isFalse, reason: call);

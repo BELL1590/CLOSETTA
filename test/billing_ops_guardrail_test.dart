@@ -114,8 +114,10 @@ void main() {
               r'[\s\S]*?\$\$;')
           .firstMatch(sql)!
           .group(0)!;
+      // 最後の段は `else 120`。`then` / `else` どちらでも良い。
       for (final minutes in ['1', '5', '30', '120']) {
-        expect(body.contains('then $minutes'), isTrue, reason: minutes);
+        expect(RegExp('(then|else) $minutes\\b').hasMatch(body), isTrue,
+            reason: minutes);
       }
     });
 
@@ -289,10 +291,13 @@ void main() {
   // ------------------------------------------------------------
   group('管理テーブルをブラウザから書けない', () {
     test('SELECT ポリシーだけを作る', () {
-      final kinds = RegExp(r'for (select|insert|update|delete)')
+      // `select ... for update skip locked`（行ロック）を拾わないよう、
+      // **create policy 宣言の中だけ**を見る。
+      final kinds = RegExp(r'create policy "[^"]+" on [\w.]+ for (\w+)')
           .allMatches(flat)
           .map((m) => m.group(1))
           .toSet();
+      expect(kinds, isNotEmpty);
       expect(kinds.difference({'select'}), isEmpty,
           reason: 'SELECT 以外のポリシーがある: $kinds');
     });
@@ -460,8 +465,26 @@ void main() {
 
   group('返金は自動実行しない', () {
     test('ストア返金 API を呼ばない', () {
+      // `refund_followup`（理由コード）や `OPS_REFUND_UNEXPECTED`（エラーコード）は
+      // 返金の実行ではない。**返金を実行する外部 API 呼び出しが無いこと**を見る。
       for (final fn in [reconcileFn, webhookFn]) {
-        expect(fn.contains('refund'), isFalse);
+        for (final ng in const [
+          'refundPurchase',
+          'refunds',
+          '/refund',
+          'androidpublisher',
+          'refundSubscription',
+          'issueRefund',
+        ]) {
+          expect(fn.contains(ng), isFalse, reason: ng);
+        }
+        // RevenueCat へは購読状態の参照だけ。
+        final urls = RegExp(r'https://api\.revenuecat\.com[^`"\s]*')
+            .allMatches(fn)
+            .map((m) => m.group(0)!);
+        for (final url in urls) {
+          expect(url.contains('refund'), isFalse, reason: url);
+        }
       }
       expect(sql.contains('api.storekit'), isFalse);
       expect(sql.contains('androidpublisher'), isFalse);
@@ -522,7 +545,7 @@ void main() {
   group('返金テーブルに秘密情報を保存しない', () {
     final table =
         RegExp(r'create table if not exists public\.billing_refund_requests'
-                r'\([\s\S]*?\n\);')
+                r'\s*\([\s\S]*?\n\);')
             .firstMatch(sql)
             ?.group(0);
 
@@ -681,7 +704,9 @@ void main() {
           .map((m) => m.group(0)!);
       expect(calls, isNotEmpty);
       for (final call in calls) {
-        expect(call.contains('p_reason_note)'), isFalse, reason: call);
+        // `coalesce(length(p_reason_note), 0)` のような長さだけは許す。
+        expect(passesRawArgument(call, 'p_reason_note'), isFalse,
+            reason: 'p_reason_note を素で渡している: $call');
         expect(call.contains('receipt'), isFalse, reason: call);
         expect(call.contains('email'), isFalse, reason: call);
         expect(call.contains('p_masked_reference'), isFalse, reason: call);
@@ -730,11 +755,42 @@ void main() {
     });
 
     test('アプリから plan を変更する経路が無い', () {
+      // 分析イベントの `properties: {'plan': id}` や
+      // 新規行作成時の既定値 `'plan': 'free'`（0014 の trigger が
+      // authenticated からの plan **変更**を拒否する）は対象外。
+      // 見るのは「アプリから plan を書き換える経路」だけ。
+      // プロフィール項目の更新（display_name など）は正当な機能なので、
+      // `users` の update そのものは禁止しない。
+      // 見るのは **plan / is_premium を書き換える経路**だけ。
+      final updateCall = RegExp(r'\.(update|upsert)\(\{[\s\S]*?\}\)');
+      final insertCall = RegExp(r'\.insert\(\{[\s\S]*?\}\)');
       for (final file in dartSources('lib')) {
-        expect(file.source.contains(".from('users').update"), isFalse,
+        for (final call in updateCall.allMatches(file.source)) {
+          expect(call.group(0)!.contains("'plan'"), isFalse,
+              reason: '${file.path} が plan を更新している');
+          expect(call.group(0)!.contains("'is_premium'"), isFalse,
+              reason: '${file.path} が is_premium を更新している');
+        }
+        // 新規行の作成だけは既定値 `free` を明示してよい（昇格ではない）。
+        for (final call in insertCall.allMatches(file.source)) {
+          final body = call.group(0)!;
+          if (!body.contains("'plan'")) continue;
+          expect(body.contains("'plan': 'free'"), isTrue,
+              reason: '${file.path} が free 以外の plan を作成している');
+          expect(body.contains("'is_premium'"), isFalse, reason: file.path);
+        }
+        // premium へ引き上げる値をアプリ側に書かない。
+        expect(file.source.contains("'plan': 'premium'"), isFalse,
             reason: file.path);
-        expect(file.source.contains("'plan': "), isFalse, reason: file.path);
       }
+      // 最終的な担保は DB トリガ（0014）。
+      expect(baseSql.contains('prevent_user_billing_fields_update'), isFalse,
+          reason: '0014 で定義しているため 0022 には無い');
+      final hardening = readSourceSync(
+          'supabase/migrations/0014_billing_security_hardening.sql');
+      expect(hardening.contains('plan cannot be updated by client'), isTrue);
+      expect(
+          hardening.contains('is_premium cannot be updated by client'), isTrue);
     });
 
     test('Receipt / 注文 ID を表示しない', () {

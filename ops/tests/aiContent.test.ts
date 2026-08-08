@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -46,6 +46,7 @@ import {
   OPS_FEATURES,
 } from '../src/lib/appMeta';
 import { PERMISSION_KEYS } from '../src/types/admin';
+import { stripComments } from './sourceUtils';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const srcDir = join(here, '..', 'src');
@@ -145,8 +146,15 @@ describe('AI Gateway: 推定コストの表記', () => {
   });
 
   it('「実請求額」「確定請求」と表示しない', () => {
-    for (const ng of ['実請求額', '確定請求', '請求額', '売上']) {
-      expect(allAiSources).not.toContain(ng);
+    // 「そう書かない」と書いた注釈で誤検知しないよう実コードだけを見る。
+    const code = stripComments(allAiSources);
+    for (const ng of ['確定請求', '売上']) {
+      expect(code).not.toContain(ng);
+    }
+    // 「実請求額ではありません」という **否定の説明**だけを許す。
+    for (const match of code.matchAll(/実請求額/g)) {
+      const after = code.slice(match.index, (match.index ?? 0) + 24);
+      expect(after).toContain('ではありません');
     }
   });
 });
@@ -177,16 +185,23 @@ describe('AI Gateway: 確認入力', () => {
 
 describe('AI Gateway: Secret / Prompt / 画像 / User ID を扱わない', () => {
   it('Secret・Endpoint の入力欄が無い', () => {
+    const code = stripComments(allAiSources);
     for (const ng of [
-      'apiKey',
-      'api_key',
       'API Key を入力',
       'endpoint',
       'Endpoint を入力',
       'GEMINI_API_KEY',
       'service_role',
     ]) {
-      expect(allAiSources).not.toContain(ng);
+      expect(code).not.toContain(ng);
+    }
+    // `apiKeyConfigured`（設定済みかどうかの boolean）と
+    // `api_key_not_configured`（Health の失敗コード）だけを許す。
+    // **キーそのもの**を受け取る／表示する経路は無い。
+    for (const match of code.matchAll(/api[_]?[kK]ey\w*/g)) {
+      expect(['apiKeyConfigured', 'api_key_not_configured']).toContain(
+        match[0],
+      );
     }
   });
 
@@ -208,7 +223,13 @@ describe('AI Gateway: Secret / Prompt / 画像 / User ID を扱わない', () =>
     expect(aiApi).toContain(
       '{ body: { featureKey: params.featureKey, checkType: params.checkType } }',
     );
-    expect(aiApi).not.toContain('model:');
+    // Route 設定 RPC の `p_primary_model:` を拾わないよう、
+    // **Health 関数の本体だけ**を見る。
+    const healthStart = aiApi.indexOf('export async function runAiHealthCheck');
+    expect(healthStart).toBeGreaterThan(-1);
+    const healthBody = aiApi.slice(healthStart, healthStart + 900);
+    expect(healthBody).not.toContain('model:');
+    expect(healthBody).not.toContain('prompt');
   });
 
   it('価格の実値ではなく設定済みかどうかを持つ', () => {
@@ -430,9 +451,15 @@ describe('AI Gateway: Route と権限', () => {
 });
 
 describe('AI Gateway: appMeta', () => {
-  it('migration が 0036 になっている', () => {
-    expect(LATEST_MIGRATION_NUMBER).toBe('0036');
-    expect(LATEST_MIGRATION_FILE).toBe('0036_ops_ai_gateway.sql');
+  // LATEST_MIGRATION_* は Phase ごとに進むため、
+  // ここでは **OPS-6 の migration が存在し、それ以降であること**だけを見る
+  // （最大連番との一致は appMeta.test.ts が検証する）。
+  it('OPS-6 の migration が存在し、最新がそれ以降になっている', () => {
+    const repoRoot = join(here, '..', '..');
+    const migrations = readdirSync(join(repoRoot, 'supabase', 'migrations'));
+    expect(migrations).toContain('0036_ops_ai_gateway.sql');
+    expect(Number(LATEST_MIGRATION_NUMBER)).toBeGreaterThanOrEqual(36);
+    expect(LATEST_MIGRATION_FILE).toMatch(/^\d{4}_.*\.sql$/);
   });
 
   it('ai 機能が実装済みになっている', () => {

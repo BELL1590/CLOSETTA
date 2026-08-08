@@ -506,9 +506,10 @@ void main() {
     });
 
     test('アプリ側に service_role が無い', () {
+      // 「service_role は使わない」という注釈で誤検知しないよう実コードだけ見る。
       for (final file in dartSources('lib')) {
         expect(
-          file.source.contains('service_role'),
+          stripComments(file.source).contains('service_role'),
           isFalse,
           reason: '${file.path} に service_role を置かない',
         );

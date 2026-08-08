@@ -200,9 +200,26 @@ npm test
 | `tests/aiContent.test.ts` | AI の取得失敗時に 0 を出さないこと・推定コスト表記・確認入力・非表示項目 |
 | `tests/releaseContent.test.ts` | リリースの状態遷移・Platform/Channel 制限・自己承認拒否・必須更新の要件・非表示項目 |
 | `tests/adminContent.test.ts` | Auth Admin API 非使用・Masked Email・二者承認・最終 Owner 保護・Permission Matrix 読み取り専用・取得失敗時に 0 を出さないこと |
+| `tests/edgeFunctionConfig.test.ts` | `supabase/functions/` と `supabase/config.toml` の一致、`verify_jwt` の明示、OFF 13 件の許可リスト一致 |
 
 **Phase OPS-HARDEN-1（2026-08-06）で全件を実行し、530 / 530 成功した**
 （skip 0 / fail 0・17 ファイル）。
+
+**Phase OPS-HARDEN-2（2026-08-08）で 537 / 537 成功**
+（skip 0 / fail 0・18 ファイル）。`tests/edgeFunctionConfig.test.ts` を追加し、
+Edge Function ディレクトリを増やしたのに `supabase/config.toml` へ
+宣言し忘れると落ちるようにした。宣言漏れの Function は Deploy 対象から
+外れるため、気付けないまま本番へ出る事故を防ぐ。
+
+DB 権限そのものの回帰テストは Ops ではなくローカル DB 側にある。
+
+```bash
+../supabase/tests/local_harness/run_db_checks.sh
+```
+
+Docker 無しでローカル PostgreSQL へ `0001〜0039` を Fresh 適用し、
+`anon` / `authenticated` の TRUNCATE / REFERENCES / TRIGGER が 0 であること
+などを、実際に `set role` して検証する。**本番 / Staging へは接続しない。**
 
 ```bash
 npm ci

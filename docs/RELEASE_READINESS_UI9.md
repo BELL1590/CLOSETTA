@@ -280,8 +280,6 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 | 38 | 初回オーナー 2 人目の投入が未実施（Ops からは行えない） | 外部コンソール |
 | 39 | 四半期アクセスレビューの運用が未開始 | 運用 |
 
-| 40 | GitHub Actions の品質ゲートが未実行（Workflow は追加済み） | CI |
-
 **現時点の判定：BLOCKED**（上記が解消されるまでストア提出しない）
 
 > **Phase OPS-HARDEN-1（2026-08-06）で品質ベースラインを確立した。**
@@ -293,6 +291,18 @@ EC連携 / WebView / フリマ投稿 / SNSコミュニティ / 独自AI学習 / 
 > `release/MIGRATION_FRESH_APPLY_REPORT.md` /
 > `release/EDGE_FUNCTION_AUTH_MATRIX.md`。
 > **本番反映・外部 Provider 接続・実端末確認はいずれも未実施。**
+
+> **Phase OPS-HARDEN-2（2026-08-08）で DB 権限を Hardening した。**
+> migration `0039` で `anon` / `authenticated` から
+> TRUNCATE / REFERENCES / TRIGGER を除去し（33 → 0）、
+> 将来の新規 Table へ再付与されないよう Default ACL も補正した。
+> `0001〜0038` は Freeze したまま差分 0。
+> Fresh 適用 39 / 39、`db lint` error 0、
+> Flutter 1639 件 / Ops 537 件 / Edge 48 件がすべて成功。
+> **GitHub Actions の品質ゲートが実際に実行され、3 Job すべて green。**
+> 詳細は `release/OPS_HARDENING_PRIVILEGE_REPORT.md` /
+> `release/GITHUB_ACTIONS_QUALITY_GATE_REPORT.md`。
+> **本番 / Staging Supabase は依然として未接続。本番公開は BLOCKED のまま。**
 
 > **Supabase 本番適用・Edge Function Deploy・Cron 設定・Cloudflare Access・
 > メール通知・Push 実配信は未実施。Guest へのメール通知は未実装。**

@@ -146,3 +146,78 @@ rg -n "..." ops/dist build
 - GitHub Actions の実行（Workflow 追加のみ）
 
 **本番公開: BLOCKED**
+
+---
+
+# 追記: Phase OPS-HARDEN-2（2026-08-08）
+
+Base Commit: `9c9a1b30cc6c579a75a7f1763b9ad431b90da392`
+Branch: `claude/new-session-do2yk2`
+
+新機能は追加していない。`0001〜0038` は Freeze したまま差分 0。
+
+## A. 更新後のベースライン
+
+| 項目 | 状態 |
+| --- | --- |
+| `dart format --output=none --set-exit-if-changed .` | 成功（差分なし） |
+| `flutter analyze` | 成功（No issues found!） |
+| `flutter test` | **1639 / 1639 成功**（skip 0 / fail 0） |
+| Ops `npm ci` / `typecheck` / `lint` / `build` | 成功 |
+| Ops `npm test` | **537 / 537 成功**（skip 0 / fail 0・18 ファイル） |
+| Edge Function `deno check` | **48 / 48 成功** |
+| Migration Fresh 適用 | **0001〜0039 の 39 件すべて成功** |
+| `supabase db lint` | error **0** |
+| Secret 実値の混入 | 0 件 |
+| **GitHub Actions 品質ゲート** | **実走して 3 Job すべて green** |
+
+**この水準を下回る変更を main へ入れない。**
+
+Flutter は 1638 → 1639 になっているが、テストは追加していない。
+OPS-HARDEN-1 と実行環境（Flutter 3.44.8 / Dart 3.12.2）が異なるための差。
+
+## B. Known Issue の解消
+
+OPS-HARDEN-1 で残していた次の Known Issue を migration `0039` で解消した。
+
+```text
+anon / authenticated への TRUNCATE / REFERENCES / TRIGGER
+  Before: 各 33 relation
+  After : 各 0
+```
+
+Default ACL も補正したため、将来の新規 Table で再発しない。
+`SELECT / INSERT / UPDATE / DELETE` と `service_role` の権限は変更していない。
+
+詳細と Before / After の実測値は
+`OPS_HARDENING_PRIVILEGE_REPORT.md`。
+
+## C. 追加した検証
+
+| 検証 | 場所 |
+| --- | --- |
+| DB 権限回帰テスト（Catalog 実測 + 実際に `set role` して実行） | `supabase/tests/local_harness/privilege_regression_test.sql` |
+| Docker 無しの Fresh 適用ハーネス | `supabase/tests/local_harness/reset_local_db.sh` |
+| `supabase/config.toml` の宣言漏れ検出 | `ops/tests/edgeFunctionConfig.test.ts` |
+
+権限回帰テストは、わざと権限を戻すと落ちることを確認済み（negative control）。
+
+## D. 残っている Known Issue
+
+- legacy 33 relation への `anon` の CRUD GRANT（RLS で実効遮断済み・§10.1）
+- `supabase_admin` の Default ACL は対象外（public に Table を作らない・§10.2）
+- Sequence / Function の Default ACL は現行設計のまま（§10.3）
+
+いずれも `OPS_HARDENING_PRIVILEGE_REPORT.md` §10 に根拠付きで記載。
+
+## E. 未実施 / 本番 BLOCKER（変更なし）
+
+- 本番・Staging Supabase への migration 適用
+- Edge Function の Deploy と Cron 稼働
+- 管理者招待メールの実送信 / Auth Ban / MFA Factor 削除
+- RevenueCat / Gemini / FCM・APNs の実 API
+- App Store / Google Play の操作、実端末 E2E
+
+GitHub Actions の実行は **完了**（`GITHUB_ACTIONS_QUALITY_GATE_REPORT.md`）。
+
+**本番公開: BLOCKED**

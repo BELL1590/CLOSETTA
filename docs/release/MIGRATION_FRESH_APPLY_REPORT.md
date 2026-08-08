@@ -169,3 +169,78 @@ rg -n "admin_permissions \(key|excluded\.key" supabase/migrations
 - Storage バケットの本番設定確認
 
 **本番公開: BLOCKED**
+
+---
+
+# 追記: Phase OPS-HARDEN-2（2026-08-08）
+
+Base Commit: `9c9a1b30cc6c579a75a7f1763b9ad431b90da392`
+Branch: `claude/new-session-do2yk2`
+
+> **本番 / Staging Supabase へは接続していない。**
+
+## A. 実行環境の違い
+
+OPS-HARDEN-1 は Docker 上のローカル Supabase を使ったが、
+今回の環境では **Docker daemon が利用できなかった**ため、
+`supabase start` / `supabase db reset` は使っていない。
+
+代わりに、ローカル PostgreSQL 16 クラスタ（loopback 専用）へ
+Supabase 相当の初期状態を作って Fresh 適用した。
+
+| 項目 | 値 |
+| --- | --- |
+| PostgreSQL | 16.13 |
+| supabase CLI | 2.112.0（`db lint` のみ `--db-url` で使用） |
+| ハーネス | `supabase/tests/local_harness/` |
+
+初期状態は推測で作っていない。次の実物から写している。
+
+- `supabase/postgres` の `init-scripts/00000000000000-initial-schema.sql`
+- supabase CLI 2.112.0 内蔵の `revoke-api-privileges.sql`
+
+再現手順:
+
+```bash
+supabase/tests/local_harness/run_db_checks.sh
+supabase db lint --db-url "postgresql://postgres@127.0.0.1:55432/postgres"
+```
+
+## B. 結果
+
+```text
+Applying migration 0001_initial_schema.sql ... 0039_harden_public_table_privileges.sql
+適用件数: 39 / 39
+SQL Error:            0
+Constraint Error:     0
+Grant / Revoke Error: 0
+Function Signature Error: 0
+```
+
+**Fresh 適用: 成功**（空の DB へ 0001〜0039 を一度で通した）。
+
+`supabase db lint`: **error 0**（warning 13 Function はすべて実害なしと判定。
+分類の根拠は `OPS_HARDENING_PRIVILEGE_REPORT.md` §7）。
+
+## C. Freeze の確認
+
+```bash
+git diff --stat 9c9a1b30cc6c579a75a7f1763b9ad431b90da392 HEAD -- supabase/migrations/
+```
+
+`0001〜0038` への差分は **0 件**。今回追加したのは `0039` のみ。
+
+## D. 0039 の内容
+
+`0039_harden_public_table_privileges.sql`
+
+`anon` / `authenticated` から TRUNCATE / REFERENCES / TRIGGER を除去し、
+将来の新規 Table へ再付与されないよう Default ACL も補正する。
+テーブル・列・Policy・Function は 1 つも追加・変更していない。
+
+適用前後の実測値は `OPS_HARDENING_PRIVILEGE_REPORT.md` §3 / §5。
+
+## E. 本番 / Staging への適用
+
+**未実施。** 本番未適用の migration は `0028〜0039`。
+適用順と確認手順は `RELEASE_DEPLOYMENT_ORDER.md`。

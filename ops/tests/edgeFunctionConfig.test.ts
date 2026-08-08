@@ -46,11 +46,12 @@ function declaredFunctions(): DeclaredFunction[] {
 
   for (const section of sections) {
     const header = /^functions\.([A-Za-z0-9_-]+)\]/.exec(section);
-    if (header === null) continue;
+    const name = header?.[1];
+    if (name === undefined) continue;
 
     const verify = /^\s*verify_jwt\s*=\s*(true|false)\s*$/m.exec(section);
     declared.push({
-      name: header[1],
+      name,
       verifyJwt: verify === null ? null : verify[1] === 'true',
     });
   }

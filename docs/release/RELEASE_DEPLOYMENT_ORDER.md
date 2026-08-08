@@ -47,13 +47,23 @@ Staging へ適用 → 確認 → Production へ適用
 
 ```bash
 supabase start
-supabase db reset      # 0001〜0038 を順番に適用
+supabase db reset      # 0001〜0039 を順番に適用
 supabase db lint       # error 0 であること
 ```
 
 Phase OPS-HARDEN-1 でこの手順を実行し、38 件すべての適用と
 `db lint` error 0 を確認した（`MIGRATION_FRESH_APPLY_REPORT.md`）。
 **`0001〜0038` は Freeze 済み。以後の修正は `0039` 以降で行う。**
+
+Phase OPS-HARDEN-2（2026-08-08）で `0039` を追加し、
+**`0001〜0039` の 39 / 39 適用と `db lint` error 0** を確認した。
+`0001〜0038` に差分は 1 件も入れていない。
+
+Docker が使えない環境では、同等の Fresh 適用をローカル PostgreSQL で行える。
+
+```bash
+supabase/tests/local_harness/run_db_checks.sh   # 39/39 適用 + 権限回帰テスト
+```
 
 - 適用する番号を Checklist へ記録する
 - 新規テーブルの RLS を必ず確認する
@@ -62,8 +72,14 @@ Phase OPS-HARDEN-1 でこの手順を実行し、38 件すべての適用と
 現時点で本番未適用の migration:
 
 ```text
-0028〜0038
+0028〜0039
 ```
+
+`0039` は public schema の Table 権限 Correction（`anon` / `authenticated` から
+TRUNCATE / REFERENCES / TRIGGER を除去）。新しいテーブルは作らない。
+適用後は `OPS_HARDENING_PRIVILEGE_REPORT.md` §3 の SQL で
+ACL と Default ACL を再測定し、TRUNCATE / REFERENCES / TRIGGER が
+0 になっていることを確認する。
 
 `0038`（管理者アクセス管理）を適用したら、
 **Ops を触る前に管理者系 Edge Function を Deploy する**（§3.1）。

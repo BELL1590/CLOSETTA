@@ -16,6 +16,9 @@ Workflow: `.github/workflows/quality-gates.yml`
 
 https://github.com/BELL1590/CLOSETTA/actions/runs/31235042851
 
+（最終 HEAD `a517aae` の Run #4 も 3 Job green:
+https://github.com/BELL1590/CLOSETTA/actions/runs/31235387870 ）
+
 | Job | 結果 | 所要 |
 | --- | --- | --- |
 | Flutter (format / analyze / test) | **success** | 5 分 22 秒 |
@@ -49,14 +52,14 @@ Edge:
 
 ## 2. Run 履歴（隠さず記録する）
 
-| Run | Commit | 結果 | 備考 |
+| Run | Commit | Run の結論 | 備考 |
 | --- | --- | --- | --- |
 | #1 | `9c9a1b3` | success | OPS-HARDEN-1 の Base。Workflow 追加直後の初回 Run |
-| #2 | `42fb290` | **failure** | Ops `typecheck` が失敗（§3） |
-| #3 | `ab1de8e` | **success** | #2 の原因を修正した Run |
+| #2 | `42fb290` | cancelled | Ops Job が **failure**（§3）。残り 2 Job は Run #3 開始時に `concurrency` で打ち切られたため、Run 全体の結論は `cancelled` |
+| #3 | `ab1de8e` | **success** | #2 の原因を修正した Run。3 Job green |
+| #4 | `a517aae` | **success** | このレポートを追加した最終 HEAD。3 Job green |
 
-Run #2 の Flutter / Edge Job は、Ops の失敗を受けて
-`concurrency` により Run #3 開始時に打ち切られている。
+**最終 HEAD `a517aae` で 3 Job green。**
 
 ---
 

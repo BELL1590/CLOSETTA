@@ -8,11 +8,11 @@
 export const FLUTTER_APP_VERSION = '1.0.0';
 
 /// 適用済み migration の最新番号（`supabase/migrations/` の最大連番）。
-export const LATEST_MIGRATION_NUMBER = '0038';
+export const LATEST_MIGRATION_NUMBER = '0039';
 
 /// 最新 migration のファイル名。
 export const LATEST_MIGRATION_FILE =
-  '0038_ops_admin_management.sql';
+  '0039_harden_public_table_privileges.sql';
 
 /// Ops のビルドバージョン（package.json と揃える）。
 export const OPS_VERSION = '0.1.0';

@@ -11,6 +11,9 @@ on:
   push:
     branches: ['**']
   pull_request:
+  # Phase OPS-HARDEN-2: Push を待たずに手動で実走できるようにする。
+  # 既存の push / pull_request トリガーはそのまま残す。
+  workflow_dispatch:
 
 # 同じ ref の古い実行は打ち切る（結果を握りつぶすわけではない）。
 concurrency:

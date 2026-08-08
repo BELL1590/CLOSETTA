@@ -629,9 +629,10 @@ describe('管理者管理: エラーコード', () => {
 });
 
 describe('管理者管理: appMeta', () => {
-  it('最新 migration を 0038 にする', () => {
-    expect(LATEST_MIGRATION_NUMBER).toBe('0038');
-    expect(LATEST_MIGRATION_FILE).toBe('0038_ops_admin_management.sql');
+  it('最新 migration を 0039 にする', () => {
+    // OPS-HARDEN-2 で 0039（public table 権限の Correction）を追加した。
+    expect(LATEST_MIGRATION_NUMBER).toBe('0039');
+    expect(LATEST_MIGRATION_FILE).toBe('0039_harden_public_table_privileges.sql');
   });
 
   it('管理者設定を実装済みにする', () => {
